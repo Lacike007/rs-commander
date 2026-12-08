@@ -38,7 +38,7 @@ from PySide6.QtCore import (QAbstractTableModel, QDateTime, QFile, QFileInfo, QL
                             QModelIndex, QObject, QProcess, QProcessEnvironment, QSettings, QSize, QSocketNotifier, QStandardPaths, QStorageInfo,
                             Qt, QTimer,
                             QUrl, Signal)
-from PySide6.QtGui import (QAction, QColor, QDesktopServices, QFontDatabase, QIcon, QImageReader, QKeySequence, QPainter, QPalette,
+from PySide6.QtGui import (QAction, QColor, QDesktopServices, QFontDatabase, QIcon, QImageReader, QKeySequence, QPainter, QPalette, QTextCursor,
                            QPixmap, QShortcut)
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QBoxLayout, QCheckBox, QColorDialog, QComboBox, QDialog,
                                QDialogButtonBox, QGridLayout,
@@ -3618,13 +3618,13 @@ class Transfers(QWidget):
         process = QProcess(self)
         process.setProcessEnvironment(engine_environment())
         process.readyReadStandardOutput.connect(lambda: self._read(job))
-        process.readyReadStandardError.connect(lambda: self.log.appendPlainText(
+        process.readyReadStandardError.connect(lambda: self.note(
             bytes(process.readAllStandardError()).decode("utf-8", "replace").rstrip()))
         process.finished.connect(lambda code, _status: self._done(job, code))
         job.process = process
         self.active.append(job)
         self.shown = job
-        self.log.appendPlainText(f"\n— {job.title}")
+        self.note(f"\n— {job.title}")
         self._summary()
         self.update_buttons()
         process.start(ENGINE, [*ENGINE_LANGUAGE, "--headless", job.mode, job.destination, *job.sources, "--json", "--control",
@@ -3649,6 +3649,44 @@ class Transfers(QWidget):
                 job.state = "running"
         self.changed.emit()
 
+    # Výpis rsyncu ako v termináli (ako LogPane na macOS): \r prepíše rozpísaný riadok, \n začne nový.
+    _output_open = False
+    _output_return = False
+
+    def write_output(self, chunk: str) -> None:
+        bar = self.log.verticalScrollBar()
+        at_bottom = bar.value() >= bar.maximum() - 4
+        cursor = self.log.textCursor()
+        cursor.movePosition(QTextCursor.MoveOperation.End)
+        if not self._output_open:
+            if not self.log.document().isEmpty():
+                cursor.insertBlock()
+            self._output_open, self._output_return = True, False
+        for piece in re.split(r"(\r\n|\n|\r)", chunk):
+            if piece in ("\n", "\r\n"):
+                cursor.insertBlock()
+                self._output_return = False
+            elif piece == "\r":
+                self._output_return = True
+            elif piece:
+                if self._output_return:
+                    cursor.movePosition(QTextCursor.MoveOperation.StartOfBlock, QTextCursor.MoveMode.KeepAnchor)
+                    cursor.removeSelectedText()
+                    self._output_return = False
+                cursor.insertText(piece)
+        if at_bottom:
+            bar.setValue(bar.maximum())
+
+    def note(self, text: str) -> None:
+        """Vlastná správa okna do výpisu – vždy na novom riadku, aj keď rsync práve rozpísal riadok."""
+        if self._output_open:
+            cursor = self.log.textCursor()
+            cursor.movePosition(QTextCursor.MoveOperation.End)
+            if not cursor.block().text():
+                cursor.deletePreviousChar()
+            self._output_open = False
+        self.log.appendPlainText(text)
+
     def _read(self, job: Job) -> None:
         if job.process is None:
             return
@@ -3658,10 +3696,11 @@ class Transfers(QWidget):
             try:
                 event = json.loads(raw)
             except json.JSONDecodeError:
-                self.log.appendPlainText(raw.decode("utf-8", "replace"))
+                self.note(raw.decode("utf-8", "replace"))
                 continue
-            if event.get("file"):
-                self.log.appendPlainText(event["file"])
+            if "output" in event:
+                self.write_output(str(event["output"]))
+                continue
             job.text = event.get("text", "")
             if "percent" in event:
                 job.percent = int(event["percent"])
@@ -3689,7 +3728,7 @@ class Transfers(QWidget):
             "succeeded" if result.get("ok") else "failed")
         job.text, job.log = result.get("text", ""), result.get("log", "")
         job.percent = 100 if job.state == "succeeded" else job.percent
-        self.log.appendPlainText(f"{job.title}: " + result.get("text", "") + (f"\nlog: {result['log']}" if result.get("log") else ""))
+        self.note(f"{job.title}: " + result.get("text", "") + (f"\nlog: {result['log']}" if result.get("log") else ""))
         if self.active:
             self._summary()
         else:

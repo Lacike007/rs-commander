@@ -698,6 +698,9 @@ if let flag = CommandLine.arguments.firstIndex(of: "--headless") {
         }
     }
     var last = ""
+    // Okno na Linuxe a Windowse dostane aj surový výstup rsyncu a vypíše ho ako Mac: riadok s priebehom
+    // sa prepisuje na mieste (\r), nič sa neopakuje.
+    if json { job.onOutput = { _, text in line(["output": text]) } }
     job.onUpdate = { j in
         let text = j.statusText
         if json {

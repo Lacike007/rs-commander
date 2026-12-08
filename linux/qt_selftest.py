@@ -861,6 +861,17 @@ check(queued.flags == ["--bw", "25", "--no-verify"], f"limit: čakajúcej úlohe
 window.transfers.jobs.remove(queued)
 window.transfers.clear_finished()
 
+# Výpis rsyncu ako v termináli: riadok s priebehom sa prepisuje (\r), názov súboru sa neopakuje
+out = window.transfers
+out.log.clear()
+out._output_open = False
+out.write_output("=== Prenos ===\nfoto.jpg\n")
+out.write_output("  1,000  10%  1MB/s\r  5,000  50%")
+out.write_output("  2MB/s\r 10,000 100%  3MB/s\ndruhý.txt\n")
+out.note("hotovo")
+check(out.log.toPlainText() == "=== Prenos ===\nfoto.jpg\n 10,000 100%  3MB/s\ndruhý.txt\nhotovo",
+      f"výpis rsyncu: priebeh na jednom riadku {out.log.toPlainText()!r}")
+
 # Ikona v paneli úloh
 J = lambda state, percent: rc.Job("copy", "/x", ["/a"], [], "t", state, "", percent)  # noqa: E731
 S = rc.Tray.status_text
