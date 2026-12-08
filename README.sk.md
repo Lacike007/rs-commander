@@ -395,7 +395,8 @@ Súbor si predtým môžete porovnať s kontrolným súčtom SHA-256 z poznámok
 - Každý príkaz na serveri si otvára vlastné spojenie SSH (pribalené ssh ho nevie zdieľať).
   Pri hesle, ktoré nie je uložené, sa naň pýta zakaždým – pomôže uložiť ho alebo použiť kľúč.
 - Po zrušení prenosu môže v cieľovom priečinku ostať dočasný súbor (`.názov.XXXXXX`).
-- Prevod HEIC a spájanie PDF na Windowse zatiaľ nie sú.
+- Aktualizácie: **Pomocník → Skontrolovať aktualizácie → Aktualizovať teraz** stiahne nový inštalátor, overí jeho podpis,
+  nainštaluje ho a appku znova spustí (od verzie 2.7.2; staršie verzie aktualizujete ručným spustením nového inštalátora).
 
 ## Licencia a príspevky
 

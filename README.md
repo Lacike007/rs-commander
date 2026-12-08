@@ -404,7 +404,8 @@ Good to know on Windows:
 - Every command on a server opens its own SSH connection (the bundled ssh cannot share one).
   With a password that is not stored, it is asked for each time – storing it or using a key avoids that.
 - Cancelling a transfer may leave a temporary file (`.name.XXXXXX`) in the destination folder.
-- HEIC conversion and combining PDFs are not available on Windows yet.
+- Updates: **Help → Check for updates → Update now** downloads the new installer, checks its signature, installs it and
+  restarts the app (from version 2.7.2 on; earlier versions are updated by running the new installer by hand).
 
 ## License and contributing
 
