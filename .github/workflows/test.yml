@@ -40,12 +40,14 @@ jobs:
         with:
           name: rsynccommander-linux
           path: build/linux/rsynccommander
+          retention-days: 1
       - name: Package (deb and tar.gz with the Qt window)
         run: ./scripts/linux/package.sh
       - uses: actions/upload-artifact@v4
         with:
           name: rsync-commander-linux-packages
           path: dist/
+          retention-days: 1
 
   windows:
     runs-on: windows-2022
@@ -88,7 +90,7 @@ jobs:
         with:
           name: rsynccommander-windows-x64
           path: build/windows/RsyncCommander
-          retention-days: 5
+          retention-days: 1
       - name: Tests with the bundled tools
         shell: pwsh
         run: ./scripts/windows/test.ps1
@@ -111,4 +113,4 @@ jobs:
         with:
           name: rsync-commander-windows-setup
           path: dist/*windows*setup.exe
-          retention-days: 5
+          retention-days: 1

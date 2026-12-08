@@ -145,6 +145,8 @@ sudo apt install rsync-commander</pre>
 </body>
 </html>
 HTML
+# gpg-agent, ktorý gpg pri podpise spustil, by inak ostal bežať a držal otvorené spojenie, z ktorého sa skript spustil (ssh).
+gpgconf --kill gpg-agent 2> /dev/null || true
 echo "Repozitár je v build/apt-site ($(du -sh "$SITE" | cut -f1))."
 
 [ "$PUBLISH" = 1 ] || exit 0
