@@ -917,7 +917,8 @@ def flatpak_apps() -> set[str]:
 
 
 def libreoffice_appimage() -> str | None:
-    """LibreOffice ako AppImage: zo spúšťača v ponuke (.desktop) alebo z ~/Applications."""
+    """LibreOffice ako AppImage: zo spúšťača v ponuke (.desktop) alebo z ~/Applications – teda len odtiaľ, kam ho
+    používateľ dal zámerne. Stiahnuté súbory (~/Downloads) sa nehľadajú: appka by spustila čokoľvek s takým menom."""
     home = Path.home()
     for folder in (home / ".local" / "share" / "applications", Path("/usr/share/applications")):
         try:
@@ -932,13 +933,12 @@ def libreoffice_appimage() -> str | None:
             match = re.search(r"^Exec=\"?([^\"\n]+?\.AppImage)\"?(\s|$)", text, re.MULTILINE | re.IGNORECASE)
             if match and "libreoffice" in text.lower() and os.access(match.group(1), os.X_OK):
                 return match.group(1)
-    for folder in (home / "Applications", home / "Aplikácie", home / "bin", home / "Downloads"):
-        try:
-            for path in sorted(folder.glob("*.AppImage"), reverse=True):
-                if "libreoffice" in path.name.lower() and os.access(path, os.X_OK):
-                    return str(path)
-        except OSError:
-            continue
+    try:
+        for path in sorted((home / "Applications").glob("*.AppImage"), reverse=True):
+            if "libreoffice" in path.name.lower() and os.access(path, os.X_OK):
+                return str(path)
+    except OSError:
+        pass
     return None
 
 
@@ -1070,25 +1070,32 @@ def office_work_dir(paths: list[str] = ()) -> str:
 
 # Word, Excel a PowerPoint bez okna: dokument len na čítanie, export do PDF, zavrieť. Program sa zavrie, len ak
 # v ňom nebolo nič otvorené (inak by appka zavrela rozrobenú prácu). Heslo navyše: chránený dokument skončí
-# chybou namiesto okna s otázkou na heslo.
+# chybou namiesto okna s otázkou na heslo. Makrá sú počas prevodu vypnuté (AutomationSecurity 3, vo Worde aj
+# automatické makrá, v Exceli udalosti) – dokument z internetu nesmie pri prevode nič spustiť; potom sa
+# nastavenie vráti, lebo program mohol byť otvorený používateľom.
 MS_OFFICE_SCRIPT = r"""
 $ErrorActionPreference = 'Stop'
 $in = $env:RSC_OFFICE_IN; $out = $env:RSC_OFFICE_OUT; $name = $env:RSC_OFFICE_APP
 $app = New-Object -ComObject "$name.Application"
 $mine = $false
+$security = $app.AutomationSecurity
+$app.AutomationSecurity = 3
 try {
   switch ($name) {
     'Word' {
       $mine = $app.Documents.Count -eq 0
       $app.DisplayAlerts = 0
+      $app.WordBasic.DisableAutoMacros(1)
       $doc = $app.Documents.Open($in, $false, $true, $false, 'rsc-no-password')
-      try { $doc.ExportAsFixedFormat($out, 17) } finally { $doc.Close(0) }
+      try { $doc.ExportAsFixedFormat($out, 17) } finally { $doc.Close(0); $app.WordBasic.DisableAutoMacros(0) }
     }
     'Excel' {
       $mine = $app.Workbooks.Count -eq 0
       $app.DisplayAlerts = $false
+      $events = $app.EnableEvents
+      $app.EnableEvents = $false
       $book = $app.Workbooks.Open($in, 0, $true, [Reflection.Missing]::Value, 'rsc-no-password')
-      try { $book.ExportAsFixedFormat(0, $out) } finally { $book.Close($false) }
+      try { $book.ExportAsFixedFormat(0, $out) } finally { $book.Close($false); $app.EnableEvents = $events }
     }
     'PowerPoint' {
       $mine = $app.Presentations.Count -eq 0
@@ -1097,6 +1104,7 @@ try {
     }
   }
 } finally {
+  $app.AutomationSecurity = $security
   if ($mine) { $app.Quit() }
   [void][Runtime.InteropServices.Marshal]::ReleaseComObject($app)
 }
