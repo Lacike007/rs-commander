@@ -47,7 +47,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QBoxLayout, QChe
                                QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSplitter, QStyle, QTableView,
                                QSystemTrayIcon, QTableWidget, QTableWidgetItem, QTabBar, QToolButton, QVBoxLayout, QWidget)
 
-VERSION = "2.7"
+VERSION = "2.7.1"
 ON_WINDOWS = sys.platform == "win32"
 
 
