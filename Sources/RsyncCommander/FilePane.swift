@@ -105,6 +105,13 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
     private var favoritesEditor: FavoritesEditor?
     private var loadToken = 0
     private var loading = false
+    /// Sledovanie zobrazeného lokálneho priečinka (súbor uložený inou appkou sa objaví sám).
+    private var watchSource: DispatchSourceFileSystemObject?
+    private var watchedPath = ""
+    private var watchPending = false
+    private var watchCost: TimeInterval = 0
+    /// Priečinok, ktorého sledovanie zaniklo (zmazali ho) – tiché obnovenie pre neho ešte raz prebehne.
+    private var watchLost = ""
     private var pendingSelection: Set<String> = []
     private let connect = NSButton()
 
@@ -465,7 +472,66 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
             table.scrollRowToVisible(0)
         }
         updateFooter()
+        updateWatch()
         onPathChange?()
+    }
+
+    // MARK: - Sledovanie priečinka
+
+    /// Sleduje práve zobrazený lokálny priečinok; servery a archívy nie. O_EVTONLY nebráni vysunutiu disku.
+    private func updateWatch() {
+        let target = isPlainFolder ? path : ""
+        guard target != watchedPath else { return }
+        watchSource?.cancel()
+        watchSource = nil
+        watchedPath = ""
+        guard !target.isEmpty else { return }
+        let descriptor = open(target, O_EVTONLY)
+        guard descriptor >= 0 else { return }
+        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor,
+                                                               eventMask: [.write, .rename, .delete], queue: .main)
+        source.setEventHandler { [weak self, weak source] in
+            guard let self else { return }
+            // Priečinok zmazali alebo premenovali: starý popisovač už nič neohlási. Sledovanie sa pustí a pri
+            // najbližšom obnovení (reload) sa otvorí nanovo, ak priečinok znova existuje.
+            if let source, !source.data.intersection([.delete, .rename]).isEmpty, self.watchSource === source {
+                source.cancel()
+                self.watchSource = nil
+                self.watchedPath = ""
+                self.watchLost = self.path
+            }
+            self.folderChanged()
+        }
+        source.setCancelHandler { close(descriptor) }
+        source.resume()
+        watchSource = source
+        watchedPath = target
+    }
+
+    /// Zmeny prichádzajú v dávkach (kopírovanie, rozbaľovanie): obnoví sa raz po krátkej pauze, a veľký
+    /// priečinok, ktorého výpis trvá dlho, primerane redšie.
+    private func folderChanged() {
+        guard !watchPending else { return }
+        watchPending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + min(5, max(0.4, watchCost * 4))) { [weak self] in
+            guard let self else { return }
+            self.watchPending = false
+            guard self.isPlainFolder, self.path == self.watchedPath || self.path == self.watchLost else { return }
+            self.watchLost = ""
+            // Počas ťahania alebo označovania myšou sa zoznam pod rukou nemení – skúsi sa o chvíľu.
+            if NSEvent.pressedMouseButtons != 0 {
+                self.folderChanged()
+                return
+            }
+            let row = self.table.selectedRow
+            let began = Date()
+            self.reload()
+            self.watchCost = Date().timeIntervalSince(began)
+            // Označený súbor zmizol: kurzor ostane na tom istom riadku, aby sa dalo pokračovať klávesnicou.
+            if row >= 0, self.table.selectedRow < 0, !self.entries.isEmpty {
+                self.table.selectRowIndexes([min(row, self.entries.count - 1)], byExtendingSelection: false)
+            }
+        }
     }
 
     // MARK: - História a karty
@@ -582,6 +648,7 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
         table.reloadData()
         select(names: keep, scroll: false)
         updateFooter()
+        updateWatch()
         onSelectionChange?()
     }
 

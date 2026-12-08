@@ -516,6 +516,54 @@ if CommandLine.arguments.contains("--image-selftest") {
     print(ok ? "all passed" : "failed")
     exit(ok ? 0 : 1)
 }
+
+// Panel sa obnoví sám, keď do zobrazeného priečinka niečo uloží iná appka: --watch-selftest
+if CommandLine.arguments.contains("--watch-selftest") {
+    let folder = NSTemporaryDirectory() + "rsc-watch-" + UUID().uuidString.prefix(8)
+    try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(atPath: folder) }
+    for i in 0..<30 { FileManager.default.createFile(atPath: folder + "/subor \(i).txt", contents: Data("x".utf8)) }
+    var failed = 0
+    func check(_ ok: Bool, _ what: String) {
+        print((ok ? "ok   " : "FAIL ") + what)
+        if !ok { failed += 1 }
+    }
+    func spin(_ seconds: TimeInterval, until done: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        while !done() && Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        return done()
+    }
+    _ = NSApplication.shared
+    let pane = FilePane(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
+    pane.navigate(to: folder, select: ["subor 7.txt"])
+    check(pane.entries.contains { $0.name == "subor 7.txt" }, "výpis priečinka")
+    FileManager.default.createFile(atPath: folder + "/stiahnuté.pdf", contents: Data("%PDF".utf8))
+    check(spin(5) { pane.entries.contains { $0.name == "stiahnuté.pdf" } }, "nový súbor sa objavil sám")
+    check(pane.selectedEntries.map { $0.name } == ["subor 7.txt"], "označenie ostalo")
+    try? FileManager.default.removeItem(atPath: folder + "/stiahnuté.pdf")
+    check(spin(5) { !pane.entries.contains { $0.name == "stiahnuté.pdf" } }, "zmazaný súbor zmizol sám")
+    // Sledovaný priečinok niekto zmaže a vytvorí znova: po obnovení panela sa sleduje ďalej
+    let gone = folder + "/dočasný"
+    try? FileManager.default.createDirectory(atPath: gone, withIntermediateDirectories: true)
+    pane.navigate(to: gone)
+    try? FileManager.default.removeItem(atPath: gone)
+    _ = spin(1.5) { false }
+    try? FileManager.default.createDirectory(atPath: gone, withIntermediateDirectories: true)
+    pane.reload()
+    FileManager.default.createFile(atPath: gone + "/po návrate.txt", contents: nil)
+    check(spin(5) { pane.entries.contains { $0.name == "po návrate.txt" } }, "zmazaný a znova vytvorený priečinok sa sleduje ďalej")
+    pane.navigate(to: folder)
+    let other = folder + "/iný"
+    try? FileManager.default.createDirectory(atPath: other, withIntermediateDirectories: true)
+    _ = spin(2) { pane.entries.contains { $0.name == "iný" } }
+    pane.navigate(to: other)
+    FileManager.default.createFile(atPath: folder + "/neskôr.txt", contents: nil)
+    FileManager.default.createFile(atPath: other + "/tu.txt", contents: nil)
+    check(spin(5) { pane.entries.contains { $0.name == "tu.txt" } } && !pane.entries.contains { $0.name == "neskôr.txt" },
+          "po odchode sa sleduje nový priečinok")
+    print(failed == 0 ? "all passed" : "failed")
+    exit(failed == 0 ? 0 : 1)
+}
 #endif
 
 // Šifrovaný export obľúbených: tam a späť, zlé heslo, zmenený súbor, kontrola cudzích položiek. --favorites-selftest

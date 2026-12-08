@@ -36,7 +36,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from xml.etree import ElementTree
 
-from PySide6.QtCore import (QAbstractTableModel, QDateTime, QFile, QFileInfo, QLocale, QMimeData, QMimeDatabase,
+from PySide6.QtCore import (QAbstractTableModel, QDateTime, QFile, QFileInfo, QFileSystemWatcher, QLocale, QMimeData, QMimeDatabase,
                             QModelIndex, QObject, QProcess, QProcessEnvironment, QSettings, QSize, QSocketNotifier, QStandardPaths, QStorageInfo,
                             Qt, QTimer,
                             QUrl, Signal)
@@ -2588,6 +2588,17 @@ class Pane(QWidget):
         self.flash_timer = QTimer(self)
         self.flash_timer.setSingleShot(True)
         self.flash_timer.timeout.connect(self.update_footer)
+        # Sledovanie zobrazeného priečinka: súbor, ktorý doň uloží iná appka (stiahnutie z prehliadača), sa objaví
+        # sám. Len lokálne priečinky; servery a archívy sa nesledujú.
+        self.watcher = QFileSystemWatcher(self)
+        self.watcher.directoryChanged.connect(self._folder_changed)
+        self.watched = ""
+        self.watch_timer = QTimer(self)
+        self.watch_timer.setSingleShot(True)
+        self.watch_timer.timeout.connect(self._auto_refresh)
+        self.watch_cost = 0.0          # koľko ms trvalo posledné tiché obnovenie – veľký priečinok sa obnovuje redšie
+        self.quiet: tuple | None = None  # (priečinok, meno pod kurzorom, riadok kurzora, posun zoznamu) pri tichom obnovení
+        self.load_started = 0.0
 
         layout.addLayout(top)
         layout.addWidget(self.tab_bar)
@@ -2678,16 +2689,55 @@ class Pane(QWidget):
         self.path_field.setText(target)
         self.pending_select = select or set()
         self.refresh_tabs()
+        self.update_watch()
         self.load()
         self.pathChanged.emit()
 
-    def load(self, attempt: int = 0) -> None:
+    # Sledovanie priečinka
+
+    def update_watch(self) -> None:
+        """Sleduje práve zobrazený lokálny priečinok (iný predtým pustí). Volá sa aj po každom načítaní: keď
+        sledovaný priečinok niekto zmaže, Qt ho sledovať prestane – po jeho návrate sa sledovanie obnoví."""
+        if self.watched and self.watched not in self.watcher.directories():
+            self.watched = ""
+        target = self.path if self.plain and os.path.isdir(self.path) else ""
+        if target == self.watched:
+            return
+        if self.watched:
+            self.watcher.removePath(self.watched)
+        self.watched = target if target and self.watcher.addPath(target) else ""
+
+    def _folder_changed(self, _path: str) -> None:
+        # Zmeny prichádzajú v dávkach (kopírovanie, rozbaľovanie): obnoví sa raz po krátkej pauze, a veľký priečinok,
+        # ktorého výpis trvá dlho, primerane redšie.
+        if not self.watch_timer.isActive():
+            self.watch_timer.start(int(min(5000, max(400, self.watch_cost * 4))))
+
+    def _auto_refresh(self) -> None:
+        """Tiché obnovenie po zmene v priečinku: označenie, kurzor aj posun zoznamu ostanú, kde boli."""
+        if not self.plain or self.path != self.watched:
+            return
+        busy = (self.loading or self.process is not None or QApplication.mouseButtons() != Qt.MouseButton.NoButton
+                or self.table.state() == QAbstractItemView.State.EditingState)
+        if busy:
+            # Práve sa načítava, premenúva alebo ťahá myšou – skúsi sa o chvíľu.
+            self.watch_timer.start(400)
+            return
+        current = self.current_entry()
+        quiet = (self.path, current.name if current else None, self.table.currentIndex().row(),
+                 self.table.verticalScrollBar().value())
+        self.pending_select = {e.name for e in self.selected_entries()}
+        self.load(quiet=quiet)
+
+    def load(self, attempt: int = 0, quiet: tuple | None = None) -> None:
         if self.process:
             self.process.kill()
             self.process = None
         self.load_attempt = attempt
+        self.quiet, self.load_started = quiet, time.monotonic()
         self.loading, self.error = True, None
-        self.update_footer()
+        if quiet is None:
+            self.update_footer()  # tiché obnovenie nebliká s „Načítavam…“
         if not ENGINE:
             self.loading, self.error = False, T("Jadro rsynccommander sa nenašlo")
             self.update_footer()
@@ -2726,10 +2776,16 @@ class Pane(QWidget):
             self.navigate(previous, remember=False)
             self.connectFailed.emit(failed, message)
             return
+        quiet, self.quiet = self.quiet, None
         self.model.set_entries(entries, parent_of(self.path), self.plain)
         self.table.sortByColumn(self.model.sort_column, self.model.sort_order)
-        self._select(keep)
+        if quiet and quiet[0] == self.path:
+            self.watch_cost = (time.monotonic() - self.load_started) * 1000
+            self._restore_view(keep, quiet[1], quiet[2], quiet[3])
+        else:
+            self._select(keep)
         self.pending_select = set()
+        self.update_watch()
         self.update_footer()
         self.loadFinished.emit()
         # Sieťový disk (SMB, NFS cez gio) pri prvom otvorení často vráti prázdny výpis, kým sa spojenie
@@ -2753,6 +2809,20 @@ class Pane(QWidget):
             if scroll:
                 selection.setCurrentIndex(self.model.index(row, 0), selection.SelectionFlag.NoUpdate)
                 self.table.scrollTo(self.model.index(row, 0))
+
+    def _restore_view(self, names: set[str], current: str | None, row: int, scroll: int) -> None:
+        """Po tichom obnovení: to isté označenie, kurzor na tom istom súbore (ak zmizol, na tom istom riadku)
+        a zoznam posunutý tam, kde bol."""
+        self._select(names, scroll=False)
+        rows = self.model.rows
+        if rows:
+            at = next((i for i, e in enumerate(rows) if e.name == current and not e.is_parent), min(max(row, 0), len(rows) - 1))
+            selection = self.table.selectionModel()
+            selection.setCurrentIndex(self.model.index(at, 0), selection.SelectionFlag.NoUpdate)
+        bar = self.table.verticalScrollBar()
+        bar.setValue(scroll)
+        # Rozsah posuvníka sa po výmene riadkov dopočíta až v slučke udalostí.
+        QTimer.singleShot(0, lambda: bar.setValue(scroll))
 
     def reload(self) -> None:
         self.pending_select = {e.name for e in self.selected_entries()}

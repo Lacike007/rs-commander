@@ -1057,6 +1057,43 @@ if WIN:
     check(parsed.returncode == 0 and all(s.engine in ("", "soffice", "msoffice") for s in suites),
           f"dokumenty do PDF na Windowse: {[s.name for s in suites]}, skript pre Office {parsed.stderr.strip()[:200]}")
 
+# Panel sa obnoví sám, keď do zobrazeného priečinka niečo uloží iná appka; označenie, kurzor a posun ostanú
+watch = base / "sledovaný"
+watch.mkdir()
+for i in range(80):
+    (watch / f"súbor {i:02}.txt").write_text("x")
+pane = window.left
+previous = pane.path
+pane.navigate(str(watch))
+wait(lambda: idle(window))
+select(pane, ["súbor 60.txt"])
+wait(lambda: False, 0.2)
+scrolled = pane.table.verticalScrollBar().value()
+(watch / "stiahnuté.pdf").write_bytes(b"%PDF")
+appeared = wait(lambda: any(e.name == "stiahnuté.pdf" for e in pane.model.entries) and not pane.loading, 10)
+wait(lambda: False, 0.2)
+current = pane.current_entry()
+check(appeared and pane.watched == str(watch) and [e.name for e in pane.selected_entries()] == ["súbor 60.txt"]
+      and current is not None and current.name == "súbor 60.txt" and pane.table.verticalScrollBar().value() == scrolled,
+      f"sledovanie priečinka: nový súbor sa objavil sám, označenie a posun ostali ({scrolled} → {pane.table.verticalScrollBar().value()})")
+(watch / "stiahnuté.pdf").unlink()
+check(wait(lambda: not any(e.name == "stiahnuté.pdf" for e in pane.model.entries), 10), "sledovanie priečinka: zmazaný súbor zmizol sám")
+# Sledovaný priečinok niekto zmaže a vytvorí znova: po obnovení panela sa sleduje ďalej
+shutil.rmtree(watch)
+wait(lambda: not pane.model.entries and not pane.loading, 10)
+watch.mkdir()
+pane.reload()
+wait(lambda: idle(window))
+(watch / "po návrate.txt").write_text("x")
+check(wait(lambda: any(e.name == "po návrate.txt" for e in pane.model.entries), 10),
+      "sledovanie priečinka: zmazaný a znova vytvorený priečinok sa sleduje ďalej")
+pane.navigate(previous)
+wait(lambda: idle(window))
+(watch / "neskôr.txt").write_text("x")
+wait(lambda: False, 1.0)
+check(pane.watched == previous and pane.path == previous and pane.watcher.directories() == [previous],
+      f"sledovanie priečinka: po odchode sa sleduje len nový priečinok {pane.watcher.directories()}")
+
 # Ikona v paneli úloh
 J = lambda state, percent: rc.Job("copy", "/x", ["/a"], [], "t", state, "", percent)  # noqa: E731
 S = rc.Tray.status_text

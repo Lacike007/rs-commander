@@ -153,6 +153,10 @@ obsahu druhého. S označením len s označenými položkami.
 | `⌘R` | obnoviť |
 | písanie | skok na názov |
 
+Panel sa obnoví sám, keď iná aplikácia v zobrazenom priečinku niečo uloží, premenuje alebo zmaže
+(napríklad dokončené sťahovanie); označenie aj posun zoznamu ostanú. Platí to pre lokálne
+priečinky; panel so serverom alebo archívom sa obnovuje cez `⌘R`.
+
 **Obľúbené:** pravý klik na priečinok → *Pridať do obľúbených* alebo *Odobrať z obľúbených*;
 ak tam priečinok už je, menu to ukáže. Pravý klik do prázdneho miesta sa týka priečinka,
 ktorý je v paneli práve otvorený. Tlačidlo s priečinkom vľavo od cesty otvára zoznam

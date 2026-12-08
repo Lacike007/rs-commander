@@ -155,6 +155,10 @@ against the contents of the other one. With a selection, only on the selected it
 | `⌘R` | refresh |
 | typing | jump to a name |
 
+A pane refreshes by itself when another app saves, renames or deletes something in the folder it
+shows (for example a finished download); the selection and the scroll position stay. This works
+for local folders; panes showing a server or an archive are refreshed with `⌘R`.
+
 **Favorites:** right-click a folder → *Add to Favorites* or *Remove from Favorites*; if the
 folder is already there, the menu says so. Right-clicking empty space applies to the folder
 currently open in the pane. The folder button to the left of the path opens the list of

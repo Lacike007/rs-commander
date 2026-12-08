@@ -42,6 +42,7 @@ check "výpis servera bez rsyncu (--shell-list-selftest)" "$BIN" --shell-list-se
 if (( MAC )); then
 check "šifrovaný export obľúbených (--favorites-selftest)" "$BIN" --favorites-selftest
 check "rýchle akcie s obrázkami (--image-selftest)" "$BIN" --image-selftest
+check "panel sa obnoví sám pri zmene v priečinku (--watch-selftest)" "$BIN" --watch-selftest
 optional "Kľúčenka (--keychain-selftest)" "$BIN" --keychain-selftest
 optional "vydávanie hesla (--askpass-selftest)" "$BIN" --askpass-selftest
 
