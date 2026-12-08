@@ -27,7 +27,19 @@ cp -R "$ROOT"/Resources/*.lproj "$APP/Contents/Resources/"
 # Ikony obľúbených (Microsoft Fluent Emoji 3D, MIT) aj s licenciou.
 cp -R "$ROOT/Resources/Emoji" "$APP/Contents/Resources/Emoji"
 # Hardened runtime: do appky sa nedá vložiť cudzia knižnica (DYLD_INSERT_LIBRARIES), ktorá by čítala jej heslá.
-codesign --force --options runtime --sign - "$APP"
+# Podpis: vlastný certifikát „Rsync Commander“ zo samostatnej kľúčenky v ~/.config/rsync-commander-release/codesign
+# (heslo k nej je v súbore vedľa, takže sa nič nepýta). Podpis tým istým certifikátom je pri každej verzii rovnaký,
+# takže „Vždy povoliť“ pri heslách v Kľúčenke platí aj po aktualizácii. Bez certifikátu ad-hoc podpis (macOS sa
+# potom po každom zostavení pýta znova). Apple ho neoverí ani tak – Gatekeeper sa správa ako pri ad-hoc podpise.
+SIGNING="${RSC_SIGNING_DIR:-$HOME/.config/rsync-commander-release/codesign}"
+if [[ -f "$SIGNING/signing.keychain-db" && -f "$SIGNING/keychain-password.txt" ]]; then
+    security unlock-keychain -p "$(cat "$SIGNING/keychain-password.txt")" "$SIGNING/signing.keychain-db"
+    codesign --force --options runtime --timestamp=none --keychain "$SIGNING/signing.keychain-db" \
+        --sign "Rsync Commander" "$APP"
+else
+    echo "Podpisový certifikát nie je v $SIGNING – ad-hoc podpis."
+    codesign --force --options runtime --sign - "$APP"
+fi
 echo "Zostavené: $APP"
 
 if [[ "${1:-}" == "package" ]]; then
