@@ -488,6 +488,12 @@ EN = {
     "Rýchle akcie": "Quick Actions", "Konvertovať obrázky (%d)…": "Convert Images (%d)…",
     "Konvertovať obrázok…": "Convert Image…", "Konvertovať obrázok": "Convert Image",
     "Konvertovať %d obrázkov": "Convert %d Images", "Vytvoriť PDF z %d súborov": "Create PDF from %d Files",
+    "Na prevod dokumentov do PDF treba LibreOffice.": "Converting documents to PDF needs LibreOffice.",
+    "Na prevod dokumentov do PDF treba LibreOffice": "Converting documents to PDF needs LibreOffice",
+    "„%s“ sa nepodarilo previesť do PDF.": "“%s” could not be converted to PDF.", "prevod dokumentov do PDF": "converting documents to PDF",
+    "Nainštalujte ho zo stránky libreoffice.org alebo príkazom:\n\nwinget install TheDocumentFoundation.LibreOffice":
+        "Install it from libreoffice.org or with:\n\nwinget install TheDocumentFoundation.LibreOffice",
+    "dokumenty (docx, xlsx, pptx, odt…) v rýchlej akcii Vytvoriť PDF": "documents (docx, xlsx, pptx, odt…) in the Create PDF quick action",
     "Vytvoriť PDF": "Create PDF", "Otočiť doľava": "Rotate Left", "Otočiť doprava": "Rotate Right",
     "Pracujem…": "Working…", "Rýchla akcia sa nepodarila": "The quick action failed",
     "Nové súbory vzniknú vedľa originálov, originály ostanú.": "The new files are created next to the originals; the originals stay.",
@@ -847,6 +853,92 @@ def is_pdf(path: str) -> bool:
     return path.lower().endswith(".pdf")
 
 
+# Dokumenty, ktoré do PDF prevedie LibreOffice (bez okna): balík apt, ktorý ich otvorí.
+OFFICE_EXT = {"doc": "writer", "docx": "writer", "odt": "writer", "rtf": "writer", "txt": "writer",
+              "xls": "calc", "xlsx": "calc", "ods": "calc", "csv": "calc",
+              "ppt": "impress", "pptx": "impress", "odp": "impress"}
+
+
+def is_office(path: str) -> bool:
+    return os.path.splitext(path)[1][1:].lower() in OFFICE_EXT
+
+
+FLATPAK_OFFICE = "org.libreoffice.LibreOffice"
+_OFFICE_FLATPAK: bool | None = None
+
+
+def office_flatpak() -> bool:
+    """LibreOffice nainštalovaný ako Flatpak (bez soffice v PATH). Zistí sa raz za beh."""
+    global _OFFICE_FLATPAK
+    if _OFFICE_FLATPAK is None:
+        _OFFICE_FLATPAK = False
+        if not ON_WINDOWS and shutil.which("flatpak"):
+            try:
+                _OFFICE_FLATPAK = subprocess.run(["flatpak", "info", FLATPAK_OFFICE], capture_output=True,
+                                                 timeout=20).returncode == 0
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+    return _OFFICE_FLATPAK
+
+
+def office_command() -> list[str] | None:
+    """Príkaz pre soffice z LibreOffice: v PATH, na obvyklom mieste (Windows, macOS), alebo cez Flatpak."""
+    found = shutil.which("soffice") or shutil.which("libreoffice")
+    if not found:
+        candidates = [os.path.join(os.environ.get(v, ""), "LibreOffice", "program", "soffice.exe")
+                      for v in ("ProgramFiles", "ProgramFiles(x86)")] if ON_WINDOWS else \
+            ["/Applications/LibreOffice.app/Contents/MacOS/soffice", "/opt/libreoffice/program/soffice",
+             "/usr/lib/libreoffice/program/soffice"]
+        found = next((c for c in candidates if c and os.path.isfile(c)), None)
+    if found:
+        return [found]
+    if office_flatpak():
+        return ["flatpak", "run", "--command=soffice", FLATPAK_OFFICE]
+    return None
+
+
+def office_tool() -> str | None:
+    """Čo sa ukáže v Pomocných nástrojoch: cesta k soffice alebo „flatpak org.libreoffice.LibreOffice“."""
+    command = office_command()
+    return None if command is None else ("flatpak " + FLATPAK_OFFICE if command[0] == "flatpak" else command[0])
+
+
+def office_work_dir() -> str:
+    """Dočasný priečinok na prevod. Na Linuxe v ~/.cache: LibreOffice z Flatpaku nevidí systémové /tmp."""
+    if ON_WINDOWS or sys.platform == "darwin":
+        return tempfile.mkdtemp(prefix="rsc-office-")
+    root = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "rsync-commander"
+    root.mkdir(parents=True, exist_ok=True)
+    return tempfile.mkdtemp(prefix="office-", dir=root)
+
+
+def office_packages(paths: list[str]) -> list[str]:
+    """Balíky apt, ktoré treba na prevod týchto dokumentov (libreoffice-writer, -calc, -impress)."""
+    return sorted({f"libreoffice-{OFFICE_EXT[os.path.splitext(p)[1][1:].lower()]}" for p in paths if is_office(p)})
+
+
+def office_to_pdf(path: str, folder: str) -> str:
+    """Prevedie dokument do PDF v `folder` cez LibreOffice bez okna. Vlastný profil, aby to fungovalo aj vtedy,
+    keď je LibreOffice práve otvorený (inak by sa príkaz potichu pripojil k nemu a nič nevytvoril)."""
+    tool = office_command()
+    if not tool:
+        raise RuntimeError(T("Na prevod dokumentov do PDF treba LibreOffice."))
+    profile = Path(folder) / "profile"
+    out = Path(folder) / f"out-{uuid.uuid4().hex[:8]}"
+    out.mkdir(parents=True)
+    command = [*tool, f"-env:UserInstallation={profile.as_uri()}", "--headless", "--norestore", "--nologo",
+               "--convert-to", "pdf", "--outdir", str(out), path]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=300, stdin=subprocess.DEVNULL, **NO_WINDOW)
+    except subprocess.TimeoutExpired as error:
+        raise RuntimeError(T("„%s“ sa nepodarilo previesť do PDF.") % os.path.basename(path) + " (timeout)") from error
+    made = next(out.glob("*.pdf"), None)
+    if made is None:
+        detail = (result.stderr or result.stdout).strip()[:200]
+        raise RuntimeError(T("„%s“ sa nepodarilo previesť do PDF.") % os.path.basename(path) + (" " + detail if detail else ""))
+    return str(made)
+
+
 def free_path(folder: str, base: str, ext: str) -> str:
     """„meno.ext“, inak „meno 2.ext“, „meno 3.ext“… ako na macOS."""
     candidate, n = os.path.join(folder, f"{base}.{ext}"), 2
@@ -1063,9 +1155,24 @@ def rotate_images(paths: list[str], degrees: int) -> list[str]:
 
 
 def make_pdf(paths: list[str]) -> str:
-    """Spojí obrázky a PDF do jedného súboru pomenovaného po prvom (PDF cez pdfunite alebo qpdf)."""
+    """Spojí obrázky, PDF a dokumenty do jedného súboru pomenovaného po prvom (PDF cez pdfunite alebo qpdf,
+    dokumenty cez LibreOffice)."""
     first = paths[0]
     target = free_path(os.path.dirname(first), os.path.splitext(os.path.basename(first))[0], "pdf")
+    if any(is_office(p) for p in paths):
+        folder = office_work_dir()
+        try:
+            converted = [office_to_pdf(p, folder) if is_office(p) else p for p in paths]
+            if len(converted) == 1:
+                shutil.copyfile(converted[0], target)
+                return target
+            # Výsledok sa skladá pod pôvodným menom (prvého súboru), dočasné PDF len vstupujú.
+            merged = make_pdf(converted)
+            if merged != target:
+                os.replace(merged, target)
+            return target
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
     if not any(is_pdf(p) for p in paths):
         images_to_pdf([read_image(p) for p in paths], target)
         return target
@@ -2596,6 +2703,18 @@ class Pane(QWidget):
         self.run_quick(lambda: convert_images(images, key, quality, side))
 
     def quick_pdf(self, sources: list[str]) -> None:
+        offices = [p for p in sources if is_office(p)]
+        if offices and not office_tool():
+            if ON_WINDOWS:
+                self.warn(T("Na prevod dokumentov do PDF treba LibreOffice"),
+                          T("Nainštalujte ho zo stránky libreoffice.org alebo príkazom:\n\nwinget install TheDocumentFoundation.LibreOffice"))
+            else:
+                offer_packages(self, office_packages(offices), T("prevod dokumentov do PDF"), lambda: self.quick_pdf(sources))
+            return
+        # Viac súborov s dokumentom sa spája ako PDF – na to treba nástroj na spájanie.
+        if offices and len(sources) > 1 and not pdf_merge_tool():
+            offer_packages(self, ["poppler-utils"], T("spájanie súborov PDF"), lambda: self.quick_pdf(sources))
+            return
         if any(is_pdf(p) for p in sources) and not pdf_merge_tool():
             offer_packages(self, ["poppler-utils"], T("spájanie súborov PDF"), lambda: self.quick_pdf(sources))
             return
@@ -2887,7 +3006,7 @@ class Pane(QWidget):
         entry(T("Spočítať veľkosť priečinka"), self.compute_sizes, enabled=any(e.is_dir for e in rows))
         files = [e.path for e in rows if not e.is_dir]
         images = [p for p in files if is_image(p)]
-        pdf_sources = [p for p in files if is_image(p) or is_pdf(p)]
+        pdf_sources = [p for p in files if is_image(p) or is_pdf(p) or is_office(p)]
         if self.plain and pdf_sources:
             quick = menu.addMenu(T("Rýchle akcie"))
             if images:

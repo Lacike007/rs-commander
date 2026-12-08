@@ -973,6 +973,46 @@ if rc.heif_library() or rc.pdf_library():
 else:
     print("      (HEIC a PDF cez knižnice: pillow-heif ani pypdf tu nie sú, preskočené)")
 
+# Dokumenty do PDF cez LibreOffice: náhradný soffice s tými istými prepínačmi (skutočný LibreOffice tu nemusí byť)
+if not WIN and rc.pdf_merge_tool():
+    from PySide6.QtGui import QImage
+    office = base / "office"
+    (office / "bin").mkdir(parents=True)
+    sample = QImage(60, 40, QImage.Format.Format_RGB32)
+    sample.fill(QColor("#c33"))
+    rc.images_to_pdf([sample], str(office / "vzor.pdf"))
+    fake = office / "bin" / "soffice"
+    fake.write_text(f"""#!/bin/sh
+# Ako LibreOffice: --convert-to pdf --outdir DIR SÚBOR → DIR/SÚBOR.pdf; argumenty sa zapíšu na kontrolu.
+printf '%s\\n' "$@" > {office}/args.txt
+while [ $# -gt 1 ]; do [ "$1" = --outdir ] && out="$2"; shift; done
+name=$(basename "$1"); cp {office}/vzor.pdf "$out/${{name%.*}}.pdf"
+""")
+    fake.chmod(0o755)
+    (office / "zmluva č. 1.docx").write_bytes(b"PK fake docx")
+    (office / "tabuľka.xlsx").write_bytes(b"PK fake xlsx")
+    saved_path = os.environ["PATH"]
+    os.environ["PATH"] = f"{office / 'bin'}{os.pathsep}{saved_path}"
+    check(rc.office_tool() == str(fake) and rc.office_packages([str(office / "a.docx"), str(office / "b.xlsx"), "c.png"])
+          == ["libreoffice-calc", "libreoffice-writer"], f"dokumenty do PDF: soffice nájdený {rc.office_tool()}")
+    single = rc.make_pdf([str(office / "zmluva č. 1.docx")])
+    args = (office / "args.txt").read_text().splitlines()
+    check(Path(single).name == "zmluva č. 1.pdf" and Path(single).parent == office and "--headless" in args
+          and any(a.startswith("-env:UserInstallation=file://") for a in args) and args[-1].endswith("zmluva č. 1.docx"),
+          f"dokumenty do PDF: docx → PDF vedľa originálu, vlastný profil {Path(single).name} {args[:2]}")
+    merged = rc.make_pdf([str(office / "tabuľka.xlsx"), str(office / "vzor.pdf"), str(office / "zmluva č. 1.docx")])
+    check(Path(merged).name == "tabuľka.pdf" and Path(merged).stat().st_size > 0,
+          f"dokumenty do PDF: dokumenty a PDF spojené do jedného {Path(merged).name}")
+    leftovers = list((Path.home() / ".cache" / "rsync-commander").glob("office-*"))
+    check(not leftovers, f"dokumenty do PDF: dočasné súbory upratané {leftovers}")
+    os.environ["PATH"] = saved_path
+    # LibreOffice z Flatpaku (bez soffice v PATH)
+    rc._OFFICE_FLATPAK = True
+    check(rc.office_command() == ["flatpak", "run", "--command=soffice", "org.libreoffice.LibreOffice"]
+          or rc.office_command() == [shutil.which("soffice") or shutil.which("libreoffice")],
+          f"dokumenty do PDF: LibreOffice z Flatpaku {rc.office_command()}")
+    rc._OFFICE_FLATPAK = None
+
 # Ikona v paneli úloh
 J = lambda state, percent: rc.Job("copy", "/x", ["/a"], [], "t", state, "", percent)  # noqa: E731
 S = rc.Tray.status_text
