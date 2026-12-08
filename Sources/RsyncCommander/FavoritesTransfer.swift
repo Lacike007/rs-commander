@@ -204,10 +204,13 @@ enum FavoritesTransfer {
         column.orientation = .vertical
         column.alignment = .leading
         column.spacing = 8
-        for view in [password, again, note] as [NSView] { view.widthAnchor.constraint(equalToConstant: 340).isActive = true }
+        // NSAlert dáva doplnok o 4 body vľavo od textu; s týmto okrajom polia začínajú presne pod textom
+        // a modrý rámik okolo poľa s kurzorom má miesto.
+        column.edgeInsets = NSEdgeInsets(top: 4, left: 4, bottom: 0, right: 4)
+        for view in [password, again, note] as [NSView] { view.widthAnchor.constraint(equalToConstant: 332).isActive = true }
         // Výška sa meria až s poznámkou zalomenou na túto šírku. Inak by vyšla na jeden riadok poznámky,
         // okno by bolo nižšie a horné pole s heslom by sa pri prvom zobrazení odrezalo.
-        note.preferredMaxLayoutWidth = 340
+        note.preferredMaxLayoutWidth = 332
         column.layoutSubtreeIfNeeded()
         column.setFrameSize(NSSize(width: 340, height: column.fittingSize.height))
 
@@ -271,13 +274,16 @@ enum FavoritesTransfer {
         var payload: Payload?
         var wrong = false
         while payload == nil {
-            let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
+            // Pole v ráme s okrajom 4 body: začína pod textom a rámik okolo neho sa neodreže (ako pri exporte).
+            let field = NSSecureTextField(frame: NSRect(x: 4, y: 4, width: 300, height: 24))
             field.placeholderString = L("heslo alebo číselný kód")
+            let frame = NSView(frame: NSRect(x: 0, y: 0, width: 308, height: 32))
+            frame.addSubview(field)
             let alert = NSAlert()
             alert.messageText = wrong ? L("Nesprávne heslo") : L("Heslo k súboru")
             alert.informativeText = wrong ? L("S týmto heslom sa súbor nedá otvoriť. Skúste to znova.")
                 : L("Zadajte heslo alebo kód, ktorým bol export zašifrovaný.")
-            alert.accessoryView = field
+            alert.accessoryView = frame
             alert.addButton(withTitle: L("Otvoriť"))
             alert.addButton(withTitle: L("Zrušiť"))
             alert.window.initialFirstResponder = field
