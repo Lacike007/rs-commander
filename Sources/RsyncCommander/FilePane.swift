@@ -1649,11 +1649,11 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
 
     // MARK: - Rýchle akcie (obrázky)
 
-    /// Podmenu ako „Rýchle akcie“ vo Finderi; nil, keď medzi označenými nie je obrázok ani PDF.
+    /// Podmenu ako „Rýchle akcie“ vo Finderi; nil, keď medzi označenými nie je obrázok, PDF ani dokument.
     private func quickActionsMenu(_ selected: [FileEntry]) -> NSMenu? {
         let files = selected.filter { !$0.isDirectory }.map { $0.path }
         let images = files.filter { QuickActions.isImage($0) && !QuickActions.isPDF($0) }
-        let pdfSources = files.filter { QuickActions.isImage($0) || QuickActions.isPDF($0) }
+        let pdfSources = files.filter { QuickActions.isImage($0) || QuickActions.isPDF($0) || QuickActions.isOffice($0) }
         guard !pdfSources.isEmpty else { return nil }
         let menu = NSMenu()
         menu.autoenablesItems = false
@@ -1668,9 +1668,12 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
             add(images.count > 1 ? L("Konvertovať obrázky (\(images.count))…") : L("Konvertovať obrázok…"),
                 #selector(quickConvert(_:)), images, to: menu)
         }
-        add(pdfSources.count > 1 ? L("Vytvoriť PDF z \(pdfSources.count) súborov") : L("Vytvoriť PDF"),
+        // Dokumenty bez LibreOffice: položka je zošednutá a v zátvorke hovorí, čo treba doinštalovať.
+        let needsOffice = pdfSources.contains(where: QuickActions.isOffice) && QuickActions.officeTool() == nil
+        add((pdfSources.count > 1 ? L("Vytvoriť PDF z \(pdfSources.count) súborov") : L("Vytvoriť PDF"))
+            + (needsOffice ? " " + L("(treba LibreOffice)") : ""),
             #selector(quickMakePDF(_:)), pdfSources,
-            enabled: !(pdfSources.count == 1 && QuickActions.isPDF(pdfSources[0])), to: menu)
+            enabled: !needsOffice && !(pdfSources.count == 1 && QuickActions.isPDF(pdfSources[0])), to: menu)
         if !images.isEmpty {
             menu.addItem(.separator())
             add(L("Otočiť doľava"), #selector(quickRotate(_:)), (QuickActions.Rotation.left, images), to: menu)

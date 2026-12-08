@@ -40,6 +40,8 @@ enum Dependencies {
                  warning: nil, hint: L("súčasť macOS")),
             Tool(name: "7-Zip", purpose: L("archívy arj a tie 7z a rar, ktoré tar neprečíta"),
                  found: Archives.sevenZipPath, warning: nil, hint: "brew install sevenzip"),
+            Tool(name: "LibreOffice", purpose: L("dokumenty (docx, xlsx, pptx, odt…) v rýchlej akcii Vytvoriť PDF"),
+                 found: QuickActions.officeTool(), warning: nil, hint: "brew install --cask libreoffice"),
             Tool(name: "Homebrew", purpose: L("inštalácia chýbajúcich nástrojov príkazom brew"),
                  found: brew, warning: nil, hint: "https://brew.sh"),
         ]

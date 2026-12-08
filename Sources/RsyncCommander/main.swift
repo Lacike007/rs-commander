@@ -473,6 +473,37 @@ func imageSelfTest() -> Bool {
         let single = try QuickActions.convert([source], to: .pdf)
         let pdf = try QuickActions.makePDF([source, made[0], single[0]])
         check(PDFDocument(url: URL(fileURLWithPath: pdf))?.pageCount == 3, "spojenie do PDF")
+        // Dokumenty cez LibreOffice: náhradný soffice s tými istými prepínačmi (skutočný tu nemusí byť).
+        let fake = folder + "/soffice"
+        let script = """
+        #!/bin/sh
+        printf '%s\\n' "$@" > '\(folder)/args.txt'
+        while [ $# -gt 1 ]; do [ "$1" = --outdir ] && out="$2"; shift; done
+        case "$1" in *.ppt) echo "Warning: failed to launch javaldx"; echo "Error: source file could not be loaded"; exit 0;; esac
+        cp '\(single[0])' "$out/document.pdf"
+
+        """
+        try script.write(toFile: fake, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fake)
+        setenv("RSYNCCOMMANDER_SOFFICE", fake, 1)
+        defer { unsetenv("RSYNCCOMMANDER_SOFFICE") }
+        let docx = folder + "/zmluva č. 1.docx", ppt = folder + "/pokazená.ppt"
+        try Data("PK fake".utf8).write(to: URL(fileURLWithPath: docx))
+        try Data("broken".utf8).write(to: URL(fileURLWithPath: ppt))
+        check(QuickActions.isOffice(docx) && !QuickActions.isOffice(source), "rozpoznanie dokumentu")
+        let fromDoc = try QuickActions.makePDF([docx, pdf])
+        let args = (try? String(contentsOfFile: folder + "/args.txt", encoding: .utf8))?.split(separator: "\n").map(String.init) ?? []
+        check((fromDoc as NSString).lastPathComponent == "zmluva č. 1.pdf" && args.contains("--headless")
+              && args.contains { $0.hasPrefix("-env:UserInstallation=file://") } && (args.last ?? "").hasSuffix("/document.docx")
+              && PDFDocument(url: URL(fileURLWithPath: fromDoc))?.pageCount == 4, "dokument → PDF cez LibreOffice")
+        do {
+            _ = try QuickActions.makePDF([ppt])
+            check(false, "pokazený dokument má zlyhať")
+        } catch {
+            let text = error.localizedDescription
+            check(text.contains("pokazená.ppt") && text.contains("source file could not be loaded") && !text.contains("javaldx"),
+                  "pokazený dokument: zrozumiteľná chyba")
+        }
     } catch {
         check(false, "chyba: \(error.localizedDescription)")
     }

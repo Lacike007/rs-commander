@@ -703,4 +703,9 @@ EN = {
 "O aplikácii Rsync Commander": "About Rsync Commander",
 "Dvojpanelový správca súborov nad rsyncom": "Two-pane file manager over rsync",
 "Licencia MIT": "MIT license",
+"Trvalo to viac ako 5 minút.": "It took more than 5 minutes.",
+"„%@“ sa nepodarilo previesť do PDF (LibreOffice).": "“%@” could not be converted to PDF (LibreOffice).",
+"Na prevod dokumentov do PDF treba LibreOffice. Stiahnete ho zo stránky libreoffice.org alebo nainštalujete príkazom:\n\nbrew install --cask libreoffice": "Converting documents to PDF needs LibreOffice. Download it from libreoffice.org or install it with:\n\nbrew install --cask libreoffice",
+"(treba LibreOffice)": "(needs LibreOffice)",
+"dokumenty (docx, xlsx, pptx, odt…) v rýchlej akcii Vytvoriť PDF": "documents (docx, xlsx, pptx, odt…) in the Create PDF quick action",
 }

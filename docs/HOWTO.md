@@ -368,7 +368,11 @@ Like *Quick Actions* in Finder: select images (for example HEIC photos from an i
   same name and the new extension; if one already exists, it gets a number ("photo 2.jpg"). The
   original stays, so a JPEG can also just be made smaller or compressed more.
 - **Create PDF** combines the selected images and PDFs into one file, in the order shown in the pane,
-  named after the first one.
+  named after the first one. Documents (docx, xlsx, pptx, odt, rtf, csv…) are converted too:
+  with LibreOffice on macOS and Linux (system package, Flatpak, Snap or AppImage), and on Windows
+  with Microsoft Word, Excel and PowerPoint or with LibreOffice. Without one of them the item is
+  greyed out and says what is needed; *Helper Tools* shows the install command. WPS Office and
+  ONLYOFFICE cannot convert without a window, so they are not used.
 - **Rotate Left / Right** rotates the images in place (as in Finder).
 
 The new files are selected in the pane when done. The conversion uses the system tool `sips`;

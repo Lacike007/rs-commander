@@ -488,11 +488,17 @@ EN = {
     "Rýchle akcie": "Quick Actions", "Konvertovať obrázky (%d)…": "Convert Images (%d)…",
     "Konvertovať obrázok…": "Convert Image…", "Konvertovať obrázok": "Convert Image",
     "Konvertovať %d obrázkov": "Convert %d Images", "Vytvoriť PDF z %d súborov": "Create PDF from %d Files",
-    "Na prevod dokumentov do PDF treba LibreOffice.": "Converting documents to PDF needs LibreOffice.",
-    "Na prevod dokumentov do PDF treba LibreOffice": "Converting documents to PDF needs LibreOffice",
-    "„%s“ sa nepodarilo previesť do PDF.": "“%s” could not be converted to PDF.", "prevod dokumentov do PDF": "converting documents to PDF",
-    "Nainštalujte ho zo stránky libreoffice.org alebo príkazom:\n\nwinget install TheDocumentFoundation.LibreOffice":
-        "Install it from libreoffice.org or with:\n\nwinget install TheDocumentFoundation.LibreOffice",
+    "Na prevod dokumentov do PDF treba LibreOffice (z balíkov systému, Flatpak, Snap alebo AppImage).":
+        "Converting documents to PDF needs LibreOffice (from the system packages, Flatpak, Snap or AppImage).",
+    "Na prevod dokumentov do PDF chýba kancelársky balík": "No office suite for converting documents to PDF",
+    "Na prevod do PDF treba %s z Microsoft Office alebo LibreOffice.": "Converting to PDF needs %s from Microsoft Office or LibreOffice.",
+    "LibreOffice nainštalujete zo stránky libreoffice.org alebo príkazom:\n\nwinget install TheDocumentFoundation.LibreOffice":
+        "Install LibreOffice from libreoffice.org or with:\n\nwinget install TheDocumentFoundation.LibreOffice",
+    "%s je nainštalovaný, ale dokumenty do PDF bez okna prevádzať nevie.": "%s is installed, but it cannot convert documents to PDF without a window.",
+    "„%s“ sa nepodarilo previesť do PDF (%s).": "“%s” could not be converted to PDF (%s).", "prevod dokumentov do PDF": "converting documents to PDF",
+    "Trvalo to viac ako 5 minút.": "It took more than 5 minutes.", "Podrobnosti sú v logu: %s": "Details are in the log: %s",
+    "alebo": "or", "(treba LibreOffice)": "(needs LibreOffice)",
+    "(treba Microsoft Office alebo LibreOffice)": "(needs Microsoft Office or LibreOffice)",
     "dokumenty (docx, xlsx, pptx, odt…) v rýchlej akcii Vytvoriť PDF": "documents (docx, xlsx, pptx, odt…) in the Create PDF quick action",
     "Vytvoriť PDF": "Create PDF", "Otočiť doľava": "Rotate Left", "Otočiť doprava": "Rotate Right",
     "Pracujem…": "Working…", "Rýchla akcia sa nepodarila": "The quick action failed",
@@ -853,90 +859,312 @@ def is_pdf(path: str) -> bool:
     return path.lower().endswith(".pdf")
 
 
-# Dokumenty, ktoré do PDF prevedie LibreOffice (bez okna): balík apt, ktorý ich otvorí.
+# Dokumenty, ktoré sa dajú previesť do PDF: druh dokumentu (balík apt libreoffice-<druh>) a program z Microsoft Office.
 OFFICE_EXT = {"doc": "writer", "docx": "writer", "odt": "writer", "rtf": "writer", "txt": "writer",
               "xls": "calc", "xlsx": "calc", "ods": "calc", "csv": "calc",
               "ppt": "impress", "pptx": "impress", "odp": "impress"}
+MS_OFFICE_APP = {"writer": "Word", "calc": "Excel", "impress": "PowerPoint"}
+FLATPAK_OFFICE = "org.libreoffice.LibreOffice"
+OFFICE_LOG = "office-to-pdf.log"
 
 
 def is_office(path: str) -> bool:
-    return os.path.splitext(path)[1][1:].lower() in OFFICE_EXT
+    return office_kind(path) is not None
 
 
-FLATPAK_OFFICE = "org.libreoffice.LibreOffice"
-_OFFICE_FLATPAK: bool | None = None
+def office_kind(path: str) -> str | None:
+    return OFFICE_EXT.get(os.path.splitext(path)[1][1:].lower())
 
 
-def office_flatpak() -> bool:
-    """LibreOffice nainštalovaný ako Flatpak (bez soffice v PATH). Zistí sa raz za beh."""
-    global _OFFICE_FLATPAK
-    if _OFFICE_FLATPAK is None:
-        _OFFICE_FLATPAK = False
-        if not ON_WINDOWS and shutil.which("flatpak"):
+@dataclass(frozen=True)
+class OfficeSuite:
+    """Nájdený kancelársky balík. `engine`: „soffice“ (LibreOffice bez okna), „msoffice“ (Word, Excel a PowerPoint
+    cez COM) alebo prázdny – balík je nainštalovaný, ale do PDF bez okna prevádzať nevie (WPS, ONLYOFFICE…)."""
+    name: str
+    engine: str = ""
+    command: tuple = ()
+    kinds: frozenset = frozenset(MS_OFFICE_APP)
+    # Pracovný priečinok tam, kde ho balík vidí: Snap nevidí skryté priečinky v domove (~/.cache).
+    work_root: str = ""
+
+    def handles(self, kind: str | None) -> bool:
+        return bool(self.engine) and kind in self.kinds
+
+
+_OFFICE_SUITES: list[OfficeSuite] | None = None
+
+
+def office_suites(refresh: bool = False) -> list[OfficeSuite]:
+    """Nainštalované kancelárske balíky; tie, čo prevádzajú do PDF, sú vpredu v poradí, v akom sa použijú.
+    Zistí sa raz za beh, `refresh` (Skontrolovať znova, chýbajúci balík) zistí znova."""
+    global _OFFICE_SUITES
+    if _OFFICE_SUITES is None or refresh:
+        found = windows_office_suites() if ON_WINDOWS else unix_office_suites()
+        _OFFICE_SUITES = [s for s in found if s.engine] + [s for s in found if not s.engine]
+    return _OFFICE_SUITES
+
+
+def flatpak_apps() -> set[str]:
+    """Aplikácie z Flatpaku (systémové aj používateľove)."""
+    if not shutil.which("flatpak"):
+        return set()
+    try:
+        result = subprocess.run(["flatpak", "list", "--app", "--columns=application"], capture_output=True, text=True,
+                                timeout=20, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return set()
+    return set(result.stdout.split())
+
+
+def libreoffice_appimage() -> str | None:
+    """LibreOffice ako AppImage: zo spúšťača v ponuke (.desktop) alebo z ~/Applications."""
+    home = Path.home()
+    for folder in (home / ".local" / "share" / "applications", Path("/usr/share/applications")):
+        try:
+            entries = [p for p in folder.glob("*.desktop") if "office" in p.name.lower() or "appimage" in p.name.lower()]
+        except OSError:
+            continue
+        for entry in entries:
             try:
-                _OFFICE_FLATPAK = subprocess.run(["flatpak", "info", FLATPAK_OFFICE], capture_output=True,
-                                                 timeout=20).returncode == 0
-            except (OSError, subprocess.TimeoutExpired):
-                pass
-    return _OFFICE_FLATPAK
-
-
-def office_command() -> list[str] | None:
-    """Príkaz pre soffice z LibreOffice: v PATH, na obvyklom mieste (Windows, macOS), alebo cez Flatpak."""
-    found = shutil.which("soffice") or shutil.which("libreoffice")
-    if not found:
-        candidates = [os.path.join(os.environ.get(v, ""), "LibreOffice", "program", "soffice.exe")
-                      for v in ("ProgramFiles", "ProgramFiles(x86)")] if ON_WINDOWS else \
-            ["/Applications/LibreOffice.app/Contents/MacOS/soffice", "/opt/libreoffice/program/soffice",
-             "/usr/lib/libreoffice/program/soffice"]
-        found = next((c for c in candidates if c and os.path.isfile(c)), None)
-    if found:
-        return [found]
-    if office_flatpak():
-        return ["flatpak", "run", "--command=soffice", FLATPAK_OFFICE]
+                text = entry.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            match = re.search(r"^Exec=\"?([^\"\n]+?\.AppImage)\"?(\s|$)", text, re.MULTILINE | re.IGNORECASE)
+            if match and "libreoffice" in text.lower() and os.access(match.group(1), os.X_OK):
+                return match.group(1)
+    for folder in (home / "Applications", home / "Aplikácie", home / "bin", home / "Downloads"):
+        try:
+            for path in sorted(folder.glob("*.AppImage"), reverse=True):
+                if "libreoffice" in path.name.lower() and os.access(path, os.X_OK):
+                    return str(path)
+        except OSError:
+            continue
     return None
 
 
-def office_tool() -> str | None:
-    """Čo sa ukáže v Pomocných nástrojoch: cesta k soffice alebo „flatpak org.libreoffice.LibreOffice“."""
-    command = office_command()
-    return None if command is None else ("flatpak " + FLATPAK_OFFICE if command[0] == "flatpak" else command[0])
+def unix_office_suites() -> list[OfficeSuite]:
+    """LibreOffice zo systému (apt, rpm, /opt), z Flatpaku, zo Snapu a ako AppImage; ďalšie balíky len na informáciu."""
+    suites: list[OfficeSuite] = []
+
+    def in_snap(path: str) -> bool:
+        # /snap/bin/libreoffice je odkaz na /usr/bin/snap – spúšťa sa inak, s vlastným pracovným priečinkom.
+        return path.startswith("/snap/") or os.path.basename(os.path.realpath(path)) == "snap"
+
+    candidates = [shutil.which("soffice"), shutil.which("libreoffice"),
+                  *(str(p) for p in sorted(Path("/opt").glob("libreoffice*/program/soffice"), reverse=True)),
+                  "/usr/lib/libreoffice/program/soffice", "/usr/lib64/libreoffice/program/soffice",
+                  "/Applications/LibreOffice.app/Contents/MacOS/soffice"]
+    native = next((c for c in candidates if c and os.path.isfile(c) and not in_snap(c)), None)
+    if native:
+        suites.append(OfficeSuite("LibreOffice", "soffice", (native,)))
+    flatpaks = flatpak_apps()
+    if FLATPAK_OFFICE in flatpaks:
+        # Vo Flatpaku je v PATH len „libreoffice“ (soffice tam nie je); argumenty odovzdá ďalej.
+        suites.append(OfficeSuite("LibreOffice (Flatpak)", "soffice", ("flatpak", "run", "--command=libreoffice", FLATPAK_OFFICE)))
+    if os.path.exists("/snap/bin/libreoffice"):
+        suites.append(OfficeSuite("LibreOffice (Snap)", "soffice", ("/snap/bin/libreoffice",),
+                                  work_root=str(Path.home() / "snap" / "libreoffice" / "common" / "rsync-commander")))
+    appimage = libreoffice_appimage()
+    if appimage:
+        suites.append(OfficeSuite("LibreOffice (AppImage)", "soffice", (appimage,)))
+    # Otvoria dokumenty, ale do PDF bez okna (z príkazového riadka) prevádzať nevedia.
+    others = (("WPS Office", ("wps", "et", "wpp"), "com.wps.Office", ("/opt/kingsoft/wps-office",)),
+              ("ONLYOFFICE", ("onlyoffice-desktopeditors", "desktopeditors"), "org.onlyoffice.desktopeditors",
+               ("/opt/onlyoffice/desktopeditors",)),
+              ("SoftMaker Office / FreeOffice", ("textmaker24", "textmaker21", "textmaker18", "freeoffice-textmaker"), "",
+               ("/usr/share/freeoffice2024", "/usr/share/freeoffice2021", "/usr/share/officeplus")),
+              ("Calligra", ("calligrawords",), "", ()))
+    for name, commands, flatpak, folders in others:
+        if (any(shutil.which(c) or os.path.exists(f"/snap/bin/{c}") for c in commands) or (flatpak and flatpak in flatpaks)
+                or any(os.path.isdir(f) for f in folders)):
+            suites.append(OfficeSuite(name))
+    return suites
 
 
-def office_work_dir() -> str:
-    """Dočasný priečinok na prevod. Na Linuxe v ~/.cache: LibreOffice z Flatpaku nevidí systémové /tmp."""
-    if ON_WINDOWS or sys.platform == "darwin":
-        return tempfile.mkdtemp(prefix="rsc-office-")
-    root = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "rsync-commander"
-    root.mkdir(parents=True, exist_ok=True)
-    return tempfile.mkdtemp(prefix="office-", dir=root)
+def windows_office_suites() -> list[OfficeSuite]:
+    """Microsoft Office (Word, Excel, PowerPoint cez COM) má prednosť, potom LibreOffice; WPS a ONLYOFFICE na informáciu."""
+    import winreg
+
+    def registered(progid: str) -> bool:
+        try:
+            winreg.CloseKey(winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, progid + r"\CLSID"))
+            return True
+        except OSError:
+            return False
+
+    suites: list[OfficeSuite] = []
+    kinds = frozenset(kind for kind, app in MS_OFFICE_APP.items() if registered(app + ".Application"))
+    if kinds:
+        apps = ", ".join(app for kind, app in MS_OFFICE_APP.items() if kind in kinds)
+        suites.append(OfficeSuite(f"Microsoft Office ({apps})", "msoffice", kinds=kinds))
+    program_files = [os.environ.get(v, "") for v in ("ProgramFiles", "ProgramFiles(x86)", "ProgramW6432")]
+    soffice = shutil.which("soffice") or next(
+        (p for p in (os.path.join(f, "LibreOffice", "program", "soffice.exe") for f in program_files if f) if os.path.isfile(p)), None)
+    if soffice:
+        suites.append(OfficeSuite("LibreOffice", "soffice", (soffice,)))
+    local = os.environ.get("LOCALAPPDATA", "")
+    if registered("KWPS.Application") or any(os.path.isdir(os.path.join(f, "Kingsoft")) for f in [*program_files, local] if f):
+        suites.append(OfficeSuite("WPS Office"))
+    if any(os.path.isdir(os.path.join(f, "ONLYOFFICE")) for f in program_files if f):
+        suites.append(OfficeSuite("ONLYOFFICE"))
+    return suites
+
+
+def office_suite_for(path: str) -> OfficeSuite | None:
+    kind = office_kind(path)
+    return next((s for s in office_suites() if s.handles(kind)), None)
+
+
+def office_missing(paths: list[str]) -> list[str]:
+    """Dokumenty, ktoré tu nič neprevedie do PDF."""
+    return [p for p in paths if is_office(p) and office_suite_for(p) is None]
+
+
+def office_others_note() -> str:
+    """Nainštalované balíky, ktoré do PDF bez okna prevádzať nevedia – aby bolo jasné, prečo ich appka nepoužije."""
+    names = [s.name for s in office_suites() if not s.engine]
+    return T("%s je nainštalovaný, ale dokumenty do PDF bez okna prevádzať nevie.") % ", ".join(names) if names else ""
+
+
+def office_missing_text(paths: list[str]) -> str:
+    """Čo treba nainštalovať, aby sa dali tieto dokumenty previesť do PDF."""
+    if ON_WINDOWS:
+        apps = [MS_OFFICE_APP[k] for k in MS_OFFICE_APP if any(office_kind(p) == k for p in paths)]
+        text = T("Na prevod do PDF treba %s z Microsoft Office alebo LibreOffice.") % ", ".join(apps) + "\n\n" + \
+            T("LibreOffice nainštalujete zo stránky libreoffice.org alebo príkazom:\n\nwinget install TheDocumentFoundation.LibreOffice")
+    else:
+        text = T("Na prevod dokumentov do PDF treba LibreOffice (z balíkov systému, Flatpak, Snap alebo AppImage).")
+    note = office_others_note()
+    return text + ("\n\n" + note if note else "")
+
+
+def office_menu_note(paths: list[str]) -> str:
+    """Poznámka k položke Vytvoriť PDF, keď dokumenty nemá čo previesť: položka je potom zošednutá a hovorí, čo
+    treba doinštalovať (rovnako na každom systéme; príkaz je v Pomocných nástrojoch). Inak prázdne."""
+    if not office_missing(paths):
+        return ""
+    office_suites(refresh=True)  # balík mohol medzitým pribudnúť
+    if not office_missing(paths):
+        return ""
+    return T("(treba Microsoft Office alebo LibreOffice)") if ON_WINDOWS else T("(treba LibreOffice)")
 
 
 def office_packages(paths: list[str]) -> list[str]:
     """Balíky apt, ktoré treba na prevod týchto dokumentov (libreoffice-writer, -calc, -impress)."""
-    return sorted({f"libreoffice-{OFFICE_EXT[os.path.splitext(p)[1][1:].lower()]}" for p in paths if is_office(p)})
+    return sorted({f"libreoffice-{office_kind(p)}" for p in paths if is_office(p)})
+
+
+def office_work_dir(paths: list[str] = ()) -> str:
+    """Dočasný priečinok na prevod: tam, kde ho LibreOffice vidí. Flatpak nevidí systémové /tmp (preto ~/.cache),
+    Snap nevidí skryté priečinky v domove (preto ~/snap/libreoffice/common)."""
+    roots = [s.work_root for s in (office_suite_for(p) for p in paths) if s and s.work_root]
+    if roots:
+        root = Path(roots[0])
+    elif ON_WINDOWS or sys.platform == "darwin":
+        return tempfile.mkdtemp(prefix="rsc-office-")
+    else:
+        root = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "rsync-commander"
+    root.mkdir(parents=True, exist_ok=True)
+    return tempfile.mkdtemp(prefix="office-", dir=root)
+
+
+# Word, Excel a PowerPoint bez okna: dokument len na čítanie, export do PDF, zavrieť. Program sa zavrie, len ak
+# v ňom nebolo nič otvorené (inak by appka zavrela rozrobenú prácu). Heslo navyše: chránený dokument skončí
+# chybou namiesto okna s otázkou na heslo.
+MS_OFFICE_SCRIPT = r"""
+$ErrorActionPreference = 'Stop'
+$in = $env:RSC_OFFICE_IN; $out = $env:RSC_OFFICE_OUT; $name = $env:RSC_OFFICE_APP
+$app = New-Object -ComObject "$name.Application"
+$mine = $false
+try {
+  switch ($name) {
+    'Word' {
+      $mine = $app.Documents.Count -eq 0
+      $app.DisplayAlerts = 0
+      $doc = $app.Documents.Open($in, $false, $true, $false, 'rsc-no-password')
+      try { $doc.ExportAsFixedFormat($out, 17) } finally { $doc.Close(0) }
+    }
+    'Excel' {
+      $mine = $app.Workbooks.Count -eq 0
+      $app.DisplayAlerts = $false
+      $book = $app.Workbooks.Open($in, 0, $true, [Reflection.Missing]::Value, 'rsc-no-password')
+      try { $book.ExportAsFixedFormat(0, $out) } finally { $book.Close($false) }
+    }
+    'PowerPoint' {
+      $mine = $app.Presentations.Count -eq 0
+      $show = $app.Presentations.Open($in, -1, 0, 0)
+      try { $show.SaveAs($out, 32) } finally { $show.Close() }
+    }
+  }
+} finally {
+  if ($mine) { $app.Quit() }
+  [void][Runtime.InteropServices.Marshal]::ReleaseComObject($app)
+}
+"""
+
+
+def office_log(suite: OfficeSuite, what: str, output: str) -> Path | None:
+    """Celý výstup nepodareného prevodu do logu (v hláške je len prvý riadok)."""
+    try:
+        LOGS_FOLDER.mkdir(parents=True, exist_ok=True)
+        log = LOGS_FOLDER / OFFICE_LOG
+        if log.exists() and log.stat().st_size > 512_000:
+            os.replace(log, log.with_suffix(".old.log"))
+        with log.open("a", encoding="utf-8") as handle:
+            handle.write(f"=== {time.strftime('%Y-%m-%d %H:%M:%S')} {suite.name}\n{what}\n{output.strip()}\n\n")
+        return log
+    except OSError:
+        return None
+
+
+def office_detail(output: str) -> str:
+    """Prvý užitočný riadok výstupu (LibreOffice pred chybou vypisuje varovania, napr. o Jave)."""
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    useful = [line for line in lines if not line.lower().startswith(("warning", "javaldx"))]
+    return (useful or lines or [""])[0][:200]
 
 
 def office_to_pdf(path: str, folder: str) -> str:
-    """Prevedie dokument do PDF v `folder` cez LibreOffice bez okna. Vlastný profil, aby to fungovalo aj vtedy,
-    keď je LibreOffice práve otvorený (inak by sa príkaz potichu pripojil k nemu a nič nevytvoril)."""
-    tool = office_command()
-    if not tool:
-        raise RuntimeError(T("Na prevod dokumentov do PDF treba LibreOffice."))
-    profile = Path(folder) / "profile"
-    out = Path(folder) / f"out-{uuid.uuid4().hex[:8]}"
-    out.mkdir(parents=True)
-    command = [*tool, f"-env:UserInstallation={profile.as_uri()}", "--headless", "--norestore", "--nologo",
-               "--convert-to", "pdf", "--outdir", str(out), path]
+    """Prevedie dokument do PDF v `folder` (LibreOffice bez okna alebo Microsoft Office cez COM). Dokument sa najprv
+    skopíruje pod jednoduchým menom: Flatpak a Snap nemusia vidieť pôvodné miesto (napr. /tmp, /media) a niektoré
+    verzie zle znášajú diakritiku v ceste. LibreOffice má vlastný profil, aby to fungovalo aj vtedy, keď je práve
+    otvorený (inak by sa príkaz potichu pripojil k nemu a nič nevytvoril)."""
+    kind, base = office_kind(path), os.path.basename(path)
+    suite = office_suite_for(path)
+    if suite is None:
+        raise RuntimeError(office_missing_text([path]))
+    job = Path(tempfile.mkdtemp(prefix="doc-", dir=folder))
+    source = job / ("document" + os.path.splitext(path)[1].lower())
+    shutil.copyfile(path, source)
+    out = job / "document.pdf"
+    if suite.engine == "msoffice":
+        script = base64.b64encode(MS_OFFICE_SCRIPT.encode("utf-16-le")).decode()
+        command = ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", script]
+        env = {**os.environ, "RSC_OFFICE_APP": MS_OFFICE_APP[kind], "RSC_OFFICE_IN": str(source), "RSC_OFFICE_OUT": str(out)}
+        what = f"{MS_OFFICE_APP[kind]}: {path}"
+    else:
+        profile = Path(folder) / "profile"
+        command = [*suite.command, f"-env:UserInstallation={profile.as_uri()}", "--headless", "--norestore", "--nologo",
+                   "--convert-to", "pdf", "--outdir", str(job), str(source)]
+        env = None
+        what = f"{path}\n$ " + " ".join(shlex.quote(c) for c in command)
+    failed = T("„%s“ sa nepodarilo previesť do PDF (%s).") % (base, suite.name)
     try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=300, stdin=subprocess.DEVNULL, **NO_WINDOW)
-    except subprocess.TimeoutExpired as error:
-        raise RuntimeError(T("„%s“ sa nepodarilo previesť do PDF.") % os.path.basename(path) + " (timeout)") from error
-    made = next(out.glob("*.pdf"), None)
-    if made is None:
-        detail = (result.stderr or result.stdout).strip()[:200]
-        raise RuntimeError(T("„%s“ sa nepodarilo previesť do PDF.") % os.path.basename(path) + (" " + detail if detail else ""))
-    return str(made)
+        result = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=300,
+                                stdin=subprocess.DEVNULL, env=env, **NO_WINDOW)
+        output = (result.stderr or "") + (result.stdout or "")
+    except subprocess.TimeoutExpired:
+        office_log(suite, what, "timeout 300 s")
+        raise RuntimeError(failed + " " + T("Trvalo to viac ako 5 minút.")) from None
+    except OSError as error:
+        office_log(suite, what, str(error))
+        raise RuntimeError(failed + " " + str(error)) from None
+    if not out.is_file() or out.stat().st_size == 0:
+        log = office_log(suite, what, f"exit {result.returncode}\n{output}")
+        detail = office_detail(output)
+        raise RuntimeError(failed + (" " + detail if detail else "") +
+                           ("\n\n" + T("Podrobnosti sú v logu: %s") % log if log else ""))
+    return str(out)
 
 
 def free_path(folder: str, base: str, ext: str) -> str:
@@ -994,19 +1222,19 @@ def apt_installer() -> list[str] | None:
     return None
 
 
-def offer_packages(parent: QWidget, packages: list[str], reason: str, then) -> None:
+def offer_packages(parent: QWidget, packages: list[str], reason: str, then, note: str = "") -> None:
     """Chýba balík: ponúkne ho nainštalovať (systém si vypýta heslo) a potom zavolá `then`.
-    Bez pkexec alebo apt ukáže príkaz, ktorý treba spustiť ručne."""
+    Bez pkexec alebo apt ukáže príkaz, ktorý treba spustiť ručne. `note` je veta navyše (napr. prečo nestačí WPS)."""
     command = "sudo apt install " + " ".join(packages)
     installer = apt_installer()
     box = QMessageBox(QMessageBox.Icon.Question, "Rsync Commander",
                       T("Na %s treba balík %s") % (reason, ", ".join(packages)), parent=parent)
     if installer is None:
         box.setIcon(QMessageBox.Icon.Information)
-        box.setInformativeText(T("Nainštalujte ho v Termináli:\n\n%s") % command)
+        box.setInformativeText((note + "\n\n" if note else "") + T("Nainštalujte ho v Termináli:\n\n%s") % command)
         box.exec()
         return
-    box.setInformativeText(T("Nainštalovať ho teraz? Systém si vypýta heslo správcu."))
+    box.setInformativeText((note + "\n\n" if note else "") + T("Nainštalovať ho teraz? Systém si vypýta heslo správcu."))
     go = box.addButton(T("Nainštalovať"), QMessageBox.ButtonRole.AcceptRole)
     box.addButton(QMessageBox.StandardButton.Cancel)
     box.setDefaultButton(go)
@@ -1156,11 +1384,11 @@ def rotate_images(paths: list[str], degrees: int) -> list[str]:
 
 def make_pdf(paths: list[str]) -> str:
     """Spojí obrázky, PDF a dokumenty do jedného súboru pomenovaného po prvom (PDF cez pdfunite alebo qpdf,
-    dokumenty cez LibreOffice)."""
+    dokumenty cez LibreOffice alebo Microsoft Office)."""
     first = paths[0]
     target = free_path(os.path.dirname(first), os.path.splitext(os.path.basename(first))[0], "pdf")
     if any(is_office(p) for p in paths):
-        folder = office_work_dir()
+        folder = office_work_dir(paths)
         try:
             converted = [office_to_pdf(p, folder) if is_office(p) else p for p in paths]
             if len(converted) == 1:
@@ -2704,12 +2932,16 @@ class Pane(QWidget):
 
     def quick_pdf(self, sources: list[str]) -> None:
         offices = [p for p in sources if is_office(p)]
-        if offices and not office_tool():
+        # Kancelársky balík mohol pribudnúť (Flatpak, Snap) – pred hláškou o chýbajúcom sa zistí znova.
+        if offices and office_missing(offices):
+            office_suites(refresh=True)
+        missing = office_missing(offices)
+        if missing:
             if ON_WINDOWS:
-                self.warn(T("Na prevod dokumentov do PDF treba LibreOffice"),
-                          T("Nainštalujte ho zo stránky libreoffice.org alebo príkazom:\n\nwinget install TheDocumentFoundation.LibreOffice"))
+                self.warn(T("Na prevod dokumentov do PDF chýba kancelársky balík"), office_missing_text(missing))
             else:
-                offer_packages(self, office_packages(offices), T("prevod dokumentov do PDF"), lambda: self.quick_pdf(sources))
+                offer_packages(self, office_packages(missing), T("prevod dokumentov do PDF"),
+                               lambda: (office_suites(refresh=True), self.quick_pdf(sources)), office_others_note())
             return
         # Viac súborov s dokumentom sa spája ako PDF – na to treba nástroj na spájanie.
         if offices and len(sources) > 1 and not pdf_merge_tool():
@@ -3012,8 +3244,10 @@ class Pane(QWidget):
             if images:
                 action = quick.addAction(T("Konvertovať obrázky (%d)…") % len(images) if len(images) > 1 else T("Konvertovať obrázok…"))
                 action.triggered.connect(lambda _=False: self.quick_convert(images))
-            action = quick.addAction(T("Vytvoriť PDF z %d súborov") % len(pdf_sources) if len(pdf_sources) > 1 else T("Vytvoriť PDF"))
-            action.setEnabled(not (len(pdf_sources) == 1 and is_pdf(pdf_sources[0])))
+            note = office_menu_note(pdf_sources)
+            action = quick.addAction((T("Vytvoriť PDF z %d súborov") % len(pdf_sources) if len(pdf_sources) > 1 else T("Vytvoriť PDF"))
+                                     + (" " + note if note else ""))
+            action.setEnabled(not note and not (len(pdf_sources) == 1 and is_pdf(pdf_sources[0])))
             action.triggered.connect(lambda _=False: self.quick_pdf(pdf_sources))
             if images:
                 quick.addSeparator()
@@ -5756,6 +5990,7 @@ class DependenciesDialog(QDialog):
              "hint": "sudo apt install libheif-examples"},
             {"name": "pdfunite", "purpose": T("spájanie súborov PDF v rýchlej akcii Vytvoriť PDF"), "found": pdf_merge_tool(),
              "hint": "sudo apt install poppler-utils"},
+            DependenciesDialog.office_tool(),
         ]
 
     @staticmethod
@@ -5779,7 +6014,20 @@ class DependenciesDialog(QDialog):
              "found": "pillow-heif" if heic_readable() and heic_writable() else None, "hint": reinstall},
             {"name": "PDF", "purpose": T("spájanie súborov PDF v rýchlej akcii Vytvoriť PDF"), "found": pdf_merge_tool(),
              "hint": reinstall},
+            DependenciesDialog.office_tool(),
         ]
+
+    @staticmethod
+    def office_tool() -> dict:
+        """Kancelársky balík na dokumenty → PDF: všetky nájdené, ktoré to vedia, a poznámka o tých, čo nie.
+        LibreOffice je veľký – „Nainštalovať chýbajúce“ ho neinštaluje, len ukáže príkaz."""
+        usable = [s.name for s in office_suites(refresh=True) if s.engine]
+        note = office_others_note()
+        hint = ("Microsoft Office " + T("alebo") + " winget install TheDocumentFoundation.LibreOffice" if ON_WINDOWS
+                else "sudo apt install libreoffice-writer libreoffice-calc libreoffice-impress")
+        return {"name": "Office" if ON_WINDOWS else "LibreOffice",
+                "purpose": T("dokumenty (docx, xlsx, pptx, odt…) v rýchlej akcii Vytvoriť PDF") + (" – " + note if note and not usable else ""),
+                "found": ", ".join(usable) or None, "hint": hint, "bulk": False}
 
     def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
@@ -5806,7 +6054,7 @@ class DependenciesDialog(QDialog):
         """Balíky z apt pre chýbajúce nástroje (len tie, čo sa inštalujú cez `sudo apt install`)."""
         packages: list[str] = []
         for tool in tools:
-            if not tool["found"] and tool["hint"].startswith("sudo apt install "):
+            if not tool["found"] and tool.get("bulk", True) and tool["hint"].startswith("sudo apt install "):
                 packages += [p for p in tool["hint"].split()[3:] if p not in packages]
         return packages
 

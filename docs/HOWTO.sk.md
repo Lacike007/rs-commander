@@ -359,7 +359,11 @@ Ako *Rýchle akcie* vo Finderi: označte obrázky (napríklad fotky HEIC z iPhon
   a novou príponou; ak taký už je, dostane číslo („fotka 2.jpg“). Originál ostáva, takže sa dá
   aj JPEG len zmenšiť alebo viac skomprimovať.
 - **Vytvoriť PDF** spojí označené obrázky a PDF do jedného súboru v poradí, v akom sú v paneli;
-  pomenuje ho po prvom z nich.
+  pomenuje ho po prvom z nich. Prevedie aj dokumenty (docx, xlsx, pptx, odt, rtf, csv…): na macOS
+  a Linuxe cez LibreOffice (balík systému, Flatpak, Snap alebo AppImage), na Windowse cez
+  Microsoft Word, Excel a PowerPoint alebo cez LibreOffice. Keď nič z toho nie je nainštalované,
+  položka je zošednutá a hovorí, čo treba; príkaz na inštaláciu je v *Pomocných nástrojoch*.
+  WPS Office a ONLYOFFICE bez okna prevádzať nevedia, preto sa nepoužívajú.
 - **Otočiť doľava / doprava** otočí obrázky priamo (ako vo Finderi).
 
 Nové súbory sa po dokončení v paneli označia. Konvertuje systémový nástroj `sips`, nič netreba

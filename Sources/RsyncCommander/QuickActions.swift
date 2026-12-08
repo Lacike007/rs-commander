@@ -5,7 +5,8 @@ import PDFKit
 import UniformTypeIdentifiers
 
 /// Rýchle akcie nad obrázkami ako vo Finderi: konverzia formátu, otočenie, spojenie do PDF.
-/// Konverziu a otočenie robí systémový `sips`, spojenie do PDF PDFKit. Výsledky idú vedľa originálu.
+/// Konverziu a otočenie robí systémový `sips`, spojenie do PDF PDFKit, dokumenty (docx, xlsx, pptx, odt…)
+/// prevedie do PDF LibreOffice bez okna. Výsledky idú vedľa originálu.
 enum QuickActions {
     enum Format: String, CaseIterable {
         case jpeg, png, heic, tiff, pdf
@@ -46,6 +47,69 @@ enum QuickActions {
 
     static func isPDF(_ path: String) -> Bool {
         (path as NSString).pathExtension.lowercased() == "pdf"
+    }
+
+    /// Dokumenty, ktoré prevedie do PDF LibreOffice (rovnaké ako v okne pre Linux a Windows).
+    static let officeExtensions: Set<String> = ["doc", "docx", "odt", "rtf", "txt", "xls", "xlsx", "ods", "csv",
+                                                "ppt", "pptx", "odp"]
+
+    static func isOffice(_ path: String) -> Bool {
+        officeExtensions.contains((path as NSString).pathExtension.lowercased())
+    }
+
+    /// soffice z LibreOffice: v /Applications, ~/Applications alebo kdekoľvek, kde ho systém pozná
+    /// (podľa identifikátora aplikácie). Premenná RSYNCCOMMANDER_SOFFICE ho prebije (testy).
+    static func officeTool() -> String? {
+        let fm = FileManager.default
+        if let forced = ProcessInfo.processInfo.environment["RSYNCCOMMANDER_SOFFICE"] {
+            return fm.isExecutableFile(atPath: forced) ? forced : nil
+        }
+        var apps = ["/Applications/LibreOffice.app", NSHomeDirectory() + "/Applications/LibreOffice.app"]
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "org.libreoffice.script") {
+            apps.append(url.path)
+        }
+        return apps.map { $0 + "/Contents/MacOS/soffice" }.first { fm.isExecutableFile(atPath: $0) }
+    }
+
+    /// Prvý užitočný riadok výstupu LibreOffice (pred chybou vypisuje varovania).
+    static func officeDetail(_ output: String) -> String {
+        let lines = output.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let useful = lines.filter { !$0.lowercased().hasPrefix("warning") && !$0.lowercased().hasPrefix("javaldx") }
+        return String((useful.first ?? lines.first ?? "").prefix(200))
+    }
+
+    /// Prevedie dokument do PDF v `folder`. Dokument sa skopíruje pod jednoduchým menom a LibreOffice dostane
+    /// vlastný profil – inak by sa pri otvorenom LibreOffice príkaz potichu pripojil k nemu a nič nevytvoril.
+    static func officeToPDF(_ path: String, folder: String, tool: String) throws -> String {
+        let fm = FileManager.default
+        let name = (path as NSString).lastPathComponent
+        let job = (folder as NSString).appendingPathComponent("doc-" + UUID().uuidString.prefix(8))
+        try fm.createDirectory(atPath: job, withIntermediateDirectories: true)
+        let source = (job as NSString).appendingPathComponent("document." + (path as NSString).pathExtension.lowercased())
+        try fm.copyItem(atPath: path, toPath: source)
+        let profile = URL(fileURLWithPath: (folder as NSString).appendingPathComponent("profile")).absoluteString
+        let p = Process()
+        p.setExact(tool: tool, arguments: ["-env:UserInstallation=" + profile, "--headless", "--norestore", "--nologo",
+                                           "--convert-to", "pdf", "--outdir", job, source])
+        let output = Pipe()
+        p.standardOutput = output
+        p.standardError = output
+        p.standardInput = FileHandle.nullDevice
+        try p.run()
+        // Zaseknutý LibreOffice (napr. okno s otázkou) sa po 5 minútach ukončí.
+        let timeout = DispatchWorkItem { if p.isRunning { p.terminate() } }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 300, execute: timeout)
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        timeout.cancel()
+        let made = (job as NSString).appendingPathComponent("document.pdf")
+        let size = (try? fm.attributesOfItem(atPath: made)[.size] as? Int) ?? 0
+        guard size > 0 else {
+            let detail = p.terminationReason == .uncaughtSignal ? L("Trvalo to viac ako 5 minút.")
+                : officeDetail(String(decoding: data, as: UTF8.self))
+            throw Failure(message: L("„\(name)“ sa nepodarilo previesť do PDF (LibreOffice).") + (detail.isEmpty ? "" : " " + detail))
+        }
+        return made
     }
 
     /// Voľná cesta v priečinku: „meno.ext“, inak „meno 2.ext“, „meno 3.ext“… ako Finder.
@@ -221,14 +285,27 @@ enum QuickActions {
         }
     }
 
-    /// Spojí obrázky a PDF (v danom poradí) do jedného PDF pomenovaného po prvom súbore.
+    /// Spojí obrázky, PDF a dokumenty (v danom poradí) do jedného PDF pomenovaného po prvom súbore.
     static func makePDF(_ paths: [String]) throws -> String {
         guard let first = paths.first else { throw Failure(message: L("Nie je čo spojiť.")) }
+        var sources = paths
+        var work: String?
+        defer { if let work { try? FileManager.default.removeItem(atPath: work) } }
+        if paths.contains(where: isOffice) {
+            let folder = (NSTemporaryDirectory() as NSString).appendingPathComponent("rsc-office-" + UUID().uuidString.prefix(8))
+            work = folder
+            // Word a Excel z Microsoft Office sa tu nepoužívajú: sú v sandboxe a pri každom prevode si pýtajú
+            // prístup k priečinku (skúšané 2026-12-08: vlastný priečinok, ich kontajner aj spoločný priečinok Office).
+            guard let tool = officeTool() else {
+                throw Failure(message: L("Na prevod dokumentov do PDF treba LibreOffice. Stiahnete ho zo stránky libreoffice.org alebo nainštalujete príkazom:\n\nbrew install --cask libreoffice"))
+            }
+            sources = try paths.map { isOffice($0) ? try officeToPDF($0, folder: folder, tool: tool) : $0 }
+        }
         let document = PDFDocument()
-        for path in paths {
+        for (path, original) in zip(sources, paths) {
             if isPDF(path) {
                 guard let source = PDFDocument(url: URL(fileURLWithPath: path)) else {
-                    throw Failure(message: L("„\((path as NSString).lastPathComponent)“ sa nedá otvoriť ako PDF."))
+                    throw Failure(message: L("„\((original as NSString).lastPathComponent)“ sa nedá otvoriť ako PDF."))
                 }
                 for i in 0..<source.pageCount {
                     if let page = source.page(at: i) { document.insert(page, at: document.pageCount) }

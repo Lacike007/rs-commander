@@ -986,32 +986,76 @@ if not WIN and rc.pdf_merge_tool():
 # Ako LibreOffice: --convert-to pdf --outdir DIR SÚBOR → DIR/SÚBOR.pdf; argumenty sa zapíšu na kontrolu.
 printf '%s\\n' "$@" > {office}/args.txt
 while [ $# -gt 1 ]; do [ "$1" = --outdir ] && out="$2"; shift; done
+case "$1" in *.ppt) echo "Warning: failed to launch javaldx"; echo "Error: source file could not be loaded"; exit 0;; esac
 name=$(basename "$1"); cp {office}/vzor.pdf "$out/${{name%.*}}.pdf"
 """)
     fake.chmod(0o755)
     (office / "zmluva č. 1.docx").write_bytes(b"PK fake docx")
     (office / "tabuľka.xlsx").write_bytes(b"PK fake xlsx")
-    saved_path = os.environ["PATH"]
+    (office / "pokazená.ppt").write_bytes(b"broken")
+    saved_path, saved_flatpaks, saved_logs = os.environ["PATH"], rc.flatpak_apps, rc.LOGS_FOLDER
     os.environ["PATH"] = f"{office / 'bin'}{os.pathsep}{saved_path}"
-    check(rc.office_tool() == str(fake) and rc.office_packages([str(office / "a.docx"), str(office / "b.xlsx"), "c.png"])
-          == ["libreoffice-calc", "libreoffice-writer"], f"dokumenty do PDF: soffice nájdený {rc.office_tool()}")
+    rc.LOGS_FOLDER = base / "office-logs"
+    first = rc.office_suites(refresh=True)[0]
+    check(first.name == "LibreOffice" and first.command == (str(fake),) and rc.office_missing([str(office / "a.docx")]) == []
+          and rc.office_packages([str(office / "a.docx"), str(office / "b.xlsx"), "c.png"]) == ["libreoffice-calc", "libreoffice-writer"],
+          f"dokumenty do PDF: soffice nájdený {first}")
     single = rc.make_pdf([str(office / "zmluva č. 1.docx")])
     args = (office / "args.txt").read_text().splitlines()
     check(Path(single).name == "zmluva č. 1.pdf" and Path(single).parent == office and "--headless" in args
-          and any(a.startswith("-env:UserInstallation=file://") for a in args) and args[-1].endswith("zmluva č. 1.docx"),
-          f"dokumenty do PDF: docx → PDF vedľa originálu, vlastný profil {Path(single).name} {args[:2]}")
+          and any(a.startswith("-env:UserInstallation=file://") for a in args) and args[-1].endswith("/document.docx")
+          and "office-" in args[-1],
+          f"dokumenty do PDF: kópia pod jednoduchým menom → PDF vedľa originálu, vlastný profil {Path(single).name} {args[-1]}")
     merged = rc.make_pdf([str(office / "tabuľka.xlsx"), str(office / "vzor.pdf"), str(office / "zmluva č. 1.docx")])
     check(Path(merged).name == "tabuľka.pdf" and Path(merged).stat().st_size > 0,
           f"dokumenty do PDF: dokumenty a PDF spojené do jedného {Path(merged).name}")
+    # Nepodarený prevod: v hláške prvý užitočný riadok (nie varovanie o Jave), celý výstup v logu
+    try:
+        rc.make_pdf([str(office / "pokazená.ppt")])
+        failure = ""
+    except RuntimeError as error:
+        failure = str(error)
+    log = rc.LOGS_FOLDER / rc.OFFICE_LOG
+    check("pokazená.ppt" in failure and "source file could not be loaded" in failure and "javaldx" not in failure
+          and str(log) in failure and log.is_file() and "javaldx" in log.read_text() and not (office / "pokazená.pdf").exists(),
+          f"dokumenty do PDF: chyba so zrozumiteľnou hláškou a logom {failure!r}")
     leftovers = list((Path.home() / ".cache" / "rsync-commander").glob("office-*"))
     check(not leftovers, f"dokumenty do PDF: dočasné súbory upratané {leftovers}")
+    # Snap nevidí ~/.cache: pracovný priečinok v jeho vlastnom (work_root)
+    snap_root = base / "snap-common"
+    rc._OFFICE_SUITES = [rc.OfficeSuite("LibreOffice (Snap)", "soffice", (str(fake),), work_root=str(snap_root))]
+    snapped = rc.make_pdf([str(office / "zmluva č. 1.docx")])
+    args = (office / "args.txt").read_text().splitlines()
+    check(Path(snapped).name == "zmluva č. 1 2.pdf" and args[-1].startswith(str(snap_root)) and not list(snap_root.glob("office-*")),
+          f"dokumenty do PDF: Snap s pracovným priečinkom vo svojom {args[-1]}")
     os.environ["PATH"] = saved_path
-    # LibreOffice z Flatpaku (bez soffice v PATH)
-    rc._OFFICE_FLATPAK = True
-    check(rc.office_command() == ["flatpak", "run", "--command=soffice", "org.libreoffice.LibreOffice"]
-          or rc.office_command() == [shutil.which("soffice") or shutil.which("libreoffice")],
-          f"dokumenty do PDF: LibreOffice z Flatpaku {rc.office_command()}")
-    rc._OFFICE_FLATPAK = None
+    # LibreOffice z Flatpaku (soffice tam v PATH nie je, len libreoffice); WPS sa len oznámi
+    rc.flatpak_apps = lambda: {"org.libreoffice.LibreOffice", "com.wps.Office"}
+    suites = rc.office_suites(refresh=True)
+    flat = next((s for s in suites if s.name == "LibreOffice (Flatpak)"), None)
+    check(flat is not None and flat.command == ("flatpak", "run", "--command=libreoffice", "org.libreoffice.LibreOffice")
+          and suites[-1].name == "WPS Office" and not suites[-1].engine,
+          f"dokumenty do PDF: LibreOffice z Flatpaku, WPS len na informáciu {[s.name for s in suites]}")
+    real_suites = rc.unix_office_suites
+    rc.flatpak_apps = lambda: {"com.wps.Office"}
+    rc.unix_office_suites = lambda: [rc.OfficeSuite("WPS Office")]
+    rc.office_suites(refresh=True)
+    text = rc.office_missing_text([str(office / "a.docx")])
+    check(rc.office_missing([str(office / "a.docx"), "b.png"]) == [str(office / "a.docx")] and "WPS Office" in text and "Flatpak" in text,
+          f"dokumenty do PDF: len WPS – chýba LibreOffice, hláška to vysvetlí {text!r}")
+    # Položka v ponuke: bez balíka je zošednutá s tým, čo treba doinštalovať; obrázkov sa to netýka
+    greyed = rc.office_menu_note([str(office / "a.docx"), "b.png"])
+    check(greyed == rc.T("(treba LibreOffice)") and rc.office_menu_note(["b.png"]) == "",
+          f"dokumenty do PDF: zošednutá položka s poznámkou {greyed!r}")
+    rc.unix_office_suites, rc.flatpak_apps, rc.LOGS_FOLDER = real_suites, saved_flatpaks, saved_logs
+    rc._OFFICE_SUITES = None
+if WIN:
+    # Windows: zisťovanie Office v registri a skript pre Word/Excel/PowerPoint aspoň syntakticky (Office tu nemusí byť)
+    suites = rc.office_suites(refresh=True)
+    parsed = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", "$null = [ScriptBlock]::Create($env:RSC_SCRIPT)"],
+                            capture_output=True, text=True, env={**os.environ, "RSC_SCRIPT": rc.MS_OFFICE_SCRIPT}, **rc.NO_WINDOW)
+    check(parsed.returncode == 0 and all(s.engine in ("", "soffice", "msoffice") for s in suites),
+          f"dokumenty do PDF na Windowse: {[s.name for s in suites]}, skript pre Office {parsed.stderr.strip()[:200]}")
 
 # Ikona v paneli úloh
 J = lambda state, percent: rc.Job("copy", "/x", ["/a"], [], "t", state, "", percent)  # noqa: E731
