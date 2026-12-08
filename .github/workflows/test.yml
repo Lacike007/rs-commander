@@ -98,7 +98,7 @@ jobs:
       - name: Window self-test on Windows
         shell: pwsh
         run: |
-          python -m pip install --quiet PySide6-Essentials cryptography pyinstaller pillow
+          python -m pip install --quiet PySide6-Essentials cryptography pyinstaller pillow pillow-heif pypdf
           $env:PYTHONUTF8 = "1"
           $env:QT_QPA_PLATFORM = "offscreen"
           $env:RSYNCCOMMANDER_ENGINE = (Resolve-Path build\windows\RsyncCommander\RsyncCommander.exe).Path

@@ -855,15 +855,35 @@ def free_path(folder: str, base: str, ext: str) -> str:
     return candidate
 
 
+def heif_library():
+    """pillow-heif (pribalené na Windowse, kde heif-convert ani doplnok pre Qt nie je); None, ak chýba."""
+    try:
+        import pillow_heif
+        from PIL import Image, ImageOps
+    except ImportError:
+        return None
+    pillow_heif.register_heif_opener()
+    return Image, ImageOps
+
+
+def pdf_library():
+    """pypdf (pribalené na Windowse, kde pdfunite ani qpdf nie je); None, ak chýba."""
+    try:
+        import pypdf
+    except ImportError:
+        return None
+    return pypdf
+
+
 def heic_writable() -> bool:
     from PySide6.QtGui import QImageWriter
     formats = {bytes(f).lower() for f in QImageWriter.supportedImageFormats()}
-    return b"heif" in formats or b"heic" in formats or shutil.which("heif-enc") is not None
+    return b"heif" in formats or b"heic" in formats or shutil.which("heif-enc") is not None or heif_library() is not None
 
 
 def heic_readable() -> bool:
     formats = {bytes(f).lower() for f in QImageReader.supportedImageFormats()}
-    return b"heif" in formats or b"heic" in formats or shutil.which("heif-convert") is not None
+    return b"heif" in formats or b"heic" in formats or shutil.which("heif-convert") is not None or heif_library() is not None
 
 
 def is_heic(path: str) -> bool:
@@ -871,7 +891,7 @@ def is_heic(path: str) -> bool:
 
 
 def pdf_merge_tool() -> str | None:
-    return shutil.which("pdfunite") or shutil.which("qpdf")
+    return shutil.which("pdfunite") or shutil.which("qpdf") or ("pypdf" if pdf_library() else None)
 
 
 def apt_installer() -> list[str] | None:
@@ -928,6 +948,15 @@ def read_image(path: str):
             subprocess.run(["heif-convert", path, out], capture_output=True)
             image = QImage(out) if os.path.exists(out) else QImage()
             image = image.copy()
+    if image.isNull() and is_heic(path) and heif_library():
+        Image, ImageOps = heif_library()
+        try:
+            with Image.open(path) as opened:
+                picture = ImageOps.exif_transpose(opened).convert("RGBA")
+            data = picture.tobytes("raw", "RGBA")
+            image = QImage(data, picture.width, picture.height, 4 * picture.width, QImage.Format.Format_RGBA8888).copy()
+        except (OSError, ValueError):
+            image = QImage()
     if image.isNull():
         hint = T(" Pre HEIC nainštalujte balík libheif-examples alebo kimageformat-plugins.") \
             if os.path.splitext(path)[1].lower() in (".heic", ".heif", ".avif") else ""
@@ -955,6 +984,17 @@ def write_image(image, target: str, key: str, quality: int) -> None:
         writer.setQuality(quality)
     if writer.canWrite() and writer.write(image):
         return
+    if key == "heic" and not shutil.which("heif-enc") and heif_library():
+        Image, _ops = heif_library()
+        with tempfile.TemporaryDirectory(prefix="rsc-heif-") as folder:
+            png = os.path.join(folder, "a.png")
+            image.save(png, "PNG")
+            try:
+                with Image.open(png) as opened:
+                    opened.save(target, format="HEIF", quality=quality or 50)
+                return
+            except (OSError, ValueError):
+                pass
     if key == "heic" and shutil.which("heif-enc"):
         with tempfile.TemporaryDirectory(prefix="rsc-heif-") as folder:
             png = os.path.join(folder, "a.png")
@@ -1030,7 +1070,7 @@ def make_pdf(paths: list[str]) -> str:
         images_to_pdf([read_image(p) for p in paths], target)
         return target
     tool = shutil.which("pdfunite") or shutil.which("qpdf")
-    if not tool:
+    if not tool and not pdf_library():
         raise RuntimeError(T("Na spájanie PDF treba pdfunite (balík poppler-utils) alebo qpdf."))
     with tempfile.TemporaryDirectory(prefix="rsc-pdf-") as folder:
         parts = []
@@ -1041,6 +1081,19 @@ def make_pdf(paths: list[str]) -> str:
                 part = os.path.join(folder, f"{i}.pdf")
                 images_to_pdf([read_image(path)], part)
                 parts.append(part)
+        if not tool:
+            # Bez pdfunite a qpdf (Windows): pribalená knižnica pypdf.
+            try:
+                writer = pdf_library().PdfWriter()
+                for part in parts:
+                    writer.append(part)
+                with open(target, "wb") as out:
+                    writer.write(out)
+            except Exception as error:  # noqa: BLE001 – poškodené PDF a pod.
+                if os.path.exists(target):
+                    os.remove(target)
+                raise RuntimeError(T("PDF sa nepodarilo zapísať do „%s“.") % os.path.dirname(target) + f" {error}"[:200]) from error
+            return target
         command = [tool, *parts, target] if tool.endswith("pdfunite") else [tool, "--empty", "--pages", *parts, "--", target]
         result = subprocess.run(command, capture_output=True, text=True)
         if result.returncode != 0 or not os.path.exists(target):
@@ -1162,6 +1215,7 @@ def apply_language() -> None:
     ENGINE_LANGUAGE[1] = "sk" if SLOVAK else "en"
 
 
+_SETUP_MUTEX = None
 _SYSTEM_PALETTE: QPalette | None = None
 
 
@@ -7257,6 +7311,9 @@ def single_instance_windows():
         kernel.CreateMutexW.restype = ctypes.c_void_p
         _INSTANCE_MUTEX = kernel.CreateMutexW(None, False, f"Local\\RsyncCommander-{user_tag()}")
         running = ctypes.get_last_error() == 183  # ERROR_ALREADY_EXISTS
+        # Pevné meno pre inštalátor: podľa neho spozná bežiacu appku a pred inštaláciou ju zavrie (installer.iss).
+        global _SETUP_MUTEX
+        _SETUP_MUTEX = kernel.CreateMutexW(None, False, "RsyncCommanderApp")
     except (OSError, AttributeError):
         return None
     if running:

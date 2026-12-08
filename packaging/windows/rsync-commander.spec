@@ -13,8 +13,9 @@ a = Analysis(
         (str(ROOT / "Resources" / "Emoji"), "emoji"),     # obrázky ikon obľúbených (+ ich licencia)
         (str(ROOT / "docs" / "icon.png"), "."),           # ikona okna
     ],
-    hiddenimports=[],
-    excludes=["tkinter", "pytest", "PyInstaller", "PIL"],
+    # HEIC (pillow-heif + Pillow) a spájanie PDF (pypdf): na Windowse nie sú heif-convert ani pdfunite.
+    hiddenimports=["pillow_heif", "PIL.Image", "PIL.ImageOps", "pypdf"],
+    excludes=["tkinter", "pytest", "PyInstaller"],
     noarchive=False,
 )
 pyz = PYZ(a.pure)

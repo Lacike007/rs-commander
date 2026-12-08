@@ -949,6 +949,30 @@ check(rc.SelfUpdate.public_key() == rc.SelfUpdate.PUBLIC_KEY and not rc.SelfUpda
       "aktualizácia: bez skúšobného režimu len skutočný kľúč a https")
 server.shutdown()
 
+# HEIC a spájanie PDF cez pribalené knižnice (Windows): skúša sa len tam, kde sú nainštalované
+if rc.heif_library() or rc.pdf_library():
+    from PySide6.QtGui import QImage
+    real_which = rc.shutil.which
+    rc.shutil.which = lambda name, *a, **k: None if name in ("heif-enc", "heif-convert", "pdfunite", "qpdf") else real_which(name, *a, **k)
+    lib_dir = base / "kniznice"
+    lib_dir.mkdir()
+    picture = QImage(120, 80, QImage.Format.Format_RGB32)
+    picture.fill(QColor("#3a7"))
+    picture.save(str(lib_dir / "fotka.png"), "PNG")
+    if rc.heif_library():
+        made = rc.convert_images([str(lib_dir / "fotka.png")], "heic", 60, 0)
+        back = rc.read_image(made[0]) if made else None
+        check(bool(made) and made[0].endswith(".heic") and back is not None and (back.width(), back.height()) == (120, 80),
+              f"HEIC cez pillow-heif: zápis aj čítanie {made}")
+    if rc.pdf_library():
+        rc.images_to_pdf([picture], str(lib_dir / "a.pdf"))
+        merged = rc.make_pdf([str(lib_dir / "a.pdf"), str(lib_dir / "fotka.png")])
+        pages = len(rc.pdf_library().PdfReader(merged).pages)
+        check(pages == 2 and rc.pdf_merge_tool() == "pypdf", f"PDF cez pypdf: spojené {pages} strany")
+    rc.shutil.which = real_which
+else:
+    print("      (HEIC a PDF cez knižnice: pillow-heif ani pypdf tu nie sú, preskočené)")
+
 # Ikona v paneli úloh
 J = lambda state, percent: rc.Job("copy", "/x", ["/a"], [], "t", state, "", percent)  # noqa: E731
 S = rc.Tray.status_text

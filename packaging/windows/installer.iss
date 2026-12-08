@@ -28,8 +28,9 @@ SolidCompression=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
-; Bežiaci Rsync Commander pred inštaláciou zavrieť. Znova ho spustí len /RELAUNCH (aktualizácia z appky).
-CloseApplications=yes
+; Bežiaci Rsync Commander zavrie [Code] (CloseRunningApp) – Restart Manager ho zavrieť nevie, lebo appka
+; ostáva v paneli úloh. Znova ho spustí len /RELAUNCH (aktualizácia z appky).
+CloseApplications=no
 RestartApplications=no
 
 [Languages]
@@ -54,7 +55,66 @@ Filename: "{app}\Rsync Commander.exe"; Description: "{cm:LaunchProgram,Rsync Com
 ; (napr. tichá inštalácia v skúškach) sa nespustí.
 Filename: "{app}\Rsync Commander.exe"; Flags: nowait runasoriginaluser; Check: Relaunch
 
+[CustomMessages]
+en.AppRunning=Rsync Commander is running. Setup will close it – transfers in progress will be interrupted.%n%nContinue?
+sk.AppRunning=Rsync Commander je spustený. Inštalácia ho zavrie – prebiehajúce prenosy sa prerušia.%n%nPokračovať?
+cs.AppRunning=Rsync Commander je spuštěný. Instalace ho zavře – probíhající přenosy se přeruší.%n%nPokračovat?
+en.AppStillRunning=Rsync Commander is still running. Close it and try again.
+sk.AppStillRunning=Rsync Commander stále beží. Zavrite ho a skúste to znova.
+cs.AppStillRunning=Rsync Commander stále běží. Zavřete ho a zkuste to znovu.
+
 [Code]
+const
+  AppMutex = 'RsyncCommanderApp';
+
+{ Zavrie bežiaci Rsync Commander (aj s jadrom a rsyncom, ktoré spustil). Vráti prázdny text, ak už nebeží. }
+function CloseRunningApp(Silent: Boolean): String;
+var
+  I, Code: Integer;
+begin
+  Result := '';
+  if not CheckForMutexes(AppMutex) then
+    Exit;
+  if Silent then
+  begin
+    { Aktualizácia z appky: appka sa zavrie sama, chvíľu na to počkať. }
+    for I := 1 to 40 do
+    begin
+      Sleep(250);
+      if not CheckForMutexes(AppMutex) then
+        Exit;
+    end;
+  end
+  else if MsgBox(CustomMessage('AppRunning'), mbConfirmation, MB_OKCANCEL) <> IDOK then
+  begin
+    Result := CustomMessage('AppStillRunning');
+    Exit;
+  end;
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM "Rsync Commander.exe"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  for I := 1 to 40 do
+  begin
+    if not CheckForMutexes(AppMutex) then
+      Exit;
+    Sleep(250);
+  end;
+  Result := CustomMessage('AppStillRunning');
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := CloseRunningApp(WizardSilent);
+end;
+
+function InitializeUninstall(): Boolean;
+var
+  Reason: String;
+begin
+  Reason := CloseRunningApp(UninstallSilent);
+  Result := Reason = '';
+  if not Result and not UninstallSilent then
+    MsgBox(Reason, mbError, MB_OK);
+end;
+
 function Relaunch: Boolean;
 var
   I: Integer;
