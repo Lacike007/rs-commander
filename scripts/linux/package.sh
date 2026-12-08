@@ -1,0 +1,227 @@
+#!/bin/sh
+# Zabalí Rsync Commander pre Linux na inštaláciu na inom počítači. Výsledok je v dist/:
+#   rsync-commander_<verzia>_<arch>.deb             balík pre Debian, Ubuntu, KDE neon, Mint (inštaluje aj závislosti)
+#   rsync-commander-<verzia>-linux-<arch>.tar.gz    pre ostatné distribúcie: rozbaliť a spustiť ./install.sh (bez sudo)
+#   SHA256SUMS                                   kontrolné súčty oboch súborov
+# Predtým: ./scripts/linux/build.sh (jadro). Balík .deb sa vyrobí, len ak je v systéme dpkg-deb.
+set -eu
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ENGINE="$ROOT/build/linux/rsynccommander"
+[ -x "$ENGINE" ] || { echo "Najprv zostavte jadro: ./scripts/linux/build.sh" >&2; exit 1; }
+VERSION="$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' "$ROOT/linux/rsync_commander.py")"
+[ -n "$VERSION" ] || { echo "V linux/rsync_commander.py sa nenašla verzia." >&2; exit 1; }
+MACHINE="$(uname -m)"
+case "$MACHINE" in x86_64) DEB_ARCH=amd64 ;; aarch64) DEB_ARCH=arm64 ;; *) DEB_ARCH="$MACHINE" ;; esac
+DIST="$ROOT/dist"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+mkdir -p "$DIST"
+
+# Súbory appky: jadro, okno a obrázky ikon obľúbených.
+payload() {
+    mkdir -p "$1/emoji"
+    install -m 755 "$ENGINE" "$1/rsynccommander"
+    install -m 644 "$ROOT/linux/rsync_commander.py" "$1/rsync_commander.py"
+    install -m 644 "$ROOT"/Resources/Emoji/*.png "$1/emoji/"
+    install -m 644 "$ROOT/Resources/Emoji/LICENSE" "$1/emoji/LICENSE"
+}
+
+# Popis pre Discover / GNOME Softvér (AppStream): názov, autor, licencia, ikona.
+metainfo() {
+    sed "s|<release version=\"[^\"]*\" date=\"[^\"]*\"/>|<release version=\"$VERSION\" date=\"$(date +%F)\"/>|" \
+        "$ROOT/linux/rsync-commander.metainfo.xml"
+}
+
+desktop_entry() {
+    cat <<ENTRY
+[Desktop Entry]
+Type=Application
+Name=Rsync Commander
+GenericName=File Manager
+GenericName[sk]=Správca súborov
+Comment=Two-pane file manager over rsync
+Comment[sk]=Dvojpanelový správca súborov nad rsyncom
+Exec=$1
+Icon=rsync-commander
+Terminal=false
+Categories=Utility;System;FileTools;FileManager;Qt;
+Keywords=rsync;ssh;copy;backup;sync;
+StartupWMClass=rsync-commander
+ENTRY
+}
+
+# --- tar.gz s vlastným inštalátorom ---------------------------------------------------------------
+NAME="rsync-commander-$VERSION-linux-$MACHINE"
+TREE="$WORK/$NAME"
+payload "$TREE/lib"
+install -m 644 "$ROOT/docs/icon.png" "$TREE/rsync-commander.png"
+install -m 644 "$ROOT/LICENSE" "$TREE/LICENSE"
+cat > "$TREE/install.sh" <<'INSTALLER'
+#!/bin/sh
+# Nainštaluje Rsync Commander do domovského priečinka (bez sudo):
+#   ~/.local/lib/rsync-commander/   jadro, okno a ikony
+#   ~/.local/bin/rsync-commander    spúšťač
+#   položka v menu aplikácií a ikona
+#   ./install.sh --venv        PySide6 si stiahne do vlastného priečinka (keď ho distribúcia nemá v balíkoch)
+#   ./install.sh --uninstall   všetko odstráni (nastavenia a obľúbené ostanú)
+set -eu
+HERE="$(cd "$(dirname "$0")" && pwd)"
+LIB="$HOME/.local/lib/rsync-commander"
+BIN="$HOME/.local/bin/rsync-commander"
+DESKTOP="$HOME/.local/share/applications/rsync-commander.desktop"
+ICON="$HOME/.local/share/icons/hicolor/512x512/apps/rsync-commander.png"
+
+if [ "${1:-}" = "--uninstall" ]; then
+    rm -rf "$LIB"
+    rm -f "$BIN" "$DESKTOP" "$ICON" "$HOME/.local/share/metainfo/io.github.lacike007.rsynccommander.metainfo.xml"
+    command -v update-desktop-database > /dev/null && update-desktop-database -q "$HOME/.local/share/applications" || true
+    echo "Odstránené / Removed. Nastavenia: ~/.config/rsync-commander, logy: ~/.local/state/rsynccommander."
+    exit 0
+fi
+
+# Staršia inštalácia pod pôvodným menom (verzie 2.5 a 2.6) – nastavenia si appka prevezme sama.
+rm -rf "$HOME/.local/lib/rs-commander"
+rm -f "$HOME/.local/bin/rs-commander" "$HOME/.local/share/applications/rs-commander.desktop" \
+      "$HOME/.local/share/icons/hicolor/512x512/apps/rs-commander.png" \
+      "$HOME/.local/share/metainfo/io.github.lacike007.rscommander.metainfo.xml"
+
+command -v python3 > /dev/null || { echo "Chýba python3 / python3 is missing." >&2; exit 1; }
+"$HERE/lib/rsynccommander" --path-selftest > /dev/null 2>&1 || {
+    echo "Jadro sa na tomto systéme nespustí (treba x86_64/arm64 ako pri zabalení, glibc 2.38+ a libcurl)." >&2
+    echo "The engine does not run on this system (needs the packaged architecture, glibc 2.38+ and libcurl)." >&2
+    exit 1
+}
+PYTHON=python3
+if [ "${1:-}" = "--venv" ]; then
+    mkdir -p "$LIB"
+    python3 -m venv "$LIB/venv"
+    "$LIB/venv/bin/pip" install --quiet --upgrade pip
+    "$LIB/venv/bin/pip" install --quiet PySide6-Essentials cryptography
+    PYTHON="$LIB/venv/bin/python3"
+elif [ -x "$LIB/venv/bin/python3" ]; then
+    PYTHON="$LIB/venv/bin/python3"
+fi
+"$PYTHON" -c "import PySide6.QtWidgets" 2> /dev/null || {
+    cat >&2 <<'HELP'
+Chýba PySide6 (Qt pre Python). Nainštalujte ho z balíkov distribúcie, napr.:
+PySide6 (Qt for Python) is missing. Install it from your distribution, e.g.:
+  Debian/Ubuntu:  sudo apt install python3-pyside6.qtwidgets python3-pyside6.qtgui python3-pyside6.qtcore python3-cryptography
+  Fedora:         sudo dnf install python3-pyside6 python3-cryptography
+  Arch:           sudo pacman -S pyside6 python-cryptography
+  openSUSE:       sudo zypper install python3-pyside6 python3-cryptography
+alebo spustite / or run:  ./install.sh --venv   (stiahne PySide6 cez pip do ~/.local/lib/rsync-commander/venv)
+HELP
+    exit 1
+}
+for tool in rsync ssh; do
+    command -v "$tool" > /dev/null || echo "Upozornenie / Warning: chýba $tool – nainštalujte ho z balíkov distribúcie."
+done
+for tool in bsdtar secret-tool; do
+    command -v "$tool" > /dev/null || echo "Poznámka / Note: bez $tool budú niektoré funkcie obmedzené (pozri Pomocník → Pomocné nástroje)."
+done
+
+mkdir -p "$LIB/emoji" "$(dirname "$BIN")" "$(dirname "$DESKTOP")" "$(dirname "$ICON")"
+install -m 755 "$HERE/lib/rsynccommander" "$LIB/rsynccommander"
+install -m 644 "$HERE/lib/rsync_commander.py" "$LIB/rsync_commander.py"
+install -m 644 "$HERE"/lib/emoji/* "$LIB/emoji/"
+install -m 644 "$HERE/rsync-commander.png" "$ICON"
+mkdir -p "$HOME/.local/share/metainfo"
+install -m 644 "$HERE/rsync-commander.metainfo.xml" "$HOME/.local/share/metainfo/io.github.lacike007.rsynccommander.metainfo.xml"
+cat > "$BIN" <<LAUNCHER
+#!/bin/sh
+RSYNCCOMMANDER_ENGINE="$LIB/rsynccommander" exec "$PYTHON" "$LIB/rsync_commander.py" "\$@"
+LAUNCHER
+chmod 755 "$BIN"
+sed "s|^Exec=.*|Exec=$BIN|" "$HERE/rsync-commander.desktop" > "$DESKTOP"
+command -v update-desktop-database > /dev/null && update-desktop-database -q "$HOME/.local/share/applications" || true
+command -v gtk-update-icon-cache > /dev/null && gtk-update-icon-cache -q -t "$HOME/.local/share/icons/hicolor" 2> /dev/null || true
+echo "Nainštalované / Installed: $BIN (v menu aplikácií ako Rsync Commander)"
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo "Poznámka: ~/.local/bin nie je v PATH – spúšťajte z menu alebo celou cestou." ;; esac
+INSTALLER
+chmod 755 "$TREE/install.sh"
+desktop_entry rsync-commander > "$TREE/rsync-commander.desktop"
+metainfo > "$TREE/rsync-commander.metainfo.xml"
+cat > "$TREE/README.txt" <<TEXT
+Rsync Commander $VERSION pre Linux ($MACHINE)
+
+Inštalácia (bez sudo, do ~/.local):   ./install.sh
+Keď distribúcia nemá PySide6:         ./install.sh --venv
+Odinštalovanie:                       ./install.sh --uninstall
+
+Treba: python3, PySide6 (Qt pre Python), rsync, ssh, glibc 2.38 alebo novší (Ubuntu 24.04+, Debian 13+, Fedora 39+).
+Odporúčané: bsdtar (archívy), 7z, secret-tool (heslá v peňaženke), gio/gvfs (disky SMB, NFS).
+
+Install (no sudo, into ~/.local):     ./install.sh
+If your distribution lacks PySide6:   ./install.sh --venv
+Uninstall:                            ./install.sh --uninstall
+TEXT
+chmod -R u=rwX,go=rX "$TREE"
+tar -C "$WORK" -czf "$DIST/$NAME.tar.gz" --owner=0 --group=0 "$NAME"
+echo "Vytvorené: dist/$NAME.tar.gz"
+
+# --- balík .deb -------------------------------------------------------------------------------------
+if command -v dpkg-deb > /dev/null; then
+    DEB="$WORK/deb"
+    payload "$DEB/usr/lib/rsync-commander"
+    # Repozitár s aktualizáciami (ako pri Chrome): apt potom nové verzie nájde sám.
+    mkdir -p "$DEB/etc/apt/sources.list.d" "$DEB/usr/share/keyrings" "$DEB/DEBIAN"
+    install -m 644 "$ROOT/linux/apt/rsync-commander.sources" "$DEB/etc/apt/sources.list.d/rsync-commander.sources"
+    install -m 644 "$ROOT/linux/apt/rsync-commander.gpg" "$DEB/usr/share/keyrings/rsync-commander.gpg"
+    echo /etc/apt/sources.list.d/rsync-commander.sources > "$DEB/DEBIAN/conffiles"
+    mkdir -p "$DEB/usr/share/metainfo"
+    metainfo > "$DEB/usr/share/metainfo/io.github.lacike007.rsynccommander.metainfo.xml"
+    mkdir -p "$DEB/usr/bin" "$DEB/usr/share/applications" "$DEB/usr/share/icons/hicolor/512x512/apps" \
+             "$DEB/usr/share/doc/rsync-commander" "$DEB/DEBIAN"
+    cat > "$DEB/usr/bin/rsync-commander" <<'LAUNCHER'
+#!/bin/sh
+RSYNCCOMMANDER_ENGINE=/usr/lib/rsync-commander/rsynccommander exec python3 /usr/lib/rsync-commander/rsync_commander.py "$@"
+LAUNCHER
+    chmod 755 "$DEB/usr/bin/rsync-commander"
+    desktop_entry rsync-commander > "$DEB/usr/share/applications/rsync-commander.desktop"
+    install -m 644 "$ROOT/docs/icon.png" "$DEB/usr/share/icons/hicolor/512x512/apps/rsync-commander.png"
+    install -m 644 "$ROOT/LICENSE" "$DEB/usr/share/doc/rsync-commander/copyright"
+    chmod -R u=rwX,go=rX "$DEB"
+    SIZE="$(du -sk "$DEB/usr" | cut -f1)"
+    cat > "$DEB/DEBIAN/control" <<CONTROL
+Package: rsync-commander
+Version: $VERSION
+Architecture: $DEB_ARCH
+Maintainer: Lacike007 <noreply@users.noreply.github.com>
+Installed-Size: $SIZE
+Depends: python3, python3-pyside6.qtcore, python3-pyside6.qtgui, python3-pyside6.qtwidgets, python3-cryptography, rsync, openssh-client, libc6 (>= 2.38), libcurl4t64 | libcurl4, libstdc++6
+Recommends: libarchive-tools, libsecret-tools, 7zip | p7zip-full, gvfs-backends, gvfs-fuse, libheif-examples, poppler-utils
+Replaces: rs-commander
+Conflicts: rs-commander
+Section: utils
+Priority: optional
+Homepage: https://github.com/Lacike007/rsync-commander
+Description: Two-pane file manager over rsync
+ Rsync Commander copies, moves, mirrors and verifies files with rsync, locally
+ and over SSH, from a two-pane window: transfer queue, folder compare,
+ archives as folders, favorites, saved jobs and server passwords kept in the
+ system wallet.
+CONTROL
+    # Balík sa vo verziách 2.5 a 2.6 volal inak a mal vlastný zdroj repozitára na adrese, ktorá už neexistuje.
+    # Jeho zdroj a kľúč sa po inštalácii odstránia, inak by „apt update“ hlásil chybu.
+    cat > "$DEB/DEBIAN/postinst" <<'POSTINST'
+#!/bin/sh
+set -e
+if [ "$1" = "configure" ]; then
+    rm -f /etc/apt/sources.list.d/rs-commander.sources /usr/share/keyrings/rs-commander.gpg
+fi
+exit 0
+POSTINST
+    chmod 755 "$DEB/DEBIAN/postinst"
+    PACKAGE="rsync-commander_${VERSION}_${DEB_ARCH}.deb"
+    if command -v fakeroot > /dev/null; then
+        fakeroot dpkg-deb --build "$DEB" "$DIST/$PACKAGE" > /dev/null
+    else
+        dpkg-deb --root-owner-group --build "$DEB" "$DIST/$PACKAGE" > /dev/null
+    fi
+    echo "Vytvorené: dist/$PACKAGE"
+else
+    echo "dpkg-deb tu nie je – balík .deb sa nevyrobil."
+fi
+
+(cd "$DIST" && sha256sum rsync-commander*"$VERSION"* > SHA256SUMS)
+echo "Kontrolné súčty: dist/SHA256SUMS"

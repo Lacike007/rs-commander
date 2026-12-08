@@ -1,0 +1,768 @@
+#if canImport(AppKit)
+import AppKit
+import PDFKit
+#else
+import Foundation
+#endif
+
+// Appka sa do verzie 2.2 volala RsyncFinder (`local.rsyncfinder`), do verzie 2.4 Rsync Commander
+// (`local.rsynccommander`) a vo verziách 2.5 a 2.6 RS Commander (`local.rscommander`). Od verzie 2.7 je to
+// opäť Rsync Commander. Pri prvom spustení prevezme nastavenia, logy a vlastné príklady premenovania
+// spod posledného mena, aby obľúbené miesta, porty a kľúče nezmizli.
+if Bundle.main.bundleIdentifier == "local.rsynccommander" {
+    let defaults = UserDefaults.standard
+    if !defaults.bool(forKey: "migratedFromRSCommander") {
+        // Neskoršie meno má prednosť: v `local.rsynccommander` môžu ležať staré údaje z verzie 2.4.
+        var merged: [String: Any] = [:]
+        for domain in ["local.rsyncfinder", "local.rsynccommander", "local.rscommander"] {
+            merged.merge(defaults.persistentDomain(forName: domain) ?? [:]) { _, newer in newer }
+        }
+        // Poloha okna sa ukladá pod menom appky.
+        if let frame = merged["NSWindow Frame RSCommander"] { merged["NSWindow Frame RsyncCommander"] = frame }
+        defaults.setPersistentDomain(merged, forName: "local.rsynccommander")
+        defaults.set(true, forKey: "migratedFromRSCommander")
+        let fm = FileManager.default
+        let library = fm.urls(for: .libraryDirectory, in: .userDomainMask)[0]
+        func move(_ old: String, to new: String) {
+            let from = library.appendingPathComponent(old, isDirectory: true)
+            let to = library.appendingPathComponent(new, isDirectory: true)
+            guard fm.fileExists(atPath: from.path) else { return }
+            // Starý priečinok ako symbolický odkaz (napr. do dotfiles) nechávame tak.
+            if (try? fm.attributesOfItem(atPath: from.path))?[.type] as? FileAttributeType == .typeSymbolicLink { return }
+            if !fm.fileExists(atPath: to.path) { try? fm.moveItem(at: from, to: to); return }
+            // Cieľ už existuje (zvyšok z verzie 2.4): položky spod neskoršieho mena ho prepíšu.
+            for name in (try? fm.contentsOfDirectory(atPath: from.path)) ?? [] {
+                let target = to.appendingPathComponent(name)
+                try? fm.removeItem(at: target)
+                try? fm.moveItem(at: from.appendingPathComponent(name), to: target)
+            }
+            try? fm.removeItem(at: from)
+        }
+        move("Logs/RSCommander", to: "Logs/RsyncCommander")
+        move("Logs/RsyncFinder", to: "Logs/RsyncCommander")
+        move("Application Support/RSCommander", to: "Application Support/RsyncCommander")
+        for leftover in ["Application Support/RsyncFinder", "Caches/RsyncFinder", "Caches/RSCommander"] {
+            try? fm.removeItem(at: library.appendingPathComponent(leftover, isDirectory: true))
+        }
+    }
+}
+
+#if canImport(AppKit)
+if let flag = CommandLine.arguments.firstIndex(of: "--status-icon-preview"), flag + 1 < CommandLine.arguments.count {
+    Icons.writeStatusPreview(to: CommandLine.arguments[flag + 1])
+    exit(0)
+}
+
+// ssh sa cez appku pýta na heslo (viď SSH.environment).
+if let flag = CommandLine.arguments.firstIndex(of: "--askpass") {
+    let prompt = flag + 1 < CommandLine.arguments.count ? CommandLine.arguments[flag + 1] : ""
+    Askpass.run(prompt: prompt)
+}
+
+// Prenos miest z FileZilly bez okna. Vypíše len počty, nie názvy ani adresy.
+if CommandLine.arguments.contains("--import-filezilla") {
+    let outcome = FileZillaImport.run(includePasswords: CommandLine.arguments.contains("--with-passwords"))
+    print("imported=\(outcome.imported.count) updated=\(outcome.updated.count) skipped=\(outcome.skipped.count) passwords=\(outcome.passwords) warnings=\(outcome.warnings.count)")
+    for (_, reason) in outcome.skipped { print("skipped: \(reason)") }
+    exit(0)
+}
+#endif
+
+// Test rozpoznania vzdialených ciest a ochrany pre starý rsync: --path-selftest
+if CommandLine.arguments.contains("--path-selftest") {
+    let legacy = RsyncTool(path: "/usr/bin/rsync", version: "openrsync", isModern: false)
+    let modern = RsyncTool(path: "/opt/homebrew/bin/rsync", version: "3.5.2", isModern: true)
+    // (cesta, je vzdialená, je démon, starý rsync ju má odmietnuť)
+    let cases: [(String, Bool, Bool, Bool)] = [
+        ("/Users/a/b", false, false, false),
+        ("/Users/a/x::y; touch z", false, false, false),
+        ("./a:b", false, false, false),
+        ("dir/a:b", false, false, false),
+        ("host:/var/www", true, false, false),
+        ("user@host:", true, false, false),
+        ("host:/var/my file", true, false, true),
+        ("host:/var/a;touch x", true, false, true),
+        ("host:/var/$(id)", true, false, true),
+        ("host:/var/a::b;touch x", true, false, true),
+        ("host:/var/a::b", true, false, true),
+        ("host::module/dir", true, true, false),
+        ("host::module/a;b", true, true, true),
+        ("rsync://host/module/dir", true, true, false),
+    ]
+    var failed = 0
+    for (path, remote, daemon, refuse) in cases {
+        let gotRemote = RsyncCommand.isRemote(path)
+        let gotDaemon = RsyncCommand.isDaemon(path)
+        let gotRefuse = RsyncCommand.unsafeRemotePath(in: [path], tool: legacy) != nil
+        let parsed = RemoteLocation(path) != nil
+        let ok = gotRemote == remote && gotDaemon == daemon && gotRefuse == refuse && parsed == (remote && !daemon)
+            && RsyncCommand.unsafeRemotePath(in: [path], tool: modern) == nil
+        if !ok { failed += 1 }
+        print(ok ? "ok  " : "FAIL", path, "remote=\(gotRemote) daemon=\(gotDaemon) refuse=\(gotRefuse) parsed=\(parsed)")
+    }
+    // Server, ktorý by si ssh vyložilo ako prepínač, sa nesmie dať rozobrať ani použiť.
+    let hosts: [(String, Bool)] = [
+        ("-oProxyCommand=x:/tmp/", true), ("-x::module/dir", true), ("user@-host:/a", true),
+        ("ho st:/a", true), ("host;id:/a", true), ("@host:/a", true),
+        ("user@host.example.com:/a", false), ("host-1_x:", false), ("/local/-file:x", false),
+        ("rsync://host/module", false),
+    ]
+    for (path, bad) in hosts {
+        let gotBad = RsyncCommand.invalidRemoteHost(in: [path]) != nil
+        let ok = gotBad == bad && (!bad || RemoteLocation(path) == nil)
+            && (RsyncCommand.remoteProblem(in: [path], tool: modern) != nil) == bad
+        if !ok { failed += 1 }
+        print(ok ? "ok  " : "FAIL", path, "badHost=\(gotBad)")
+    }
+    // Cesta ku kľúču, ktorá by v hodnote `rsync -e` otvorila ďalší prepínač ssh, sa neuloží ani nepoužije.
+    let keys: [(String, Bool)] = [
+        ("~/.ssh/id_ed25519", true), ("/Users/a/moje kľúče/id", true), ("/k\" -oProxyCommand=\"x", false),
+        ("/k' -oX='y", false), ("/k\\ x", false), ("-oProxyCommand=x", false), ("/k\nx", false), ("", false),
+    ]
+    for (path, safe) in keys {
+        let ok = SSH.isSafeKeyPath(path) == safe
+        if !ok { failed += 1 }
+        print(ok ? "ok  " : "FAIL", "key", path.debugDescription, "safe=\(SSH.isSafeKeyPath(path))")
+    }
+    let probeHost = "selftest@key-probe.invalid"
+    SSH.setKeyFile("/k\" -oProxyCommand=\"x", for: probeHost)
+    let refused = SSH.keyFile(for: probeHost) == nil && !SSH.remoteShell(for: probeHost).contains("ProxyCommand")
+    SSH.setKeyFile("/tmp/kľúč s medzerou", for: probeHost)
+    let spaced = SSH.remoteShell(for: probeHost).contains("-i \"/tmp/kľúč s medzerou\"")
+    SSH.setKeyFile(nil, for: probeHost)
+    if !refused || !spaced { failed += 1 }
+    print(refused && spaced ? "ok  " : "FAIL", "key v rsync -e: odmietnutý=\(refused) s medzerou=\(spaced)")
+    // Cesty Windowsu pre rsync z MSYS2 a masky (čisté funkcie – overia sa na každom systéme).
+    let msys = [Platform.msysPath("C:\\Users\\a b\\x.txt"), Platform.msysPath("d:/Data"), Platform.msysPath("E:"),
+                Platform.msysPath("\\\\nas\\share\\f"), Platform.msysPath("/home/a"), Platform.msysPath("host:/x")]
+    let msysWant = ["/c/Users/a b/x.txt", "/d/Data", "/e/", "//nas/share/f", "/home/a", "host:/x"]
+    if msys != msysWant { failed += 1 }
+    print(msys == msysWant ? "ok  " : "FAIL", "cesty Windowsu pre MSYS2", msys)
+    let local = ["C:\\x", "c:/x", "\\\\nas\\s", "host:/x", "ab:/x", "C:"].map(Platform.looksLikeWindowsLocal)
+    if local != [true, true, true, false, false, true] { failed += 1 }
+    print(local == [true, true, true, false, false, true] ? "ok  " : "FAIL", "rozpoznanie ciest Windowsu", local)
+    let globs = [("*.jpg", "a.jpg", true), ("*.jpg", "a.jpgx", false), ("IMG_??.*", "IMG_01.png", true),
+                 ("[abc]*", "b1", true), ("[!abc]*", "b1", false), ("[a-c]x", "cx", true), (".DS_Store", ".DS_Store", true),
+                 ("*poz*", "poznámky", true), ("a[", "a[", true), ("", "", true), ("*", "", true), ("?", "", false)]
+    let globBad = globs.filter { Platform.glob($0.0, $0.1) != $0.2 }
+    if !globBad.isEmpty { failed += 1 }
+    print(globBad.isEmpty ? "ok  " : "FAIL", "masky", globBad.map { "\($0.0) ~ \($0.1)" })
+    print(failed == 0 ? "all passed" : "\(failed) failed")
+    exit(failed == 0 ? 0 : 1)
+}
+
+#if canImport(AppKit)
+// Kontrola vydávania uloženého hesla cez AskpassBroker: --askpass-selftest
+// Heslo dostane len ten, kto má jednorazový kľúč, a len raz.
+if CommandLine.arguments.contains("--askpass-selftest") {
+    let account = "selftest-\(UUID().uuidString.prefix(8))@example.invalid"
+    let secret = "s3cret \(UUID().uuidString.prefix(6)) ž"
+    var failed = 0
+    func check(_ ok: Bool, _ what: String) {
+        if !ok { failed += 1 }
+        print(ok ? "ok  " : "FAIL", what)
+    }
+    check(Keychain.set(secret, for: account), "keychain set")
+    check(Keychain.exists(account), "keychain exists")
+    check(AskpassBroker.ask() == .none, "bez kľúča nič")
+    guard let grant = AskpassBroker.grant(host: account) else { print("FAIL soket"); exit(1) }
+    setenv("RSC_SOCK", grant.socket, 1)
+    setenv("RSC_TOKEN", String(repeating: "0", count: 64), 1)
+    check(AskpassBroker.ask() == .none, "cudzí kľúč nič")
+    // Cudzí proces s odpozorovaným platným kľúčom (nie je potomkom tohto procesu) nedostane nič
+    // a kľúč tým nespotrebuje. Osirelý shell patrí launchd, nie nám.
+    let stolen = FileManager.default.temporaryDirectory.appendingPathComponent("rsc-selftest-\(Platform.pid).txt").path
+    let outsider = Process()
+    outsider.executableURL = URL(fileURLWithPath: "/bin/sh")
+    outsider.arguments = ["-c", "(sleep 0.3; printf '%s\\n' \"$1\" | /usr/bin/nc -U \"$2\" > \"$3\") >/dev/null 2>&1 &",
+                          "sh", grant.token, grant.socket, stolen]
+    try? outsider.run()
+    outsider.waitUntilExit()
+    var answer = ""
+    for _ in 0..<40 where answer.isEmpty {
+        usleep(100_000)
+        answer = (try? String(contentsOfFile: stolen, encoding: .utf8)) ?? ""
+    }
+    try? FileManager.default.removeItem(atPath: stolen)
+    check(answer == "none\n", "cudzí proces s platným kľúčom nič (\(answer.trimmingCharacters(in: .newlines)))")
+    // Celá cesta: samostatný proces --askpass s platným kľúčom vypíše uložené heslo.
+    let child = Process()
+    child.executableURL = URL(fileURLWithPath: Bundle.main.executablePath ?? CommandLine.arguments[0])
+    child.arguments = ["--askpass", "\(account)'s password: "]
+    var env = ProcessInfo.processInfo.environment
+    env["RSC_HOST"] = account
+    env["RSC_SOCK"] = grant.socket
+    env["RSC_TOKEN"] = grant.token
+    child.environment = env
+    let pipe = Pipe()
+    child.standardOutput = pipe
+    try? child.run()
+    let printed = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+    child.waitUntilExit()
+    check(printed == secret + "\n", "--askpass s kľúčom vydá heslo")
+    setenv("RSC_TOKEN", grant.token, 1)
+    check(AskpassBroker.ask() == .rejected, "druhá otázka = heslo neprijaté")
+    check(AskpassBroker.ask() == .rejected, "ani tretia heslo nevydá")
+    // Kľúč pre server bez uloženého hesla.
+    if let empty = AskpassBroker.grant(host: "nobody-\(UUID().uuidString.prefix(6))@example.invalid") {
+        setenv("RSC_TOKEN", empty.token, 1)
+        check(AskpassBroker.ask() == .none, "bez uloženého hesla nič")
+        check(AskpassBroker.ask() == .none, "a ani potom")
+    }
+    check(Keychain.delete(account), "keychain delete")
+    print(failed == 0 ? "all passed" : "\(failed) failed")
+    exit(failed == 0 ? 0 : 1)
+}
+
+// Kontrola, že Kľúčenka funguje: uloží, prečíta a zmaže skúšobnú položku.
+if CommandLine.arguments.contains("--keychain-selftest") {
+    let account = "selftest-\(UUID().uuidString)"
+    let saved = Keychain.set("abc123", for: account)
+    let read = Keychain.get(account)
+    let deleted = Keychain.delete(account)
+    print("set=\(saved) get=\(read == "abc123") delete=\(deleted)")
+    exit(saved && read == "abc123" && deleted ? 0 : 1)
+}
+#endif
+
+// Výpis priečinka pre okno na Linuxe, v JSON: --list-json <cesta | server:/cesta | /archív.zip/vnútri> [--hidden]
+// Odpoveď je jeden objekt: {"entries":[{"name","path","dir","size","mtime"}]} alebo {"error":"…"}.
+if let flag = CommandLine.arguments.firstIndex(of: "--list-json"), flag + 1 < CommandLine.arguments.count {
+    let target = CommandLine.arguments[flag + 1]
+    let hidden = CommandLine.arguments.contains("--hidden")
+    func emit(_ entries: [FileEntry]?, _ failure: String?) -> Never {
+        var object: [String: Any] = [:]
+        if let entries {
+            object["entries"] = entries.map { entry -> [String: Any] in
+                var item: [String: Any] = ["name": entry.name, "path": entry.path, "dir": entry.isDirectory]
+                if let size = entry.size { item["size"] = size }
+                if let modified = entry.modified { item["mtime"] = Int(modified.timeIntervalSince1970) }
+                return item
+            }
+        } else {
+            object["error"] = failure ?? "?"
+        }
+        // Server bez rsyncu: okno potom pri kopírovaní rovno ponúkne prenos cez SSH.
+        if let host = RemoteLocation(target)?.host, RemoteLister.hostsWithoutRsync.contains(host) { object["noRsync"] = true }
+        let data = (try? JSONSerialization.data(withJSONObject: object)) ?? Data("{\"error\":\"json\"}".utf8)
+        FileHandle.standardOutput.write(data + Data("\n".utf8))
+        exit(entries == nil ? 1 : 0)
+    }
+    if let remote = RemoteLocation(target) {
+        RemoteLister.list(remote, showHidden: hidden) { entries, failure in emit(failure == nil ? entries : nil, failure) }
+        RunLoop.main.run()
+    } else if let location = Archives.split(target) {
+        let (tree, failure) = ArchiveReader.read(location.archive)
+        guard let tree else { emit(nil, failure) }
+        guard let items = tree.folders[location.inner] else { emit(nil, "no such folder in the archive") }
+        let base = target.hasSuffix("/") ? String(target.dropLast()) : target
+        emit(items.filter { hidden || !$0.name.hasPrefix(".") }.map {
+            FileEntry(url: URL(fileURLWithPath: base + "/" + $0.name), path: base + "/" + $0.name, name: $0.name,
+                      isDirectory: $0.isDirectory, size: $0.size, modified: $0.modified)
+        }, nil)
+    } else {
+        #if os(Windows)
+        do { emit(try WindowsFiles.list(target, hidden: hidden), nil) } catch { emit(nil, error.localizedDescription) }
+        #endif
+        let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey]
+        do {
+            let urls = try FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: target, isDirectory: true),
+                                                                  includingPropertiesForKeys: keys,
+                                                                  options: hidden ? [] : [.skipsHiddenFiles])
+            emit(urls.map { url in
+                let values = try? url.resourceValues(forKeys: Set(keys))
+                var isDirectory = values?.isDirectory ?? false
+                if values?.isSymbolicLink == true { isDirectory = RsyncCommand.isDirectory(url.path) }
+                return FileEntry(url: url, path: url.path, name: url.lastPathComponent, isDirectory: isDirectory,
+                                 size: values?.isDirectory == true ? nil : values?.fileSize.map(Int64.init),
+                                 modified: values?.contentModificationDate)
+            }, nil)
+        } catch {
+            emit(nil, error.localizedDescription)
+        }
+    }
+}
+
+// Test výpisu priečinka: --list <cesta alebo server:/cesta>
+if let flag = CommandLine.arguments.firstIndex(of: "--list"), flag + 1 < CommandLine.arguments.count {
+    let target = CommandLine.arguments[flag + 1]
+    let done: ([FileEntry]?, String?) -> Void = { entries, failure in
+        if let failure { print("chyba: \(failure)"); exit(1) }
+        for e in entries ?? [] { print(e.isDirectory ? "d" : "-", e.size ?? -1, e.modified.map { "\($0)" } ?? "?", e.path) }
+        exit(0)
+    }
+    if let remote = RemoteLocation(target) {
+        RemoteLister.list(remote, showHidden: true, completion: done)
+    } else {
+        RemoteLister.list(argument: target.hasSuffix("/") ? target : target + "/", host: nil, showHidden: true,
+                          fullPath: { target + "/" + $0 }, completion: done)
+    }
+    RunLoop.main.run()
+}
+
+// Test pravidiel hromadného premenovania a masky hľadania: --tools-selftest
+if CommandLine.arguments.contains("--tools-selftest") {
+    let names = ["IMG_001.JPG", "IMG_002.JPG", "poznámky.txt", ".zshrc", "priečinok"]
+    var failed = 0
+    func check(_ got: [String], _ want: [String], _ what: String) {
+        let ok = got == want
+        if !ok { failed += 1 }
+        print(ok ? "ok  " : "FAIL", what, got)
+    }
+    check(RenameRule.apply(names, mask: "[N]", find: "", replace: "", regex: false, counterStart: 1, digits: 2, letterCase: 0),
+          names, "bez zmeny")
+    check(RenameRule.apply(names, mask: "Foto [C]", find: "", replace: "", regex: false, counterStart: 9, digits: 3, letterCase: 0),
+          ["Foto 009.JPG", "Foto 010.JPG", "Foto 011.txt", "Foto 012", "Foto 013"], "maska s počítadlom")
+    check(RenameRule.apply(names, mask: "[N]", find: "IMG_", replace: "", regex: false, counterStart: 1, digits: 1, letterCase: 1),
+          ["001.jpg", "002.jpg", "poznámky.txt", ".zshrc", "priečinok"], "nahradenie a malé písmená")
+    check(RenameRule.apply(names, mask: "[N]", find: "(\\d+)", replace: "n$1", regex: true, counterStart: 1, digits: 1, letterCase: 0),
+          ["IMG_n001.JPG", "IMG_n002.JPG", "poznámky.txt", ".zshrc", "priečinok"], "regulárny výraz")
+    let numbered = ["scan_0042_final.pdf", "Report.v3.2024.txt", "kapitola 3.txt"]
+    check(RenameRule.apply(numbered, mask: "[N]", find: "^.*?(\\d+).*$", replace: "$1", regex: true, counterStart: 1, digits: 2, letterCase: 0),
+          ["0042.pdf", "3.txt", "3.txt"], "len číslo z názvu")
+    check(RenameRule.apply(numbered, mask: "[N]", find: "(?<!\\d)(\\d)(?!\\d)", replace: "0$1", regex: true, counterStart: 1, digits: 2, letterCase: 0),
+          ["scan_0042_final.pdf", "Report.v03.2024.txt", "kapitola 03.txt"], "doplniť nulu")
+    #if canImport(AppKit)
+    let star = SearchController.matcher("*.jpg")
+    let part = SearchController.matcher("poznam")
+    check([star("IMG_001.JPG"), star("a.txt"), part("Poznámky.txt"), part("x")].map { "\($0)" },
+          ["true", "false", "true", "false"], "hľadanie")
+    let probe = FileManager.default.temporaryDirectory.appendingPathComponent("rsc-selftest-\(Platform.pid)-obsah.txt")
+    try? Data("Prvý riadok\nFaktúra č. 42\n".utf8).write(to: probe)
+    let binary = probe.appendingPathExtension("bin")
+    try? Data([0x66, 0x61, 0x6b, 0x74, 0x00, 0x75, 0x72, 0x61]).write(to: binary)
+    check([SearchController.fileContains(probe, text: "faktura"), SearchController.fileContains(probe, text: "zmluva"),
+           SearchController.fileContains(binary, text: "fakt"),
+           SearchController.fileContains(probe.deletingLastPathComponent(), text: "a")].map { "\($0)" },
+          ["true", "false", "false", "false"], "hľadanie v obsahu")
+    try? FileManager.default.removeItem(at: probe)
+    try? FileManager.default.removeItem(at: binary)
+    check([ArchiveReader.unescapeTar("a\\\\b.txt"), ArchiveReader.unescapeTar("tab\\tx"), ArchiveReader.unescapeTar("o\\303\\241"),
+           ArchiveReader.unescapeTar("bez zmeny"), ArchiveReader.unescapeTar("koniec\\")],
+          ["a\\b.txt", "tab\tx", "oá", "bez zmeny", "koniec\\"], "názvy z výpisu tar")
+    check([FavoriteMark.key("⭐️"), FavoriteMark.key("🛠"), FavoriteMark.icon(from: " ☁️x ")], ["2b50", "1f6e0", "☁️"], "kľúč ikony")
+    #endif
+    print(failed == 0 ? "all passed" : "\(failed) failed")
+    exit(failed == 0 ? 0 : 1)
+}
+
+// Výpis priečinka na serveri bez rsyncu (skript pre sh), spustený lokálne: --shell-list-selftest
+if CommandLine.arguments.contains("--shell-list-selftest") {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.appendingPathComponent("rsc-shell-\(Platform.pid)").path
+    try? fm.createDirectory(atPath: root + "/data/podpriečinok s medzerou", withIntermediateDirectories: true)
+    fm.createFile(atPath: root + "/data/súbor č. 1.txt", contents: Data("12345".utf8))
+    fm.createFile(atPath: root + "/data/.skrytý", contents: Data())
+    fm.createFile(atPath: root + "/data/..dve bodky", contents: Data("x".utf8))
+    try? fm.createSymbolicLink(atPath: root + "/data/odkaz", withDestinationPath: "podpriečinok s medzerou")
+    // Falošný stat, ktorý vždy zlyhá – overí pomalšiu cestu bez stat -c.
+    try? fm.createDirectory(atPath: root + "/nostat", withIntermediateDirectories: true)
+    fm.createFile(atPath: root + "/nostat/stat", contents: Data("#!/bin/sh\nexit 1\n".utf8), attributes: [.posixPermissions: 0o755])
+    defer { try? fm.removeItem(atPath: root) }
+    var failed = 0
+    for (label, path) in [("stat", ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin"),
+                          ("bez stat", root + "/nostat:" + (ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin"))] {
+        let p = Process()
+        p.setExact(tool: "/bin/sh", arguments: ["-c", RemoteLister.shellListScript, "sh", root + "/data"])
+        p.environment = ["PATH": path]
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        try? p.run()
+        let out = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        p.waitUntilExit()
+        let all = RemoteLister.parseShell(out, showHidden: true, fullPath: { "h:/d/" + $0 })
+        let shown = RemoteLister.parseShell(out, showHidden: false, fullPath: { $0 })
+        let summary = all.sorted { $0.name < $1.name }
+            .map { "\($0.name)|\($0.isDirectory ? "d" : String($0.size ?? -1))" }
+        let want = ["..dve bodky|1", ".skrytý|0", "odkaz|d", "podpriečinok s medzerou|d", "súbor č. 1.txt|5"]
+        let ok = summary == want && shown.count == 3 && all.allSatisfy { $0.modified != nil }
+            && all.first { $0.name == "odkaz" }?.path == "h:/d/odkaz"
+        if !ok { failed += 1 }
+        print(ok ? "ok  " : "FAIL", label, summary)
+    }
+    let missing = ["bash: line 1: rsync: command not found", "sh: rsync: not found", "rsync: connection unexpectedly closed"]
+        .map { RemoteLister.isMissingRsync($0) }
+    if missing != [true, true, false] { failed += 1; print("FAIL rozpoznanie chýbajúceho rsyncu", missing) }
+    print(failed == 0 ? "all passed" : "\(failed) failed")
+    exit(failed == 0 ? 0 : 1)
+}
+
+// Porovnanie čísel verzií pre kontrolu aktualizácií: --update-selftest
+if CommandLine.arguments.contains("--update-selftest") {
+    // (kandidát, aktuálna, je novší)
+    let cases: [(String, String, Bool)] = [
+        ("2.5", "2.4", true), ("v2.5", "2.4", true), ("2.4", "2.4", false), ("2.4.0", "2.4", false),
+        ("2.4.1", "2.4", true), ("2.10", "2.9", true), ("2.9", "2.10", false), ("3.0", "2.99.9", true),
+        ("2.5-beta", "2.5", false), ("", "2.4", false), ("abc", "2.4", false),
+    ]
+    var failed = 0
+    for (candidate, current, newer) in cases {
+        let got = UpdateCheck.isNewer(candidate, than: current)
+        if got != newer { failed += 1 }
+        print(got == newer ? "ok  " : "FAIL", "\(candidate) > \(current) = \(got)")
+    }
+    print(failed == 0 ? "all passed" : "\(failed) failed")
+    exit(failed == 0 ? 0 : 1)
+}
+
+// Skutočná otázka na GitHub, vypíše posledné vydanie: --update-check
+if CommandLine.arguments.contains("--update-check") {
+    UpdateCheck.fetchLatest { version in
+        guard let version else { print("chyba"); exit(1) }
+        print("latest=\(version) current=\(UpdateCheck.currentVersion) newer=\(UpdateCheck.isNewer(version, than: UpdateCheck.currentVersion))")
+        exit(0)
+    }
+    RunLoop.main.run()
+}
+
+// Výpis priečinka vnútri archívu: --archive-list </cesta/archív.zip[/vnútri]>
+if let flag = CommandLine.arguments.firstIndex(of: "--archive-list"), flag + 1 < CommandLine.arguments.count {
+    guard let location = Archives.split(CommandLine.arguments[flag + 1]) else { print("chyba: nie je archív"); exit(1) }
+    let (tree, failure) = ArchiveReader.read(location.archive)
+    guard let tree, let items = tree.folders[location.inner] else { print("chyba: \(failure ?? "priečinok v archíve nie je")"); exit(1) }
+    for item in items.sorted(by: { $0.name < $1.name }) {
+        print(item.isDirectory ? "d" : "-", item.size ?? -1, item.modified == nil ? "?" : "date", item.name)
+    }
+    exit(0)
+}
+
+// Rozbalenie položiek z archívu do dočasného priečinka, vypíše cesty: --archive-extract </cesta/archív.zip/položka>...
+if let flag = CommandLine.arguments.firstIndex(of: "--archive-extract"), flag + 1 < CommandLine.arguments.count {
+    ArchiveReader.extract(Array(CommandLine.arguments[(flag + 1)...])) { paths, failure in
+        guard let paths else { print("chyba: \(failure ?? "")"); exit(1) }
+        paths.forEach { print($0) }
+        exit(0)
+    }
+    RunLoop.main.run()
+}
+
+#if canImport(AppKit)
+#if canImport(AppKit)
+func imageSelfTest() -> Bool {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("rsc-image-\(UUID().uuidString)").path
+    try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(atPath: folder) }
+    var failed = 0
+    func check(_ ok: Bool, _ what: String) {
+        if !ok { failed += 1 }
+        print(ok ? "ok  " : "FAIL", what)
+    }
+    // Obrázok 40 × 20 px, aby bolo vidno otočenie.
+    let source = (folder as NSString).appendingPathComponent("fotka č. 1.png")
+    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 40, pixelsHigh: 20, bitsPerSample: 8,
+                               samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                               colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: source))
+    check(QuickActions.isImage(source) && !QuickActions.isImage(folder + "/a.txt"), "rozpoznanie obrázka")
+    do {
+        let made = try QuickActions.convert([source], to: .jpeg)
+        check(made.map { ($0 as NSString).lastPathComponent } == ["fotka č. 1.jpg"], "PNG → JPEG")
+        let again = try QuickActions.convert([source], to: .jpeg)
+        check(again.map { ($0 as NSString).lastPathComponent } == ["fotka č. 1 2.jpg"], "voľné meno")
+        let heic = try QuickActions.convert(made, to: .heic)
+        check(FileManager.default.fileExists(atPath: heic[0]), "JPEG → HEIC")
+        let back = try QuickActions.convert(heic, to: .png)
+        check(NSImage(contentsOfFile: back[0]) != nil, "HEIC → PNG")
+        try QuickActions.rotate([source], .right)
+        let size = NSImageRep(contentsOfFile: source).map { ($0.pixelsWide, $0.pixelsHigh) }
+        check(size.map { $0 == (20, 40) } ?? false, "otočenie")
+        let small = try QuickActions.convert([source], QuickActions.ConvertOptions(format: .jpeg, quality: 50, maxSide: 10))
+        check(QuickActions.pixelSize(small[0]).map { $0 == (5, 10) } ?? false, "zmenšenie")
+        let big = try QuickActions.convert([source], QuickActions.ConvertOptions(format: .jpeg, quality: 80, maxSide: 3000))
+        check(QuickActions.pixelSize(big[0]).map { $0 == (20, 40) } ?? false, "malý obrázok sa nezväčší")
+        let single = try QuickActions.convert([source], to: .pdf)
+        let pdf = try QuickActions.makePDF([source, made[0], single[0]])
+        check(PDFDocument(url: URL(fileURLWithPath: pdf))?.pageCount == 3, "spojenie do PDF")
+    } catch {
+        check(false, "chyba: \(error.localizedDescription)")
+    }
+    return failed == 0
+}
+
+// Rýchle akcie nad obrázkami (sips, PDFKit): --image-selftest
+if CommandLine.arguments.contains("--image-selftest") {
+    let ok = imageSelfTest()
+    print(ok ? "all passed" : "failed")
+    exit(ok ? 0 : 1)
+}
+#endif
+
+// Šifrovaný export obľúbených: tam a späť, zlé heslo, zmenený súbor, kontrola cudzích položiek. --favorites-selftest
+if CommandLine.arguments.contains("--favorites-selftest") {
+    var failed = 0
+    func check(_ ok: Bool, _ what: String) {
+        if !ok { failed += 1 }
+        print(ok ? "ok  " : "FAIL", what)
+    }
+    let payload = FavoritesTransfer.Payload(items: [
+        .init(path: "/Users/a/Dokumenty", name: "Dokumenty č. 1", color: 3, icon: "⭐️"),
+        .init(path: "user@server.example.com:/var/www", name: "Web", port: 2222, key: "~/.ssh/id_ed25519", password: "tajné heslo"),
+    ])
+    let data = (try? FavoritesTransfer.encrypt(payload, password: "123456")) ?? Data()
+    let text = String(decoding: data, as: UTF8.self)
+    check(!data.isEmpty && !text.contains("server.example.com") && !text.contains("tajné"), "v súbore nie je nič čitateľné")
+    check((try? FavoritesTransfer.decrypt(data, password: "123456")) == payload, "správne heslo vráti to isté")
+    do { _ = try FavoritesTransfer.decrypt(data, password: "123457"); check(false, "zlé heslo") }
+    catch FavoritesTransfer.Failure.wrongPassword { check(true, "zlé heslo sa odmietne") } catch { check(false, "zlé heslo: iná chyba") }
+    var tampered = text
+    if let range = tampered.range(of: "\"data\" : \"") {
+        let index = tampered.index(range.upperBound, offsetBy: 30)
+        tampered.replaceSubrange(index...index, with: tampered[index] == "A" ? "B" : "A")
+    }
+    check((try? FavoritesTransfer.decrypt(Data(tampered.utf8), password: "123456")) == nil && tampered != text, "zmenený súbor sa odmietne")
+    do { _ = try FavoritesTransfer.decrypt(Data("{\"a\":1}".utf8), password: "x"); check(false, "cudzí súbor") }
+    catch FavoritesTransfer.Failure.notOurFile { check(true, "cudzí súbor sa spozná") } catch { check(false, "cudzí súbor: iná chyba") }
+    let other = (try? FavoritesTransfer.encrypt(payload, password: "123456")) ?? Data()
+    check(other != data, "každý export má inú soľ")
+    // Položky zo súboru sú cudzí vstup.
+    let bad: [FavoritesTransfer.Item] = [
+        .init(path: "-oProxyCommand=x:/tmp"), .init(path: "relatívna/cesta"), .init(path: "host;id:/a"),
+        .init(path: "/a\nb"), .init(path: ""),
+    ]
+    check(bad.allSatisfy { FavoritesTransfer.sanitized($0) == nil }, "neplatné adresy a cesty sa preskočia")
+    let odd = FavoritesTransfer.sanitized(.init(path: "user@host:/a", name: "x\ny", color: 99, icon: "🚀🚀", port: 70000,
+                                                key: "-oProxyCommand=x", password: "a\nb"))
+    check(odd == FavoritesTransfer.Item(path: "user@host:/a", icon: "🚀"), "nezmyselné údaje sa zahodia, adresa ostane")
+    let quoted = FavoritesTransfer.sanitized(.init(path: "user@host:/a", key: "/k\" -oProxyCommand=\"touch /tmp/x"))
+    check(quoted == FavoritesTransfer.Item(path: "user@host:/a"), "cesta ku kľúču s úvodzovkou sa zahodí")
+    let local = FavoritesTransfer.sanitized(.init(path: "/tmp/x/../y", port: 22, key: "/k", password: "p"))
+    check(local == FavoritesTransfer.Item(path: "/tmp/y"), "lokálny priečinok nenesie port, kľúč ani heslo")
+    print(failed == 0 ? "all passed" : "\(failed) failed")
+    exit(failed == 0 ? 0 : 1)
+}
+
+// Názvy súborov ikon obľúbených, ktoré majú byť v Resources/Emoji: --icon-keys
+if CommandLine.arguments.contains("--icon-keys") {
+    for icon in FavoriteMark.icons { print(FavoriteMark.key(icon)) }
+    exit(0)
+}
+#endif
+
+// Test veľkosti priečinka na serveri rovnakým príkazom ako v paneli: --remote-size <server:/cesta>
+if let flag = CommandLine.arguments.firstIndex(of: "--remote-size"), flag + 1 < CommandLine.arguments.count,
+   let remote = RemoteLocation(CommandLine.arguments[flag + 1]) {
+    SSH.run(host: remote.host, command: "du -sk -- " + SSH.quote(remote.path)) { status, output in
+        print("status=\(status)", output)
+        exit(status == 0 ? 0 : 1)
+    }
+    RunLoop.main.run()
+}
+
+// Vypíše vzory pre --exclude-from k zadaným cestám: --exclude-patterns <cesta>...
+if let flag = CommandLine.arguments.firstIndex(of: "--exclude-patterns") {
+    for path in CommandLine.arguments[(flag + 1)...] { print(OverwriteCheck.excludePattern(path)) }
+    exit(0)
+}
+
+// Test kontroly pred prepísaním: --overwrite-check <cieľ> <zdroj>...
+if let flag = CommandLine.arguments.firstIndex(of: "--overwrite-check"), flag + 2 < CommandLine.arguments.count {
+    var options = JobOptions()
+    options.destination = CommandLine.arguments[flag + 1]
+    options.sources = Array(CommandLine.arguments[(flag + 2)...])
+    OverwriteCheck.run(options) { result in
+        guard let result else { print("chyba"); exit(1) }
+        print("new=\(result.newFiles) conflicts=\(result.conflicts.count)")
+        OverwriteCheck.details(result, options: options) { target, source in
+            for (index, conflict) in result.conflicts.enumerated() {
+                print(" ", conflict.path, "|", conflict.reason, "|", target[index]?.text ?? "?", "->", source[index]?.text ?? "?")
+            }
+            exit(0)
+        }
+    }
+    RunLoop.main.run()
+}
+
+// Porovnanie priečinkov: --compare <vľavo> <vpravo> [--checksum] [--json] [--no-archive] [--keep-ds-store] [--excludes vzory]
+// S --json jeden riadok pre okno na Linuxe: {"items":[{"path","kind","toRight","checked"}]} alebo {"error":"…"}.
+if let flag = CommandLine.arguments.firstIndex(of: "--compare"), flag + 2 < CommandLine.arguments.count {
+    var rest = Array(CommandLine.arguments[(flag + 3)...])
+    var options = JobOptions()
+    if let i = rest.firstIndex(of: "--excludes"), i + 1 < rest.count {
+        options.excludes = rest[i + 1]
+        rest.removeSubrange(i...(i + 1))
+    }
+    if rest.contains("--no-archive") { options.archive = false }
+    if rest.contains("--keep-ds-store") { options.excludeDSStore = false }
+    let json = rest.contains("--json")
+    func answer(_ object: [String: Any]) {
+        if let data = try? JSONSerialization.data(withJSONObject: object) {
+            FileHandle.standardOutput.write(data + Data("\n".utf8))
+        }
+    }
+    FolderCompare.compare(left: CommandLine.arguments[flag + 1], right: CommandLine.arguments[flag + 2],
+                          options: options, checksum: rest.contains("--checksum")) { items, failure in
+        if let failure {
+            if json { answer(["error": failure]) } else { print("chyba: \(failure)") }
+            exit(1)
+        }
+        if json {
+            answer(["items": (items ?? []).map {
+                ["path": $0.path, "kind": "\($0.kind)", "toRight": $0.toRight, "checked": $0.checked] as [String: Any]
+            }])
+        } else {
+            for item in items ?? [] { print(item.toRight ? "->" : "<-", item.checked ? "x" : " ", "\(item.kind)", item.path) }
+        }
+        exit(0)
+    }
+    RunLoop.main.run()
+}
+
+// Skrytý režim bez UI na testovanie jadra:
+//   RsyncCommander --headless <copy|move|mirror|verify> <cieľ> <zdroj>... [--bw MB] [--no-verify] [--dry-run] [--contents]
+//       [--no-archive] [--no-partial] [--compress] [--checksum-compare] [--keep-ds-store] [--excludes vzory] [--extra-args parametre]
+if let flag = CommandLine.arguments.firstIndex(of: "--headless") {
+    var rest = Array(CommandLine.arguments[(flag + 1)...])
+    var options = JobOptions()
+    // Prepínače s voľným textom idú prvé: ich hodnota môže vyzerať ako iný prepínač.
+    if let i = rest.firstIndex(of: "--excludes"), i + 1 < rest.count {
+        options.excludes = rest[i + 1]
+        rest.removeSubrange(i...(i + 1))
+    }
+    if let i = rest.firstIndex(of: "--extra-args"), i + 1 < rest.count {
+        options.extraArgs = rest[i + 1]
+        rest.removeSubrange(i...(i + 1))
+    }
+    // Zoznam súborov (cesty vzhľadom na zdroj) z porovnania priečinkov; jadro ho po prenose zmaže.
+    if let i = rest.firstIndex(of: "--files-from"), i + 1 < rest.count {
+        options.filesFromPath = rest[i + 1]
+        rest.removeSubrange(i...(i + 1))
+    }
+    if let i = rest.firstIndex(of: "--bw"), i + 1 < rest.count {
+        options.bwlimitMB = Double(rest[i + 1]) ?? 0
+        rest.removeSubrange(i...(i + 1))
+    }
+    if let i = rest.firstIndex(of: "--no-verify") { options.verifyAfter = false; rest.remove(at: i) }
+    if let i = rest.firstIndex(of: "--dry-run") { options.dryRun = true; rest.remove(at: i) }
+    if let i = rest.firstIndex(of: "--contents") { options.contentsOnly = true; rest.remove(at: i) }
+    // --json: priebeh po riadkoch v JSON pre okno na Linuxe.
+    var json = false
+    if let i = rest.firstIndex(of: "--json") { json = true; rest.remove(at: i) }
+    // --control: okno posiela príkazy na štandardný vstup (zatiaľ „limit <MB/s>“ – zmena limitu rýchlosti za behu).
+    var control = false
+    if let i = rest.firstIndex(of: "--control") { control = true; rest.remove(at: i) }
+    if let i = rest.firstIndex(of: "--xattrs") { options.xattrs = true; rest.remove(at: i) }
+    // --via-ssh: server nemá rsync, prenos ide cez tar a ssh.
+    if let i = rest.firstIndex(of: "--via-ssh") { options.viaSSH = true; rest.remove(at: i) }
+    // Ďalšie voľby z okna: tie isté ako vo formulári pod panelmi na macOS.
+    if let i = rest.firstIndex(of: "--no-archive") { options.archive = false; rest.remove(at: i) }
+    if let i = rest.firstIndex(of: "--no-partial") { options.partial = false; rest.remove(at: i) }
+    if let i = rest.firstIndex(of: "--compress") { options.compress = true; rest.remove(at: i) }
+    if let i = rest.firstIndex(of: "--checksum-compare") { options.checksumCompare = true; rest.remove(at: i) }
+    if let i = rest.firstIndex(of: "--keep-ds-store") { options.excludeDSStore = false; rest.remove(at: i) }
+    // Pri súboroch, ktoré v cieli už sú: --skip-existing ich nechá tak, --update-only prepíše len staršie.
+    if let i = rest.firstIndex(of: "--skip-existing") { options.ignoreExisting = true; rest.remove(at: i) }
+    if let i = rest.firstIndex(of: "--update-only") { options.updateOnly = true; rest.remove(at: i) }
+    guard rest.count >= 3, let mode = JobMode(rawValue: rest[0]) else {
+        FileHandle.standardError.write(Data("použitie: --headless <mode> <cieľ> <zdroj>...\n".utf8))
+        exit(2)
+    }
+    // --print-command: len vypíše príkaz rsyncu, ktorý by sa spustil (náhľad pod voľbami v okne).
+    var printCommand = false
+    if let i = rest.firstIndex(of: "--print-command") { printCommand = true; rest.remove(at: i) }
+    options.mode = mode
+    options.destination = rest[1]
+    options.sources = Array(rest[2...])
+    if printCommand {
+        print(RsyncCommand.display(phase: .transfer(removeSources: false), options: options, tool: .current))
+        exit(0)
+    }
+
+    let job = RsyncJob(options: options, tool: .current)
+    func line(_ object: [String: Any]) {
+        if let data = try? JSONSerialization.data(withJSONObject: object) {
+            FileHandle.standardOutput.write(data + Data("\n".utf8))
+        }
+    }
+    func stateName(_ state: RsyncJob.State) -> String {
+        switch state {
+        case .queued: return "queued"
+        case .running: return "running"
+        case .paused: return "paused"
+        case .succeeded: return "succeeded"
+        case .failed: return "failed"
+        case .cancelled: return "cancelled"
+        }
+    }
+    var last = ""
+    job.onUpdate = { j in
+        let text = j.statusText
+        if json {
+            var object: [String: Any] = ["text": text, "state": stateName(j.state), "file": j.currentFile]
+            if let percent = j.percent { object["percent"] = percent }
+            if text != last || !j.currentFile.isEmpty { line(object) }
+        } else if text != last {
+            print(text)
+        }
+        last = text
+    }
+    job.onFinish = { j in
+        if json {
+            var object: [String: Any] = ["done": true, "ok": j.state == .succeeded, "text": j.statusText,
+                                         "state": stateName(j.state), "log": j.logURL.path,
+                                         "differences": Array(j.differences.prefix(200))]
+            if case .failed(let message) = j.state {
+                object["error"] = message
+                if j.errorLines.contains(RemoteLister.missingRsyncMessage) { object["missingRsync"] = true }
+            }
+            line(object)
+        } else {
+            for d in j.differences.prefix(20) { print("  rozdiel: \(d)") }
+            print("log: \(j.logURL.path)")
+        }
+        exit(j.state == .succeeded ? 0 : 1)
+    }
+    #if !os(Windows)
+    // Okno ovláda prenos signálmi: SIGTERM/SIGINT zruší, SIGUSR1 pozastaví alebo znova spustí.
+    signal(SIGTERM, SIG_IGN)
+    signal(SIGINT, SIG_IGN)
+    signal(SIGUSR1, SIG_IGN)
+    var signalSources: [DispatchSourceSignal] = []
+    for (number, action) in [(SIGTERM, { job.cancel() }), (SIGINT, { job.cancel() }), (SIGUSR1, { job.togglePause() })] {
+        let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
+        source.setEventHandler(handler: action)
+        source.resume()
+        signalSources.append(source)
+    }
+    _ = signalSources
+    #endif
+    if control {
+        Thread.detachNewThread {
+            // Číta sa priamo zo vstupu (nie cez readLine): čakajúce čítanie cez stdio by zdržalo exit() programu.
+            var pending = Data()
+            while true {
+                let chunk = FileHandle.standardInput.availableData
+                if chunk.isEmpty { break }
+                pending.append(chunk)
+                while let end = pending.firstIndex(of: 10) {
+                    let command = String(decoding: pending[pending.startIndex..<end], as: UTF8.self)
+                    pending = Data(pending[pending.index(after: end)...])
+                    let parts = command.split(separator: " ")
+                    if parts.count == 2, parts[0] == "limit", let mb = Double(parts[1]), mb >= 0, mb <= 100_000 {
+                        DispatchQueue.main.async { job.setSpeedLimit(mb) }
+                    } else if command == "pause" {
+                        // Na Windowse nie sú signály: pozastavenie a zrušenie prídu ako príkazy.
+                        DispatchQueue.main.async { job.togglePause() }
+                    } else if command == "cancel" {
+                        DispatchQueue.main.async { job.cancel() }
+                    }
+                }
+                if pending.count > 4096 { pending.removeAll() }
+            }
+        }
+    }
+    job.start()
+    RunLoop.main.run()
+}
+
+#if canImport(AppKit)
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.accessory)
+app.run()
+#else
+// Na Linuxe je tento program jadro bez okien: spúšťa sa s prepínačom (--headless, --list, --compare,
+// --overwrite-check, --archive-list, --archive-extract, --path-selftest, --tools-selftest, --update-check).
+FileHandle.standardError.write(Data("rsynccommander: jadro bez okien; pozri --headless a ďalšie prepínače v main.swift\n".utf8))
+exit(2)
+#endif

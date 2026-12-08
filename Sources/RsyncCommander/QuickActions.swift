@@ -1,0 +1,258 @@
+#if canImport(AppKit)
+import AppKit
+import ImageIO
+import PDFKit
+import UniformTypeIdentifiers
+
+/// Rýchle akcie nad obrázkami ako vo Finderi: konverzia formátu, otočenie, spojenie do PDF.
+/// Konverziu a otočenie robí systémový `sips`, spojenie do PDF PDFKit. Výsledky idú vedľa originálu.
+enum QuickActions {
+    enum Format: String, CaseIterable {
+        case jpeg, png, heic, tiff, pdf
+
+        var title: String {
+            switch self {
+            case .jpeg: return "JPEG"
+            case .png: return "PNG"
+            case .heic: return "HEIC"
+            case .tiff: return "TIFF"
+            case .pdf: return "PDF"
+            }
+        }
+
+        var fileExtension: String {
+            switch self {
+            case .jpeg: return "jpg"
+            case .tiff: return "tiff"
+            default: return rawValue
+            }
+        }
+    }
+
+    enum Rotation: Int {
+        case left = 270, right = 90
+    }
+
+    struct Failure: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
+
+    static func isImage(_ path: String) -> Bool {
+        let ext = (path as NSString).pathExtension
+        guard !ext.isEmpty, let type = UTType(filenameExtension: ext) else { return false }
+        return type.conforms(to: .image)
+    }
+
+    static func isPDF(_ path: String) -> Bool {
+        (path as NSString).pathExtension.lowercased() == "pdf"
+    }
+
+    /// Voľná cesta v priečinku: „meno.ext“, inak „meno 2.ext“, „meno 3.ext“… ako Finder.
+    static func freePath(folder: String, base: String, ext: String) -> String {
+        let fm = FileManager.default
+        var candidate = (folder as NSString).appendingPathComponent(base + "." + ext)
+        var n = 2
+        while fm.fileExists(atPath: candidate) {
+            candidate = (folder as NSString).appendingPathComponent("\(base) \(n).\(ext)")
+            n += 1
+        }
+        return candidate
+    }
+
+    private static func sips(_ arguments: [String]) throws {
+        let p = Process()
+        p.setExact(tool: "/usr/bin/sips", arguments: arguments)
+        let errors = Pipe()
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = errors
+        try p.run()
+        let data = errors.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        guard p.terminationStatus == 0 else {
+            let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            throw Failure(message: text.isEmpty ? L("sips skončil s chybou \(p.terminationStatus)") : text)
+        }
+    }
+
+    /// Voľby konverzie z okna „Konvertovať obrázok“. Posledné sa pamätajú.
+    struct ConvertOptions: Equatable {
+        var format: Format = .jpeg
+        /// 1–100; platí pre JPEG a HEIC.
+        var quality: Int = 85
+        /// Dlhšia strana v pixeloch; nil = pôvodná veľkosť. Menšie obrázky sa nezväčšujú.
+        var maxSide: Int? = nil
+
+        static let sizes: [Int?] = [nil, 3000, 1600, 800]
+
+        var usesQuality: Bool { format == .jpeg || format == .heic }
+
+        static var saved: ConvertOptions {
+            get {
+                let d = UserDefaults.standard
+                var o = ConvertOptions()
+                if let f = d.string(forKey: "convertFormat").flatMap(Format.init(rawValue:)) { o.format = f }
+                let q = d.integer(forKey: "convertQuality")
+                if (1...100).contains(q) { o.quality = q }
+                let m = d.integer(forKey: "convertMaxSide")
+                o.maxSide = m > 0 ? m : nil
+                return o
+            }
+            set {
+                let d = UserDefaults.standard
+                d.set(newValue.format.rawValue, forKey: "convertFormat")
+                d.set(newValue.quality, forKey: "convertQuality")
+                d.set(newValue.maxSide ?? 0, forKey: "convertMaxSide")
+            }
+        }
+    }
+
+    /// Rozmery obrázka v pixeloch bez načítania celých dát.
+    static func pixelSize(_ path: String) -> (Int, Int)? {
+        guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil),
+              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let w = props[kCGImagePropertyPixelWidth] as? Int, let h = props[kCGImagePropertyPixelHeight] as? Int
+        else { return nil }
+        return (w, h)
+    }
+
+    static func convert(_ paths: [String], to format: Format) throws -> [String] {
+        try convert(paths, ConvertOptions(format: format, quality: 0, maxSide: nil))
+    }
+
+    /// Každý súbor prevedie podľa volieb; vráti cesty nových súborov. Kvalita 0 = predvolená v sips.
+    static func convert(_ paths: [String], _ options: ConvertOptions) throws -> [String] {
+        var made: [String] = []
+        for path in paths {
+            let folder = (path as NSString).deletingLastPathComponent
+            let base = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
+            let target = freePath(folder: folder, base: base, ext: options.format.fileExtension)
+            var args = ["-s", "format", options.format.rawValue]
+            if options.usesQuality && options.quality > 0 {
+                args += ["-s", "formatOptions", String(min(100, options.quality))]
+            }
+            if let side = options.maxSide, let (w, h) = pixelSize(path), max(w, h) > side {
+                args += ["-Z", String(side)]
+            }
+            try sips(args + [path, "--out", target])
+            guard FileManager.default.fileExists(atPath: target) else {
+                throw Failure(message: L("„\((path as NSString).lastPathComponent)“ sa nepodarilo previesť."))
+            }
+            made.append(target)
+        }
+        return made
+    }
+
+    /// Okno ako „Konvertovať obrázok“ vo Finderi: formát, kvalita, veľkosť.
+    static func askOptions(count: Int, window: NSWindow?, completion: @escaping (ConvertOptions) -> Void) {
+        var options = ConvertOptions.saved
+        let alert = NSAlert()
+        alert.messageText = count > 1 ? L("Konvertovať \(count) obrázkov") : L("Konvertovať obrázok")
+        alert.informativeText = L("Nové súbory vzniknú vedľa originálov, originály ostanú.")
+        alert.addButton(withTitle: L("Konvertovať"))
+        alert.addButton(withTitle: L("Zrušiť"))
+
+        let format = NSPopUpButton()
+        for f in Format.allCases { format.addItem(withTitle: f.title) }
+        format.selectItem(at: Format.allCases.firstIndex(of: options.format) ?? 0)
+
+        let slider = NSSlider(value: Double(options.quality), minValue: 10, maxValue: 100, target: nil, action: nil)
+        slider.numberOfTickMarks = 10
+        slider.allowsTickMarkValuesOnly = false
+        slider.widthAnchor.constraint(equalToConstant: 180).isActive = true
+        let value = NSTextField(labelWithString: "")
+        value.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        let hint = NSTextField(labelWithString: "")
+        hint.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        hint.textColor = .secondaryLabelColor
+
+        let size = NSPopUpButton()
+        for side in ConvertOptions.sizes {
+            size.addItem(withTitle: side.map { L("Najviac \($0) px na dlhšej strane") } ?? L("Pôvodná veľkosť"))
+        }
+        size.selectItem(at: ConvertOptions.sizes.firstIndex(of: options.maxSide) ?? 0)
+
+        func refresh() {
+            options.format = Format.allCases[max(0, format.indexOfSelectedItem)]
+            options.quality = Int(slider.doubleValue.rounded())
+            options.maxSide = ConvertOptions.sizes[max(0, size.indexOfSelectedItem)]
+            value.stringValue = "\(options.quality) %"
+            slider.isEnabled = options.usesQuality
+            value.textColor = options.usesQuality ? .labelColor : .disabledControlTextColor
+            hint.stringValue = !options.usesQuality ? L("Pri formáte \(options.format.title) sa kvalita nenastavuje (ukladá sa bez strát).")
+                : options.quality >= 90 ? L("Vysoká kvalita, väčší súbor.")
+                : options.quality >= 70 ? L("Bežná kvalita, rozdiel pri pozeraní takmer nevidno.")
+                : L("Menší súbor, môže byť vidieť straty.")
+        }
+        let handler = ClosureTarget { refresh() }
+        for control in [format, slider, size] as [NSControl] {
+            control.target = handler
+            control.action = #selector(ClosureTarget.fire)
+        }
+        refresh()
+
+        let qualityRow = NSStackView(views: [slider, value])
+        qualityRow.spacing = 8
+        let grid = NSGridView(views: [
+            [NSTextField(labelWithString: L("Formát:")), format],
+            [NSTextField(labelWithString: L("Kvalita:")), qualityRow],
+            [NSGridCell.emptyContentView, hint],
+            [NSTextField(labelWithString: L("Veľkosť:")), size],
+        ])
+        grid.column(at: 0).xPlacement = .trailing
+        grid.rowAlignment = .firstBaseline
+        grid.rowSpacing = 8
+        grid.frame = NSRect(x: 0, y: 0, width: 400, height: grid.fittingSize.height)
+        alert.accessoryView = grid
+
+        func done(_ response: NSApplication.ModalResponse) {
+            withExtendedLifetime(handler) {}
+            guard response == .alertFirstButtonReturn else { return }
+            ConvertOptions.saved = options
+            completion(options)
+        }
+        if let window { alert.beginKeyedSheet(for: window, completionHandler: done) } else { done(alert.runKeyed()) }
+    }
+
+    /// Otočí obrázky na mieste, ako „Otočiť doľava/doprava“ vo Finderi.
+    static func rotate(_ paths: [String], _ rotation: Rotation) throws {
+        for path in paths {
+            try sips(["-r", String(rotation.rawValue), path])
+        }
+    }
+
+    /// Spojí obrázky a PDF (v danom poradí) do jedného PDF pomenovaného po prvom súbore.
+    static func makePDF(_ paths: [String]) throws -> String {
+        guard let first = paths.first else { throw Failure(message: L("Nie je čo spojiť.")) }
+        let document = PDFDocument()
+        for path in paths {
+            if isPDF(path) {
+                guard let source = PDFDocument(url: URL(fileURLWithPath: path)) else {
+                    throw Failure(message: L("„\((path as NSString).lastPathComponent)“ sa nedá otvoriť ako PDF."))
+                }
+                for i in 0..<source.pageCount {
+                    if let page = source.page(at: i) { document.insert(page, at: document.pageCount) }
+                }
+            } else {
+                guard let image = NSImage(contentsOfFile: path), let page = PDFPage(image: image) else {
+                    throw Failure(message: L("„\((path as NSString).lastPathComponent)“ sa nedá otvoriť ako obrázok."))
+                }
+                document.insert(page, at: document.pageCount)
+            }
+        }
+        let folder = (first as NSString).deletingLastPathComponent
+        let base = ((first as NSString).lastPathComponent as NSString).deletingPathExtension
+        let target = freePath(folder: folder, base: base, ext: "pdf")
+        guard document.write(to: URL(fileURLWithPath: target)) else {
+            throw Failure(message: L("PDF sa nepodarilo zapísať do „\(folder)“."))
+        }
+        return target
+    }
+}
+/// Cieľ pre akciu ovládacieho prvku, ktorý zavolá blok.
+final class ClosureTarget: NSObject {
+    private let block: () -> Void
+    init(_ block: @escaping () -> Void) { self.block = block }
+    @objc func fire() { block() }
+}
+#endif

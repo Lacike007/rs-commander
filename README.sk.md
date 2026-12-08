@@ -1,0 +1,413 @@
+<img src="docs/icon.png" width="128" align="right" alt="">
+
+# Rsync Commander
+
+Dvojpanelový správca súborov postavený nad `rsync`, pre **macOS** (s napojením na kontextové
+menu Findera a priebehom v menu lište), **[Linux](#linux-kde-a-iné-prostredia)** a **[Windows](#windows)**.
+
+**[English](README.md)** · Slovensky
+
+**❓ [Návod](docs/HOWTO.sk.md)** – postupy krok za krokom: kopírovanie na externý disk,
+bezpečný presun, záloha zrkadlením, overenie, SSH, obľúbené, riešenie problémov. Ten istý
+návod otvára tlačidlo **?** v okne appky.
+
+- kopírovanie, presun, zrkadlenie (`--delete`) a overenie kontrolnými súčtami
+- pred prepísaním sa opýta: ukáže súbory, ktoré v cieli už sú a líšia sa, s veľkosťami na oboch stranách
+- limit rýchlosti, ktorý sa dá meniť aj počas prenosu
+- pozastavenie, zrušenie a naviazanie na prerušený prenos
+- priebeh v okne (stavový riadok a rozbaliteľný výpis rsyncu), v okne Prenosy, v menu lište, na ikone v Docku a voliteľne v Termináli
+- vytváranie, premenovanie a mazanie priečinkov priamo v paneloch, upraviteľné obľúbené priečinky
+- porovnanie priečinkov s náhľadom: pri každom súbore si zvolíte, či a ktorým smerom sa prenesie
+- uložené úlohy (napr. pravidelná záloha na jeden klik), voliteľná fronta prenosov
+- schránka ako vo Finderi (`⌘C`, `⌘V`, `⌥⌘V`), ťahanie myšou medzi panelmi aj z/do Findera
+- karty v paneloch, história späť/vpred, rýchly filter, veľkosť priečinkov, hľadanie súborov, hromadné premenovanie, Terminál alebo SSH v otvorenom priečinku
+- svetlý a tmavý vzhľad, alebo podľa systému; téma Norton / Volkov Commander (modré panely, žlté hlavičky, dvojitý rámik) a vlastné farby
+- otváranie súborov v predvolených aplikáciách, náhľad medzerníkom (Quick Look), úprava v editore cez F4 – aj súborov na serveri
+- slovenčina a angličtina, prepínateľné za behu
+- servery cez SSH: prehliadanie priamo v paneli, nahrávanie aj sťahovanie, kľúčové súbory, heslá v Kľúčenke macOS, import miest z FileZilly; sieťové disky SMB/AFP/NFS
+- voliteľne bez ikony v menu lište – ako bežná appka v Docku
+
+## Čo je potrebné
+
+| Čo | Potrebné | Poznámka |
+|---|---|---|
+| macOS | 13 alebo novší, Apple Silicon alebo Intel | |
+| rsync na Macu | **netreba nič inštalovať** – appka funguje s `openrsync` vstavaným v macOS | obmedzene: priebeh je len odhad a cesty na serveri s medzerami či špeciálnymi znakmi odmietne |
+| rsync 3.1 alebo novší | **odporúčaný** (`brew install rsync`) | appka jeho inštaláciu ponúkne pri prvom spustení, pozri [Inštalácia rsyncu](#inštalácia-rsyncu) |
+| Homebrew | len na inštaláciu novšieho rsyncu | tlačidlo *Nainštalovať* ho doinštaluje, ak chýba |
+| Archívy | **netreba nič inštalovať** – `tar` vstavaný v macOS číta zip, tar (gz, bz2, xz, zst), 7z, rar, cab, lha, cpio, xar, deb, rpm | `arj` a tie 7z / rar, ktoré tar neprečíta, potrebujú 7-Zip (`brew install sevenzip`) |
+| Pre servery | prístup na server cez SSH a `rsync` nainštalovaný **na serveri** | veľkosť priečinkov, hľadanie a hromadné premenovanie používajú aj bežné `du`, `find`, `mv` a `stat` na serveri |
+| Na zostavenie zo zdrojákov | Command Line Tools (`xcode-select --install`) | plný Xcode netreba |
+
+Nič ďalšie netreba – appka sama nič neinštaluje. **Pomocné nástroje…** v menu appky
+(a v Nastaveniach) ukážu, ktoré z týchto nástrojov sú nainštalované a ako doplniť chýbajúce;
+pri prvom spustení sa okno otvorí samo, ak niečo odporúčané chýba.
+
+## Inštalácia
+
+### Hotová appka
+
+1. Stiahnite `RsyncCommander.zip` z [posledného vydania](https://github.com/Lacike007/rsync-commander/releases/latest)
+   a rozbaľte ho. Appka beží na Apple Silicon aj Inteli, macOS 13 alebo novší.
+   Od verzie 2.4 je pri každom vydaní v poznámkach kontrolný súčet SHA-256 zipu
+   (aj ako súbor `RsyncCommander.zip.sha256`); porovnajte ho s `shasum -a 256 RsyncCommander.zip`.
+2. Presuňte `Rsync Commander.app` do priečinka Aplikácie. Niektoré staršie verzie sa
+   inštalovali pod iným menom appky; pri prechode na novšiu tú staršiu kópiu zmažte.
+   Nastavenia, obľúbené miesta, logy a uložené heslá sa pri prvom spustení prevezmú.
+3. Appka nie je podpísaná certifikátom Apple, takže ju macOS pri prvom spustení zablokuje.
+   Povolíte ju v Nastavenia systému → Súkromie a bezpečnosť → *Otvoriť aj tak*, alebo
+   príkazom:
+   ```sh
+   xattr -dr com.apple.quarantine "/Applications/Rsync Commander.app"
+   ```
+4. Spustite ju. Položky v kontextovom menu Findera sa zaregistrujú samy (prípadne až po
+   `killall Finder`).
+
+### Zo zdrojového kódu
+
+Treba macOS 13 alebo novší a Command Line Tools (`xcode-select --install`). Plný Xcode netreba.
+
+```sh
+git clone https://github.com/Lacike007/rsync-commander.git
+cd rsync-commander
+./scripts/build.sh install
+```
+
+Skript appku zostaví, nainštaluje do `~/Applications/Rsync Commander.app`, zaregistruje položky
+v kontextovom menu Findera a spustí ju. Appka nie je podpísaná vývojárskym certifikátom, preto
+sa zostavuje lokálne; macOS sa pri prvom prístupe k priečinkom (Dokumenty, externé disky) opýta
+na povolenie.
+
+## Inštalácia rsyncu
+
+macOS má vstavaný len `openrsync`, ktorý nevie hlásiť celkový priebeh (`--info=progress2`).
+Appka s ním funguje, ale percentá sú len odhad podľa počtu súborov a zostávajúci čas chýba.
+Odporúčaný je rsync 3.1 alebo novší.
+
+**Na kliknutie:** ak appka moderný rsync nenájde, pri otvorení okna ponúkne tlačidlo
+*Nainštalovať*. To isté je v menu ikony v lište (*Nainštalovať novší rsync…*). Otvorí sa
+Terminál, v ktorom prebehne inštalácia – ak chýba aj Homebrew, najprv sa nainštaluje ten
+(vypýta si heslo k Macu).
+
+**Ručne:**
+
+1. Nainštalujte [Homebrew](https://brew.sh), ak ho ešte nemáte:
+   ```sh
+   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+   ```
+2. Nainštalujte rsync:
+   ```sh
+   brew install rsync
+   ```
+3. Vráťte sa do appky – nový rsync si nájde sama (hľadá v `/opt/homebrew/bin` a `/usr/local/bin`).
+
+Vlastnú cestu k rsyncu nastavíte takto:
+
+```sh
+defaults write local.rsynccommander rsyncPath /cesta/k/rsync
+```
+
+## Použitie
+
+Okno sa otvorí hneď pri spustení appky; po zatvorení ho otvoríte z ikony v menu lište. Alebo z Findera: označte súbory či priečinky → pravý klik
+→ **Služby** → *Rsync: Kopírovať do… / Presunúť do… / Zrkadliť do… / Overiť voči…*. Priečinok
+s označenými položkami sa otvorí v ľavom paneli.
+
+**Aktívny panel** (ten, v ktorom ste naposledy klikli; jeho cesta je tučná) je zdroj, **druhý panel** je cieľ. Šípka na tlačidlách ukazuje smer.
+
+| Akcia | Čo robí |
+| --- | --- |
+| Kopírovať | označené položky skopíruje do druhého panela; v cieli nič nemaže |
+| Presunúť | skopíruje a potom zmaže zo zdroja (pri zapnutom overení až po ňom) |
+| Zrkadliť | cieľ bude presná kópia zdroja – súbory navyše v cieli **zmaže** |
+| Overiť | nič nekopíruje, porovná kontrolné súčty a vypíše rozdiely |
+| Nový priečinok | vytvorí priečinok v aktívnom paneli (`a/b/c` vytvorí vnorené) |
+| Premenovať | premenuje označenú položku v aktívnom paneli |
+| Zmazať | označené položky presunie do Koša alebo zmaže natrvalo, priečinky aj s obsahom |
+
+Zrkadliť a Overiť bez označenia pracujú s celými priečinkami: obsah aktívneho panela proti
+obsahu druhého. S označením len s označenými položkami.
+
+| Kláves | |
+| --- | --- |
+| `Tab` | prepnúť panel |
+| `Enter`, dvojklik, `⌘O` | otvoriť priečinok; súbor v predvolenej aplikácii |
+| `medzerník` alebo `⌘Y` | náhľad (Quick Look) ako vo Finderi |
+| `⌫`, alebo `Enter` na riadku `..` | o úroveň vyššie |
+| `⌘[` / `⌘]` | predošlý / nasledujúci priečinok (história) |
+| `⌘C`, `⌘V`, `⌥⌘V` | kopírovať do schránky, vložiť, presunúť sem |
+| `⌘F` | filtrovať názvy v paneli (`Esc` filter zruší) |
+| `⌥⌘I` | spočítať veľkosť priečinkov |
+| `⇧⌘.` | zobraziť alebo skryť skryté súbory (aj zaškrtávacie políčko *Skryté súbory*) |
+| `⌘T`, `⌘W`, `⌃Tab` | nová karta, zavrieť kartu, ďalšia karta |
+| `⌘D` | porovnať priečinky v paneloch |
+| `⇧⌘F` | hľadať súbory |
+| `⇧⌘R` | hromadne premenovať označené |
+| `⌥⌘T` | Terminál (na serveri SSH) v otvorenom priečinku |
+| `⌘S` | uložiť prenos ako úlohu |
+| `F5` / `F6` | kopírovať / presunúť |
+| `F4` | upraviť súbor v editore (aj priamo na serveri) |
+| `F2` alebo `⇧F6` | premenovať |
+| `F7` alebo `⇧⌘N` | nový priečinok |
+| `F8` alebo `⌘⌫` | zmazať |
+| `⌘R` | obnoviť |
+| písanie | skok na názov |
+
+**Obľúbené:** pravý klik na priečinok → *Pridať do obľúbených* alebo *Odobrať z obľúbených*;
+ak tam priečinok už je, menu to ukáže. Pravý klik do prázdneho miesta sa týka priečinka,
+ktorý je v paneli práve otvorený. Tlačidlo s priečinkom vľavo od cesty otvára zoznam
+obľúbených, pripojených diskov a naposledy použitých cieľov; dá sa tam aj obnoviť predvolený
+zoznam a cez *Upraviť obľúbené…* zmeniť názov, cestu, a pri serveri aj adresu, používateľa,
+port a kľúčový súbor. V kontextovom menu je aj Premenovať, Zmazať a Nový priečinok.
+
+**Jazyk:** rozhranie je po slovensky a po anglicky. Predvolene sa riadi jazykom systému;
+prepnete ho v menu ikony v lište alebo v menu appky → *Jazyk / Language*.
+
+Pod panelmi sú voľby rsyncu: overenie po prenose, skúška nanečisto, limit rýchlosti, archívny
+režim, kompresia, vynechané vzory, vlastné parametre a náhľad príkazu.
+
+Počas prenosu vidno percentá a rýchlosť pri ikone v menu lište. V jej menu sa dá každá úloha
+pozastaviť, zrušiť, zmeniť jej limit rýchlosti alebo otvoriť okno Terminálu s priebehom.
+
+### Dobré vedieť
+
+- **Zmena limitu rýchlosti počas prenosu** prenos preruší a hneď naviaže s novým limitom
+  (rsync to inak nevie). Vďaka `--partial` pokračuje v rozpracovanom súbore.
+- **Okno Terminálu je len náhľad logu.** Jeho zatvorenie prenos nepreruší.
+- **Overenie** hlási, čo v cieli chýba alebo sa líši. Súbory, ktoré sú v cieli navyše, ukáže
+  len pri zrkadlení.
+- **Servery:** tlačidlo s ikonou siete nad panelom pripojí server cez SSH (alebo sieťový disk
+  SMB/AFP/NFS). Server sa dá prehliadať, nahrávať naň aj sťahovať z neho a uložiť do
+  obľúbených. Musí mať nainštalovaný rsync a prístup cez SSH – hostingy len s SFTP/FTP bez
+  shellu nefungujú. Postup je v [návode](docs/HOWTO.sk.md#pripojiť-sa-k-serveru-ssh--sftp).
+- **Archívy** sa otvárajú ako priečinky (Enter alebo dvojklik na zip, tar.gz, 7z, rar …). Sú
+  len na čítanie: dá sa v nich prechádzať, otvárať súbory a kopírovať položky von cez F5,
+  ťahaním myšou alebo ⌘C/⌘V. Pozri [návod](docs/HOWTO.sk.md#otvoriť-archív-ako-priečinok).
+- **Hľadať súbory** (`⇧⌘F`) hľadá podľa názvu a voliteľne aj text vnútri súborov.
+- **Presun** zmaže v zdroji aj súbory `.DS_Store` (ak je zapnuté ich vynechávanie), aby
+  po ňom neostávali zdanlivo prázdne priečinky.
+- Ak položky v menu Findera nevidno: Nastavenia systému → Klávesnica → Klávesové skratky →
+  Služby → Súbory a priečinky, prípadne `killall Finder`.
+- Logy sú v `~/Library/Logs/RsyncCommander/`.
+
+## Bezpečnosť
+
+- **Používajte rsync 3.1 alebo novší** (`brew install rsync`). Vstavaný rsync v macOS
+  odovzdáva cestu na serveri shellu, takže názov súboru so špeciálnymi znakmi by sa na
+  serveri mohol vykonať ako príkaz. Appka preto s novším rsyncom posiela názvy chránene
+  (`-s`), a so vstavaným rsyncom odmietne pracovať s cestami na serveri, ktoré obsahujú
+  medzery alebo špeciálne znaky.
+- **Heslá** k serverom sa ukladajú len do Kľúčenky macOS, a len ak to zaškrtnete. Uložené
+  heslo appka použije iba na presnú výzvu, ktorú ssh skladá pre daný server; na inú otázku
+  od servera sa vždy opýta vás. Heslá ku kľúčom appka neukladá.
+- **Uložené heslo dostane len ssh, ktoré appka sama spustila.** Bežiaca appka pre každé
+  spojenie vyrobí jednorazový kľúč, ktorý platí dve minúty a heslo vydá raz. Kto spustí
+  program appky s `--askpass` odinakiaľ, z Kľúčenky nedostane nič. (Pred iným programom,
+  ktorý už beží pod vaším účtom, sa žiadna appka úplne neochráni; toto zatvára prakticky
+  použiteľné cesty.)
+- **O heslo sa smie pýtať len ssh, ktoré appka sama spustila**: appka overí, že pýtajúci sa
+  proces je jej vlastný potomok, takže kľúč odpozorovaný z iného procesu je nanič.
+  V Nastaveniach sa dá navyše zapnúť **Touch ID alebo heslo k Macu** pred každým použitím
+  uloženého hesla. Najbezpečnejšie prihlásenie je aj tak kľúč SSH namiesto hesla.
+- **Kľúč servera** sa overuje ako pri bežnom ssh; pri neznámom serveri sa appka opýta.
+- **Názov servera musí byť bežný názov**: písmená, číslice, bodky, pomlčky, prípadne
+  `user@`. Adresu začínajúcu pomlčkou appka odmietne všade (pole s cestou, okno Pripojiť,
+  obľúbené, import z FileZilly, uložené úlohy), lebo ssh by ju pochopilo ako prepínač.
+- **Cesta ku kľúčovému súboru nesmie obsahovať úvodzovky, apostrofy ani spätné lomky.** Taká
+  cesta sa nikdy neuloží ani nepoužije, nech prišla odkiaľkoľvek (formulár, import obľúbených,
+  FileZilla), lebo v príkaze pre ssh by sa z nej mohol stať ďalší prepínač ssh.
+- **Zdieľané SSH spojenia**, ktoré appka otvorila, sa pri jej ukončení zavrú. Dočasné
+  skripty a zoznamy vo vašom súkromnom dočasnom priečinku sa po použití mažú.
+- **Appka je zostavená s hardened runtime**, takže iný program do nej nevie načítať vlastnú
+  knižnicu a čítať jej položky v Kľúčenke.
+- **Cesty zo schránky a z ťahania myšou** appka prijme, len ak sú to riadne cesty k súborom
+  alebo adresy `user@server:cesta`, a rsyncu ich odovzdáva za oddeľovačom `--`. Iná
+  aplikácia tak nemôže cez schránku podstrčiť „cestu“, ktorú by rsync pochopil ako prepínač.
+- **Veľkosť priečinkov, hľadanie a hromadné premenovanie na serveri** spúšťajú na serveri
+  príkazy `du`, `find` a `mv` cez SSH pod vaším účtom. Hromadné premenovanie mení názvy
+  hneď po potvrdení a nedá sa vrátiť späť.
+- **Úprava súboru na serveri (F4)** prepíše súbor hneď po uložení v editore, bez pýtania.
+- **Archívy sa len čítajú.** Výpis a rozbaľovanie robí systémový `tar` (alebo 7-Zip, ak je
+  nainštalovaný); do archívu sa nič nezapisuje. Položky, ktoré otvoríte alebo kopírujete von,
+  sa najprv rozbalia do vášho súkromného dočasného priečinka a pri ukončení appky sa zmažú.
+  Záznamy, ktorých cesta obsahuje `..`, sa neukazujú a nedajú sa rozbaliť. Súbory rozbalené
+  zo stiahnutého archívu si nesú jeho značku karantény, takže macOS pred ich otvorením varuje
+  rovnako ako po rozbalení vo Finderi; ak sa značka nastaviť nedá, rozbalenie zlyhá. Kópie
+  cez F5 si značku nesú tiež, ak je nainštalovaný novší rsync (rsync vstavaný v macOS ju
+  preniesť nevie). Symbolický odkaz vnútri archívu sa nikdy neotvára, len kopíruje ako odkaz.
+- **Súbor s exportom obľúbených** je zašifrovaný heslom, ktoré si zvolíte (AES-256-GCM, kľúč
+  odvodený cez PBKDF2-HMAC-SHA256, 600 000 kôl); bez neho sa z neho nedá prečítať nič
+  a zmenený súbor sa odmietne. Heslá k serverom v ňom sú len vtedy, keď to zaškrtnete. Je taký
+  silný ako heslo: šesťmiestny kód zastaví náhodného čitateľa, nie toho, kto vyskúša všetky
+  kódy. Pri importe sa každá položka kontroluje ako akýkoľvek cudzí vstup (názvy serverov,
+  cesty, porty, cesty ku kľúčom) a nič, čo už máte, sa neprepíše.
+- **Hľadanie v obsahu súborov na serveri** tam cez SSH pod vaším účtom spustí `grep`.
+- **Jediné spojenie mimo vašich serverov je kontrola aktualizácií.** Pri štarte, najviac raz
+  za deň, sa appka spýta verejného API GitHubu na číslo posledného vydania (`api.github.com`,
+  bez účtu a bez identifikátorov; GitHub vidí vašu IP adresu ako pri návšteve stránky). Nič
+  nesťahuje ani neinštaluje – len ponúkne otvoriť stránku vydania. Vypnete to v Nastaveniach
+  („Raz denne skontrolovať, či vyšla nová verzia“); **Skontrolovať aktualizácie…** v menu
+  funguje na požiadanie aj potom.
+- **Appka nie je podpísaná** certifikátom Apple. Ak ju nechcete spúšťať ako stiahnutý
+  binárny súbor, zostavte si ju zo zdrojového kódu.
+
+Bezpečnostnú chybu prosím nahláste cez
+[Issues](https://github.com/Lacike007/rsync-commander/issues/new/choose).
+
+## Vývoj
+
+```sh
+./scripts/build.sh            # zostaví build/Rsync Commander.app
+./scripts/build.sh install    # + nainštaluje, zaregistruje služby a spustí
+./scripts/build.sh package    # univerzálna appka (arm64 + x86_64) zabalená do build/RsyncCommander.zip
+swift scripts/make_icon.swift # pregeneruje Resources/AppIcon.icns
+./scripts/test.sh             # testy bez UI: self-testy a skutočné lokálne prenosy s každým nájdeným rsyncom
+```
+
+Tie isté testy bežia na GitHub Actions pri každom pushi a pull requeste (`.github/workflows/test.yml`).
+
+Jadro sa dá vyskúšať bez UI:
+
+```sh
+.build/release/RsyncCommander --headless copy /cieľ /zdroj --bw 10
+.build/release/RsyncCommander -forceSystemRsync YES --headless verify /cieľ /zdroj
+```
+
+| Súbor | Obsah |
+| --- | --- |
+| `RsyncCommand.swift` | hľadanie rsyncu a skladanie parametrov |
+| `RsyncJob.swift` | beh úlohy po fázach (prenos, overenie, mazanie zdroja), čítanie priebehu |
+| `CommanderWindow.swift`, `FilePane.swift` | dvojpanelové okno |
+| `OptionsView.swift` | voľby pod panelmi (SwiftUI) |
+| `AppDelegate.swift` | ikona v menu lište, Dock, služby Findera, upozornenia |
+| `Remote.swift` | SSH: zdieľané spojenie, kľúčové súbory, výpis priečinkov na serveri |
+| `Keychain.swift`, `FileZillaImport.swift` | heslá v Kľúčenke a dialóg na heslo, import z FileZilly |
+| `LogPane.swift`, `TransfersWindow.swift`, `SettingsWindow.swift` | výpis rsyncu v okne, okno prenosov, nastavenia |
+| `RsyncInstaller.swift` | ponuka inštalácie rsyncu |
+| `Localization.swift`, `Translations.swift` | prepínanie jazyka a anglické preklady |
+
+Texty v zdrojákoch sú po slovensky; anglické preklady sú v `scripts/l10n/en.py` a súbor
+`Translations.swift` sa z nich generuje. Po pridaní alebo zmene textu spustite
+`python3 scripts/l10n/wrap.py` – obalí nové texty do `L()` a vypíše tie, ktorým chýba
+angličtina.
+
+Kód sa zámerne vyhýba makrám SwiftUI (`@State` a pod.), ktoré bez plného Xcode nie sú dostupné.
+
+## Linux (KDE a iné prostredia)
+
+Na Linuxe je Rsync Commander **okno v Qt** (`linux/rsync_commander.py`, PySide6) nad tým istým
+jadrom ako na macOS: zdrojáky vo Swifte sa tam zostavia bez okna a robia výpis priečinkov,
+archívy, prenosy aj kontrolu pred prepísaním; okno ich len ovláda. Vyskúšané na KDE neon
+24.04 (Plasma).
+
+### Inštalácia z apt repozitára (Ubuntu, Debian, KDE neon, Mint)
+
+Najjednoduchšie je pridať repozitár Rsync Commandera
+[lacike007.github.io/rsync-commander](https://lacike007.github.io/rsync-commander) – štyri príkazy v termináli:
+
+```sh
+sudo curl -fsSLo /usr/share/keyrings/rsync-commander.gpg https://lacike007.github.io/rsync-commander/rsync-commander.gpg
+sudo curl -fsSLo /etc/apt/sources.list.d/rsync-commander.sources https://lacike007.github.io/rsync-commander/rsync-commander.sources
+sudo apt update
+sudo apt install rsync-commander
+```
+
+Prvé dva príkazy stiahnu verejný kľúč, ktorým sú balíky podpísané, a pridajú zdroj do
+`/etc/apt/sources.list.d`. Potom je Rsync Commander v menu aplikácií aj v Discoveri a nové verzie
+prichádzajú s bežnými aktualizáciami systému (Discover, `sudo apt upgrade`).
+Spolu s ním sa nainštalujú aj odporúčané nástroje (archívy, heslá v peňaženke, sieťové disky,
+fotky HEIC – `libheif-examples`, spájanie PDF – `poppler-utils`). Ak niektorý chýba, appka ho
+ponúkne doinštalovať, keď ho prvýkrát treba (systém si vypýta heslo), a v menu Pomoc →
+Pomocné nástroje je tlačidlo **Nainštalovať chýbajúce**.
+Odtlačok kľúča: `7F31 5B66 7CEB C34F 2885  D116 7FFC 8235 A573 62CD`.
+
+**Bez terminálu:** stiahnite `rsync-commander_<verzia>_amd64.deb` zo
+[stránky vydaní](https://github.com/Lacike007/rsync-commander/releases/latest) a otvorte ho
+(Discover alebo `sudo apt install ./rsync-commander_*.deb`). Balík pridá ten istý repozitár sám (ako Chrome),
+takže ďalšie aktualizácie už prídu cez Discover.
+
+**Odinštalovanie:** `sudo apt remove rsync-commander`, repozitár odstráni
+`sudo rm /etc/apt/sources.list.d/rsync-commander.sources /usr/share/keyrings/rsync-commander.gpg`.
+
+Treba glibc 2.38 alebo novší (Ubuntu 24.04+, Debian 13+, Mint 22+) a procesor x86_64.
+Pre iné distribúcie (Fedora, Arch…) je na stránke vydaní `rsync-commander-<verzia>-linux-x86_64.tar.gz`:
+rozbaliť a spustiť `./install.sh` (bez sudo; `./install.sh --venv`, ak distribúcia nemá PySide6).
+
+### Zostavenie zo zdrojákov
+
+```sh
+git clone https://github.com/Lacike007/rsync-commander.git && cd rsync-commander
+./scripts/linux/install-deps.sh --all     # balíky z apt na beh, okno aj zostavenie (najprv sa spýta)
+./scripts/linux/install-swift.sh          # Swift do domovského priečinka, bez sudo
+./scripts/linux/build.sh                  # zostaví build/linux/rsynccommander
+./scripts/linux/install.sh                # ~/.local/bin/rsync-commander + položka v menu aplikácií
+./scripts/test.sh                         # testy, vrátane preklikania okna
+```
+
+`./scripts/linux/install-deps.sh --check` len vypíše, čo chýba,
+`./scripts/linux/build.sh --docker` zostaví jadro bez Swiftu na hostiteľovi a
+`./scripts/linux/install.sh --uninstall` všetko zase odstráni. Každý beh testov na GitHub
+Actions nahrá zostavené jadro aj ako artefakt `rsynccommander-linux`.
+
+Okno je rozložené ako na macOS:
+
+- dva panely s kartami, históriou, obľúbenými, servermi, diskami a filtrom; rýchly náhľad medzerníkom
+- kopírovanie, presun, zrkadlenie, overenie a porovnanie priečinkov, otázka pred prepísaním, voľby
+  prenosu s náhľadom príkazu rsync
+- prenosy naraz alebo vo fronte, okno Prenosy s limitom rýchlosti pri každej úlohe, uložené úlohy
+- archívy ako priečinky, ťahanie myšou medzi panelmi aj do Dolphinu, schránka, kôš s vysypaním
+- úprava súborov na serveri, hľadanie súborov, hromadné premenovanie, veľkosti priečinkov
+- rýchle akcie s obrázkami (konverzia s voľbou kvality a veľkosti, PDF, otočenie), prenos cez SSH na server bez rsyncu
+- dialóg Pripojiť (SSH s portom a kľúčom; SMB, AFP a NFS cez `gio`), import z FileZilly
+- obľúbené s farbami a ikonami, export a import `.rscfav` (ten istý súbor ako na macOS)
+- heslá k serverom v peňaženke systému (KWallet, GNOME Keyring cez `secret-tool`)
+- nastavenia: jazyk, svetlý a tmavý vzhľad, témy panelov, editor, kontrola aktualizácií
+- ikona v paneli úloh s priebehom prenosov; po zatvorení okna appka beží ďalej
+
+Oproti macOS chýba len potvrdenie uloženého hesla odtlačkom prsta. Kontrola aktualizácií je
+rovnaká ako na macOS: najviac raz denne jedna anonymná otázka na GitHub, vypína sa v Nastaveniach.
+Nastavenia sú v `~/.config/rsync-commander`, logy v `~/.local/state/rsynccommander/logs`.
+
+**Pre správcu projektu:** balíky `.deb` a `.tar.gz` vyrobí `./scripts/linux/package.sh` do `dist/`
+(GitHub Actions ich nahráva aj ako artefakt `rsync-commander-linux-packages`), apt repozitár zostaví
+a zverejní `./scripts/linux/apt-repo.sh --publish` (podpisový kľúč je v
+`~/.config/rsync-commander-release/gnupg`).
+
+## Windows
+
+Na Windowse je Rsync Commander to isté okno Qt ako na Linuxe, nad tým istým jadrom. rsync, ssh
+a bsdtar sú pribalené (z [MSYS2](https://www.msys2.org); ich licencie sa inštalujú do
+`engine\tools\share\licenses`), takže netreba inštalovať nič ďalšie. Windows 10 alebo 11, 64-bit.
+
+**Inštalácia:** stiahnite `rsync-commander-<verzia>-windows-x64-setup.exe` zo
+[stránky vydaní](https://github.com/Lacike007/rsync-commander/releases/latest) a spustite ho. Inštaluje sa
+pre prihláseného používateľa, bez práv správcu, a pridá Rsync Commander do ponuky Štart.
+Odinštalujete ho v Nastavenia → Aplikácie.
+
+Inštalátor nie je digitálne podpísaný, takže Windows SmartScreen pri prvom spustení ukáže
+*„Systém Windows ochránil váš počítač“*: kliknite na **Ďalšie informácie → Spustiť aj tak**.
+Súbor si predtým môžete porovnať s kontrolným súčtom SHA-256 z poznámok k vydaniu
+(`certutil -hashfile <súbor> SHA256`).
+
+Čo je dobré vedieť na Windowse:
+
+- Heslá k serverom sú v Správcovi poverení Windowsu.
+- Každý príkaz na serveri si otvára vlastné spojenie SSH (pribalené ssh ho nevie zdieľať).
+  Pri hesle, ktoré nie je uložené, sa naň pýta zakaždým – pomôže uložiť ho alebo použiť kľúč.
+- Po zrušení prenosu môže v cieľovom priečinku ostať dočasný súbor (`.názov.XXXXXX`).
+- Prevod HEIC a spájanie PDF na Windowse zatiaľ nie sú.
+
+## Licencia a príspevky
+
+[MIT](LICENSE) – kód môžete voľne používať, upravovať aj šíriť, stačí ponechať text licencie.
+Forky a pull requesty sú vítané.
+
+Ikony obľúbených v `Resources/Emoji` sú [Fluent Emoji](https://github.com/microsoft/fluentui-emoji)
+od Microsoftu, použité pod licenciou MIT (text v `Resources/Emoji/LICENSE`);
+znova ich stiahne `scripts/fetch_emoji.py`.
+
+Máte nápad, čo vylepšiť, alebo niečo nefunguje?
+
+- [Návrh alebo chyba](https://github.com/Lacike007/rsync-commander/issues/new/choose) – cez Issues
+- [Otázka alebo komentár](https://github.com/Lacike007/rsync-commander/discussions) – cez Discussions
+

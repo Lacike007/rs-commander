@@ -1,0 +1,328 @@
+#if canImport(AppKit)
+import AppKit
+#else
+import Foundation
+#endif
+
+/// Kontrola pred kopírovaním alebo presunom: ktoré súbory v cieli už sú a líšia sa.
+/// Robí sa skúšobným behom rsyncu, nič sa pri nej neprenáša.
+enum OverwriteCheck {
+    struct Conflict {
+        /// Cesta tak, ako ju vypíše rsync (vzhľadom na cieľ).
+        let path: String
+        /// Čo sa líši: veľkosť, čas, obsah.
+        let reason: String
+    }
+
+    struct Result {
+        var conflicts: [Conflict] = []
+        var newFiles = 0
+        /// Nové priečinky, odkazy a podobne – čokoľvek ďalšie, čo by prenos v cieli vytvoril.
+        var otherChanges = 0
+
+        /// V cieli už je všetko a zhoduje sa – prenos by nič neurobil.
+        var nothingToDo: Bool { conflicts.isEmpty && newFiles == 0 && otherChanges == 0 }
+    }
+
+    enum Decision {
+        case overwrite, skipExisting, onlyOlder, cancel
+    }
+
+    private static let lineRegex = try! NSRegularExpression(pattern: #"^([<>ch.])([fdLDS])(\S{7,14}) (.+)$"#)
+
+    /// Má zmysel len pri bežnom kopírovaní a presune; zrkadlenie má vlastné varovanie.
+    static func applies(to options: JobOptions) -> Bool {
+        Preferences.askBeforeOverwrite && (options.mode == .copy || options.mode == .move)
+            && !options.dryRun && options.filesFromPath == nil
+            && options.ignoreExisting != true && options.updateOnly != true && options.skipListPath == nil
+    }
+
+    static func arguments(_ options: JobOptions, tool: RsyncTool) -> [String] {
+        var args = [options.archive ? "-a" : "-rlt", "--dry-run", "--itemize-changes"]
+        if options.checksumCompare { args.append("--checksum") }
+        if tool.isModern { args.append("-8") }
+        for pattern in options.excludePatterns { args.append("--exclude=\(pattern)") }
+        if let host = (options.sources + [options.destination]).compactMap({ RemoteLocation($0)?.host }).first {
+            args += SSH.shellArguments(for: host) + RsyncCommand.protectionArguments(tool: tool)
+        }
+        args += RsyncCommand.splitArguments(options.extraArgs)
+        return args + ["--"] + RsyncCommand.sourceArguments(options) + [RsyncCommand.destinationArgument(options.destination)]
+    }
+
+    static func parse(_ output: String) -> Result {
+        var result = Result()
+        for raw in output.split(separator: "\n") {
+            let line = String(raw)
+            let ns = line as NSString
+            guard let m = lineRegex.firstMatch(in: line, range: NSRange(location: 0, length: ns.length)) else { continue }
+            let action = ns.substring(with: m.range(at: 1))
+            guard action == "<" || action == ">", ns.substring(with: m.range(at: 2)) == "f" else {
+                if action != "." { result.otherChanges += 1 }
+                continue
+            }
+            let flags = ns.substring(with: m.range(at: 3))
+            if flags.hasPrefix("+") {
+                result.newFiles += 1
+                continue
+            }
+            var reasons: [String] = []
+            if flags.contains("s") { reasons.append(L("iná veľkosť")) }
+            if flags.contains("t") || flags.contains("T") { reasons.append(L("iný čas zmeny")) }
+            if flags.hasPrefix("c") { reasons.append(L("iný obsah")) }
+            result.conflicts.append(Conflict(path: ns.substring(with: m.range(at: 4)),
+                                             reason: reasons.isEmpty ? L("líši sa") : reasons.joined(separator: ", ")))
+        }
+        return result
+    }
+
+    /// `completion(výsledok)` na hlavnom vlákne; nil, ak sa kontrola nepodarila (prenos to potom ohlási sám).
+    static func run(_ options: JobOptions, tool: RsyncTool = .current, completion: @escaping (Result?) -> Void) {
+        let host = (options.sources + [options.destination]).compactMap { RemoteLocation($0)?.host }.first
+        let args = arguments(options, tool: tool)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let (status, output, _) = FolderCompare.rsync(args, host: host, tool: tool, run: FolderCompare.Run())
+            let result = status == 0 || status == 24 ? parse(output) : nil
+            DispatchQueue.main.async { completion(result) }
+        }
+    }
+
+    private static let sizeFormatter: ByteCountFormatter = {
+        let f = ByteCountFormatter()
+        f.countStyle = .file
+        return f
+    }()
+    private static let dateFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateStyle = .short
+        f.timeStyle = .short
+        return f
+    }()
+
+    /// Veľkosť a čas zmeny jedného súboru.
+    struct Info {
+        let size: Int64
+        let date: Date?
+
+        var text: String {
+            let size = OverwriteCheck.sizeFormatter.string(fromByteCount: self.size)
+            return date.map { "\(size), \(OverwriteCheck.dateFormatter.string(from: $0))" } ?? size
+        }
+    }
+
+    /// Najviac toľkoto súborov sa v otázke vypíše aj s veľkosťami.
+    static let listed = 300
+
+    /// Veľkosti súborov `paths` (vzhľadom na `root`) – lokálne priamo, na serveri jedným príkazom cez SSH.
+    /// `completion` sa volá na hlavnom vlákne; nil znamená, že sa údaj nepodarilo zistiť.
+    static func infos(root: String, paths: [String], completion: @escaping ([Info?]) -> Void) {
+        guard !paths.isEmpty else {
+            completion([])
+            return
+        }
+        if let remote = RemoteLocation(root) {
+            // GNU stat aj BSD stat; pre každý súbor jeden riadok „veľkosť čas“, pri chybe „-“.
+            let loop = "for f in " + paths.map { SSH.quote($0) }.joined(separator: " ")
+                + "; do stat -c '%s %Y' -- \"$f\" 2>/dev/null || stat -f '%z %m' -- \"$f\" 2>/dev/null || echo -; done"
+            let command = remote.path.isEmpty ? loop : "cd -- \(SSH.quote(remote.path)) && \(loop)"
+            SSH.run(host: remote.host, command: command) { _, output in
+                let lines = output.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+                guard lines.count == paths.count else {
+                    completion(paths.map { _ in nil })
+                    return
+                }
+                completion(lines.map { line in
+                    let parts = line.split(separator: " ")
+                    guard parts.count == 2, let size = Int64(parts[0]), let stamp = TimeInterval(parts[1]) else { return nil }
+                    return Info(size: size, date: Date(timeIntervalSince1970: stamp))
+                })
+            }
+            return
+        }
+        guard !RsyncCommand.isRemote(root) else {
+            completion(paths.map { _ in nil })
+            return
+        }
+        let base = (root as NSString).expandingTildeInPath
+        completion(paths.map { path in
+            guard let attributes = try? FileManager.default.attributesOfItem(atPath: (base as NSString).appendingPathComponent(path)),
+                  let size = attributes[.size] as? NSNumber else { return nil }
+            return Info(size: size.int64Value, date: attributes[.modificationDate] as? Date)
+        })
+    }
+
+    /// Zistí veľkosti prepisovaných súborov v cieli a ich náprotivkov v zdroji.
+    static func details(_ result: Result, options: JobOptions,
+                        completion: @escaping (_ target: [Info?], _ source: [Info?]) -> Void) {
+        let paths = result.conflicts.prefix(listed).map { $0.path }
+        // Cesty z rsyncu sú vzhľadom na cieľ; v zdroji ležia vedľa označených položiek.
+        var sourceRoot: String?
+        if let first = options.sources.first {
+            if options.contentsOnly {
+                sourceRoot = first
+            } else if RsyncCommand.isRemote(first) {
+                sourceRoot = RemoteLocation(first)?.parent
+            } else {
+                sourceRoot = (first as NSString).deletingLastPathComponent
+            }
+        }
+        infos(root: options.destination, paths: paths) { target in
+            guard let sourceRoot else {
+                completion(target, paths.map { _ in nil })
+                return
+            }
+            infos(root: sourceRoot, paths: paths) { source in completion(target, source) }
+        }
+    }
+
+    /// Vzor pre --exclude-from, ktorý vynechá presne tento jeden súbor (cesta od koreňa prenosu).
+    ///
+    /// rsync berie spätnú lomku ako „zruš význam nasledujúceho znaku“ len vtedy, keď vzor obsahuje
+    /// zástupný znak (* ? [). Bez neho ju berie doslova. Preto sa znaky rušia iba v názvoch, ktoré
+    /// zástupný znak naozaj obsahujú – inak by vzor na súbor nesedel a ten by sa napriek voľbe
+    /// „Preskočiť“ prepísal.
+    static func excludePattern(_ path: String) -> String {
+        guard path.contains(where: { "*?[".contains($0) }) else { return "/" + path }
+        var pattern = "/"
+        for ch in path {
+            if "*?[]\\".contains(ch) { pattern.append("\\") }
+            pattern.append(ch)
+        }
+        return pattern
+    }
+
+    /// Zapíše vzory vynechaných súborov do dočasného súboru pre --exclude-from.
+    static func writeExcludes(_ paths: [String]) -> String? {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("rsc-skip-\(UUID().uuidString).txt")
+        let text = paths.map(excludePattern).joined(separator: "\n") + "\n"
+        return FileManager.default.createFile(atPath: url.path, contents: Data(text.utf8)) ? url.path : nil
+    }
+
+    #if canImport(AppKit)
+    /// Pri každom súbore, ktorý v cieli už je a líši sa, sa opýta, či ho prepísať.
+    /// „Použiť pre všetky ostatné“ odpoveď zopakuje pre zvyšok tohto prenosu.
+    /// Vráti súbory, ktoré sa majú preskočiť; nil znamená zrušiť celý prenos.
+    static func askEach(_ result: Result, options: JobOptions, target: [Info?] = [], source: [Info?] = []) -> [String]? {
+        NSApp.activate(ignoringOtherApps: true)
+        let conflicts = result.conflicts
+
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 620, height: 170),
+                            styleMask: [.titled], backing: .buffered, defer: false)
+        panel.title = L("Súbor v cieli už je")
+
+        let title = NSTextField(labelWithString: "")
+        title.font = NSFont.boldSystemFont(ofSize: NSFont.systemFontSize)
+        title.lineBreakMode = .byTruncatingMiddle
+        func detail() -> NSTextField {
+            let label = NSTextField(labelWithString: "")
+            label.font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+            label.lineBreakMode = .byTruncatingMiddle
+            return label
+        }
+        let folder = NSTextField(labelWithString: "")
+        folder.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        folder.textColor = .secondaryLabelColor
+        folder.lineBreakMode = .byTruncatingMiddle
+        let targetLine = detail()
+        let sourceLine = detail()
+        for label in [title, folder, targetLine, sourceLine] {
+            label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        }
+        let applyAll = NSButton(checkboxWithTitle: "", target: nil, action: nil)
+
+        var answer = 0
+        let handler = ButtonHandler { tag in
+            answer = tag
+            NSApp.stopModal()
+        }
+        func button(_ title: String, _ tag: Int) -> NSButton {
+            let b = NSButton(title: title, target: handler, action: #selector(ButtonHandler.tapped(_:)))
+            b.bezelStyle = .rounded
+            b.tag = tag
+            return b
+        }
+        let cancel = button(L("Zrušiť"), 0)
+        cancel.toolTip = L("Zruší celý prenos, nič sa neprenesie")
+        let skip = button(L("Preskočiť"), 1)
+        let overwrite = button(L("Prepísať"), 2)
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.init(1), for: .horizontal)
+        let bottom = NSStackView(views: [applyAll, spacer, cancel, skip, overwrite])
+        bottom.orientation = .horizontal
+        bottom.spacing = 8
+
+        let content = NSView()
+        let views: [NSView] = [title, folder, targetLine, sourceLine, bottom]
+        let m: CGFloat = 16
+        var constraints: [NSLayoutConstraint] = []
+        for view in views {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            content.addSubview(view)
+            constraints.append(view.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: m))
+            constraints.append(view.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -m))
+        }
+        constraints += [
+            content.widthAnchor.constraint(equalToConstant: 620),
+            title.topAnchor.constraint(equalTo: content.topAnchor, constant: m),
+            folder.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 3),
+            targetLine.topAnchor.constraint(equalTo: folder.bottomAnchor, constant: 10),
+            sourceLine.topAnchor.constraint(equalTo: targetLine.bottomAnchor, constant: 4),
+            bottom.topAnchor.constraint(equalTo: sourceLine.bottomAnchor, constant: 14),
+            bottom.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -m),
+        ]
+        NSLayoutConstraint.activate(constraints)
+        panel.contentView = content
+        panel.setContentSize(content.fittingSize)
+        panel.center()
+
+        var skipped: [String] = []
+        var cancelled = false
+        withExtendedLifetime(handler) {
+            for (index, conflict) in conflicts.enumerated() {
+                let name = (conflict.path as NSString).lastPathComponent
+                let parent = (conflict.path as NSString).deletingLastPathComponent
+                title.stringValue = conflicts.count > 1
+                    ? L("„\(name)“ v cieli už je  (\(index + 1) z \(conflicts.count))")
+                    : L("„\(name)“ v cieli už je")
+                folder.stringValue = (options.destination as NSString).appendingPathComponent(parent)
+                let old = index < target.count ? target[index]?.text : nil
+                let new = index < source.count ? source[index]?.text : nil
+                targetLine.stringValue = L("V cieli:   \(old ?? conflict.reason)")
+                sourceLine.stringValue = L("Zdroj:     \(new ?? "?")")
+                let remaining = conflicts.count - index - 1
+                applyAll.isHidden = remaining == 0
+                applyAll.title = L("Použiť pre všetky ostatné (\(remaining))")
+                applyAll.state = .off
+                for b in [cancel, skip] { b.keyEquivalent = "" }
+                overwrite.keyEquivalent = "\r"
+                AlertKeys.attach(window: panel, buttons: [overwrite, skip, cancel])
+                answer = 0
+                _ = NSApp.runModal(for: panel)
+                panel.orderOut(nil)
+                if answer == 0 {
+                    cancelled = true
+                    return
+                }
+                let rest = applyAll.state == .on ? conflicts[index...] : conflicts[index...index]
+                if answer == 1 { skipped += rest.map { $0.path } }
+                if applyAll.state == .on { return }
+            }
+        }
+        return cancelled ? nil : skipped
+    }
+    #endif
+}
+
+#if canImport(AppKit)
+/// Cieľ tlačidiel vo vlastnom modálnom okne.
+private final class ButtonHandler: NSObject {
+    private let action: (Int) -> Void
+
+    init(_ action: @escaping (Int) -> Void) {
+        self.action = action
+    }
+
+    @objc func tapped(_ sender: NSButton) {
+        action(sender.tag)
+    }
+}
+#endif

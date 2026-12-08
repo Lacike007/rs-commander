@@ -1,0 +1,306 @@
+import Foundation
+
+/// Prenos na server alebo zo servera, ktorý nemá rsync: `tar` na jednej strane, ssh a `tar` na druhej.
+/// Stačí ssh, sh a tar na serveri (aj BusyBox). Neprenáša len zmeny a neoveruje – súbory v cieli prepíše.
+enum SSHCopy {
+    /// Program ssh; test ho nahradí skriptom, ktorý príkaz spustí lokálne.
+    static var sshTool: String {
+        ProcessInfo.processInfo.environment["RSC_SSH_TOOL"] ?? Platform.ssh
+    }
+
+    struct Command {
+        var tool: String
+        var arguments: [String]
+        var environment: [String: String]
+    }
+
+    struct Plan {
+        /// Proces, ktorý posiela archív; nil = archív zostaví appka sama (`TarWriter`, pri nahrávaní).
+        var producer: Command?
+        var tarRoots: [(path: String, name: String)] = []
+        var excludes: [String] = []
+        var consumer: Command
+        /// Celková veľkosť pri nahrávaní (z lokálneho disku); pri sťahovaní nie je známa.
+        var total: Int64?
+        var display: String
+        /// Zmazanie zdroja po presune.
+        var removal: (() -> String?)?
+    }
+
+    static func q(_ text: String) -> String { SSH.quote(text) }
+
+    /// Cesta na serveri pre shell: prázdna = domovský priečinok, „~/x“ = „x“ (ssh začína v domovskom priečinku).
+    static func remotePath(_ path: String) -> String {
+        if path.isEmpty || path == "~" { return "." }
+        if path.hasPrefix("~/") { return String(path.dropFirst(2)).isEmpty ? "." : String(path.dropFirst(2)) }
+        return path
+    }
+
+    private static func ssh(_ host: String, _ command: String) -> Command {
+        Command(tool: sshTool, arguments: SSH.options(for: host) + ["--", host, command],
+                environment: SSH.environment(host: host))
+    }
+
+    private static func localTar(_ arguments: [String]) -> Command {
+        var env = ProcessInfo.processInfo.environment
+        // Bez súborov ._* a rozšírených atribútov z macOS, ktoré by tar na serveri nepoznal.
+        env["COPYFILE_DISABLE"] = "1"
+        #if os(macOS)
+        let extra = ["--no-mac-metadata", "--no-xattrs"]
+        #else
+        let extra: [String] = []
+        // Názvy z archívu sú v UTF-8; pribalený bsdtar ich tak vezme len s týmto nastavením.
+        if Platform.isWindows { env["LC_ALL"] = "C.UTF-8" }
+        #endif
+        return Command(tool: Platform.tar, arguments: extra + arguments, environment: env)
+    }
+
+    /// Veľkosť lokálnych súborov (pre percentá).
+    static func localSize(_ paths: [String]) -> Int64 {
+        var total: Int64 = 0
+        let fm = FileManager.default
+        for path in paths {
+            var isDir: ObjCBool = false
+            guard fm.fileExists(atPath: path, isDirectory: &isDir) else { continue }
+            if !isDir.boolValue {
+                total += (try? fm.attributesOfItem(atPath: path)[.size] as? Int64) ?? 0
+                continue
+            }
+            let walker = fm.enumerator(at: URL(fileURLWithPath: path), includingPropertiesForKeys: [.fileSizeKey])
+            while let url = walker?.nextObject() as? URL {
+                total += Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+            }
+        }
+        return total
+    }
+
+    static func plan(_ options: JobOptions) -> Result<Plan, SSHCopyError> {
+        let remoteSources = options.sources.compactMap { RemoteLocation($0) }
+        let destination = RemoteLocation(options.destination)
+        let isDir: (String) -> Bool = { RsyncCommand.isDirectory($0) }
+
+        if let destination, remoteSources.isEmpty {
+            // Nahrávanie: archív zostaví appka → ssh → tar na serveri.
+            let dest = q(remotePath(destination.path))
+            let consumer = ssh(destination.host, "mkdir -p -- \(dest) && cd -- \(dest) && tar -xf -")
+            let sources = options.sources
+            let contentsOnly = options.contentsOnly
+            let roots = TarWriter.roots(sources, contentsOnly: contentsOnly)
+            return .success(Plan(
+                producer: nil, tarRoots: roots, excludes: options.excludeDSStore ? [".DS_Store"] : [],
+                consumer: consumer, total: localSize(roots.map { $0.path }),
+                display: "(archív tar: " + roots.map { q($0.name) }.joined(separator: " ") + ") | ssh \(destination.host) "
+                    + q(consumer.arguments.last ?? ""),
+                removal: options.mode == .move ? { removeLocal(sources, contentsOnly: contentsOnly) } : nil))
+        }
+
+        if destination == nil, !remoteSources.isEmpty, remoteSources.count == options.sources.count {
+            // Sťahovanie: tar na serveri → ssh → lokálny tar.
+            let host = remoteSources[0].host
+            guard remoteSources.allSatisfy({ $0.host == host }) else { return .failure(.mixedHosts) }
+            var parts: [String] = []
+            for source in remoteSources {
+                let path = remotePath(source.path)
+                if options.contentsOnly {
+                    parts.append("-C \(q(path)) .")
+                } else {
+                    let parent = (path as NSString).deletingLastPathComponent
+                    // „./meno“: názov začínajúci pomlčkou si tar nesmie vyložiť ako prepínač.
+                    parts.append("-C \(q(parent.isEmpty ? "." : parent)) \(q("./" + (path as NSString).lastPathComponent))")
+                }
+            }
+            let producer = ssh(host, "tar -cf - " + parts.joined(separator: " "))
+            let consumer = localTar(["-x", "-f", "-", "-C", Platform.path(RsyncCommand.normalizedDestination(options.destination), for: Platform.tar)]
+                                    + Platform.tarExtractGuard(for: Platform.tar))
+            let paths = remoteSources.map { remotePath($0.path) }
+            let contentsOnly = options.contentsOnly
+            return .success(Plan(
+                producer: producer, consumer: consumer, total: nil,
+                display: "ssh \(host) " + q(producer.arguments.last ?? "") + " | tar "
+                    + consumer.arguments.map(q).joined(separator: " "),
+                removal: options.mode == .move ? { removeRemote(host: host, paths, contentsOnly: contentsOnly) } : nil))
+        }
+        return .failure(.unsupported)
+    }
+
+    /// Zmaže zdroj po presune; vráti chybu alebo nil.
+    private static func removeLocal(_ paths: [String], contentsOnly: Bool) -> String? {
+        let fm = FileManager.default
+        do {
+            for path in paths {
+                if contentsOnly, RsyncCommand.isDirectory(path) {
+                    for name in try fm.contentsOfDirectory(atPath: path) {
+                        try fm.removeItem(atPath: (path as NSString).appendingPathComponent(name))
+                    }
+                } else {
+                    try fm.removeItem(atPath: path)
+                }
+            }
+        } catch {
+            return error.localizedDescription
+        }
+        return nil
+    }
+
+    private static func removeRemote(host: String, _ paths: [String], contentsOnly: Bool) -> String? {
+        let command = paths.map { path in
+            contentsOnly
+                ? "(cd -- \(q(path)) && for f in * .[!.]* ..?*; do if [ -e \"$f\" ] || [ -L \"$f\" ]; then rm -rf -- \"$f\"; fi; done)"
+                : "rm -rf -- \(q(path))"
+        }.joined(separator: " && ")
+        let c = ssh(host, command)
+        let p = Process()
+        p.setExact(tool: c.tool, arguments: c.arguments)
+        p.environment = c.environment
+        p.standardInput = FileHandle.nullDevice
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = pipe
+        do { try p.run() } catch { return error.localizedDescription }
+        let text = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        p.waitUntilExit()
+        return p.terminationStatus == 0 ? nil : (text.split(separator: "\n").last.map(String.init) ?? "ssh \(p.terminationStatus)")
+    }
+}
+
+enum SSHCopyError: Error {
+    case mixedHosts, unsupported
+
+    var message: String {
+        switch self {
+        case .mixedHosts: return L("Cez SSH sa dá naraz kopírovať len z jedného servera.")
+        case .unsupported: return L("Cez SSH sa dá kopírovať len medzi týmto počítačom a serverom.")
+        }
+    }
+}
+
+/// Vlastný zápis archívu tar (ustar, dlhé mená cez pax). Systémový tar v macOS ukladá názvy
+/// s diakritikou rozložené (NFD) a na Linuxe by vznikli súbory s inými menami; tu idú vždy v NFC.
+struct TarWriter {
+    let excludes: [String]
+    let write: (Data) throws -> Void
+
+    /// Koreň archívu: lokálna cesta a meno, pod ktorým sa uloží.
+    static func roots(_ sources: [String], contentsOnly: Bool) -> [(path: String, name: String)] {
+        var result: [(String, String)] = []
+        for source in sources {
+            let clean = source.count > 1 && source.hasSuffix("/") ? String(source.dropLast()) : source
+            if contentsOnly && RsyncCommand.isDirectory(clean) {
+                let names = (try? FileManager.default.contentsOfDirectory(atPath: clean)) ?? []
+                for name in names.sorted() { result.append(((clean as NSString).appendingPathComponent(name), name)) }
+            } else {
+                result.append((clean, (clean as NSString).lastPathComponent))
+            }
+        }
+        return result
+    }
+
+    func archive(_ roots: [(path: String, name: String)]) throws {
+        for root in roots { try add(root.path, as: root.name.precomposedStringWithCanonicalMapping) }
+        try write(Data(count: 1024))
+    }
+
+    private func excluded(_ name: String) -> Bool {
+        excludes.contains { Platform.glob($0, name) }
+    }
+
+    private func add(_ path: String, as name: String) throws {
+        guard !excluded((name as NSString).lastPathComponent) else { return }
+        let fm = FileManager.default
+        let attrs = try fm.attributesOfItem(atPath: path)
+        let type = attrs[.type] as? FileAttributeType
+        let mode = (attrs[.posixPermissions] as? Int) ?? 0o644
+        let mtime = Int((attrs[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)
+        switch type {
+        case .typeDirectory?:
+            try header(name + "/", type: "5", mode: mode, size: 0, mtime: mtime)
+            for child in try fm.contentsOfDirectory(atPath: path).sorted() {
+                try add((path as NSString).appendingPathComponent(child),
+                        as: name + "/" + child.precomposedStringWithCanonicalMapping)
+            }
+        case .typeSymbolicLink?:
+            let target = try fm.destinationOfSymbolicLink(atPath: path)
+            try header(name, type: "2", mode: mode, size: 0, mtime: mtime, link: target.precomposedStringWithCanonicalMapping)
+        case .typeRegular?:
+            let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
+            try header(name, type: "0", mode: mode, size: size, mtime: mtime)
+            let handle = try FileHandle(forReadingFrom: URL(fileURLWithPath: path))
+            defer { try? handle.close() }
+            var written: Int64 = 0
+            while written < size, let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty {
+                let part = chunk.prefix(Int(min(Int64(chunk.count), size - written)))
+                try write(part)
+                written += Int64(part.count)
+            }
+            // Súbor sa počas čítania skrátil: doplniť nulami, aby archív sedel s hlavičkou.
+            if written < size { try write(Data(count: Int(size - written))) }
+            let pad = Int((512 - size % 512) % 512)
+            if pad > 0 { try write(Data(count: pad)) }
+        default:
+            return // zariadenia, rúry a sokety sa neprenášajú
+        }
+    }
+
+    private static func octal(_ value: Int64, _ width: Int) -> [UInt8] {
+        let text = String(value, radix: 8)
+        let padded = String(repeating: "0", count: max(0, width - 1 - text.count)) + text
+        return Array(padded.utf8.suffix(width - 1)) + [0]
+    }
+
+    private func header(_ name: String, type: Character, mode: Int, size: Int64, mtime: Int, link: String = "") throws {
+        var nameField = Array(name.utf8)
+        var prefixField: [UInt8] = []
+        var pax: [String: String] = [:]
+        if nameField.count > 100 {
+            // ustar: prefix (155) + "/" + meno (100); inak pax.
+            let bytes = nameField
+            if let split = bytes.indices.reversed().first(where: { bytes[$0] == 0x2F && $0 <= 155 && bytes.count - $0 - 1 <= 100 && $0 > 0 }) {
+                prefixField = Array(bytes[..<split])
+                nameField = Array(bytes[(split + 1)...])
+            } else {
+                pax["path"] = name
+                nameField = Array(nameField.prefix(100))
+            }
+        }
+        var linkField = Array(link.utf8)
+        if linkField.count > 100 { pax["linkpath"] = link; linkField = Array(linkField.prefix(100)) }
+        if size > 0o77777777777 { pax["size"] = String(size) }
+        if !pax.isEmpty {
+            var body = ""
+            for (key, value) in pax.sorted(by: { $0.key < $1.key }) {
+                let rest = " \(key)=\(value)\n"
+                var length = rest.utf8.count + 1
+                while String(length).count + rest.utf8.count != length { length += 1 }
+                body += "\(length)\(rest)"
+            }
+            let data = Data(body.utf8)
+            try block(name: Array("PaxHeader".utf8), prefix: [], type: "x", mode: 0o644,
+                      size: Int64(data.count), mtime: mtime, link: [])
+            try write(data + Data(count: (512 - data.count % 512) % 512))
+        }
+        try block(name: nameField, prefix: prefixField, type: type, mode: mode,
+                  size: size > 0o77777777777 ? 0 : size, mtime: mtime, link: linkField)
+    }
+
+    private func block(name: [UInt8], prefix: [UInt8], type: Character, mode: Int, size: Int64, mtime: Int,
+                       link: [UInt8]) throws {
+        var h = [UInt8](repeating: 0, count: 512)
+        func put(_ bytes: [UInt8], _ at: Int, _ max: Int) {
+            for (i, b) in bytes.prefix(max).enumerated() { h[at + i] = b }
+        }
+        put(name, 0, 100)
+        put(Self.octal(Int64(mode & 0o7777), 8), 100, 8)
+        put(Self.octal(0, 8), 108, 8)
+        put(Self.octal(0, 8), 116, 8)
+        put(Self.octal(size, 12), 124, 12)
+        put(Self.octal(Int64(mtime), 12), 136, 12)
+        put(Array(repeating: 0x20, count: 8), 148, 8)
+        h[156] = type.asciiValue ?? 0x30
+        put(link, 157, 100)
+        put(Array("ustar\u{0}00".utf8), 257, 8)
+        put(prefix, 345, 155)
+        let sum = h.reduce(0) { $0 + Int($1) }
+        put(Array(String(format: "%06o", sum).utf8) + [0, 0x20], 148, 8)
+        try write(Data(h))
+    }
+}

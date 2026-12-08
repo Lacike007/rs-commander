@@ -1,0 +1,114 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, 'linux-*', 'windows-*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Versions
+        run: |
+          swift --version
+          /usr/bin/rsync --version | head -1
+          command -v rsync
+      - name: Install 7-Zip (optional archive reader)
+        run: command -v 7zz || command -v 7z || brew install sevenzip
+      - name: Build and test
+        run: ./scripts/test.sh
+
+  linux:
+    runs-on: ubuntu-24.04
+    container: swift:6.0-noble
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Runtime and build dependencies
+        run: ./scripts/linux/install-deps.sh --build --yes
+      - name: Build the engine and test
+        run: ./scripts/test.sh
+      - name: Build the self-contained binary
+        run: ./scripts/linux/build.sh && ./build/linux/rsynccommander --path-selftest | tail -1 && ldd build/linux/rsynccommander
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rsynccommander-linux
+          path: build/linux/rsynccommander
+      - name: Package (deb and tar.gz with the Qt window)
+        run: ./scripts/linux/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rsync-commander-linux-packages
+          path: dist/
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: compnerd/gha-setup-swift@main
+        with:
+          branch: swift-6.4.3-release
+          tag: 6.4.3-RELEASE
+      - name: Build the engine
+        shell: pwsh
+        run: |
+          swift --version
+          swift build -c release 2>&1 | Tee-Object build.log
+          if ($LASTEXITCODE -ne 0) { Select-String -Path build.log -Pattern "error:" | Select-Object -First 80; exit 1 }
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MSYS
+          install: rsync openssh libarchive
+      - name: Bundle rsync, ssh and bsdtar from MSYS2
+        shell: msys2 {0}
+        run: sh scripts/windows/bundle-tools.sh build/windows/tools
+      - name: Package the engine with the Swift runtime and the tools
+        shell: pwsh
+        run: |
+          $out = "build\windows\RsyncCommander"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item .build\release\RsyncCommander.exe $out
+          # Knižnice Swiftu, ktoré jadro potrebuje (swiftCore, Foundation, dispatch…), ležia vedľa swiftCore.dll.
+          $runtime = Split-Path (Get-Command swiftCore.dll).Source
+          Copy-Item "$runtime\*.dll" $out
+          Copy-Item -Recurse build\windows\tools $out
+          Copy-Item scripts\windows\test.ps1 $out
+          # Skúška mimo prostredia so Swiftom: balík musí bežať sám.
+          $env:PATH = "C:\Windows\System32;C:\Windows"
+          & "$out\RsyncCommander.exe" --path-selftest | Select-Object -Last 1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rsynccommander-windows-x64
+          path: build/windows/RsyncCommander
+          retention-days: 5
+      - name: Tests with the bundled tools
+        shell: pwsh
+        run: ./scripts/windows/test.ps1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Window self-test on Windows
+        shell: pwsh
+        run: |
+          python -m pip install --quiet PySide6-Essentials cryptography pyinstaller pillow
+          $env:PYTHONUTF8 = "1"
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $env:RSYNCCOMMANDER_ENGINE = (Resolve-Path build\windows\RsyncCommander\RsyncCommander.exe).Path
+          $env:RSC_TOOLS_DIR = (Resolve-Path build\windows\RsyncCommander\tools\usr\bin).Path
+          python linux\qt_selftest.py
+      - name: Package the app and the installer
+        shell: pwsh
+        run: ./scripts/windows/package.ps1 -Engine build\windows\RsyncCommander
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rsync-commander-windows-setup
+          path: dist/*windows*setup.exe
+          retention-days: 5

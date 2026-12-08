@@ -1,0 +1,38 @@
+#if os(Windows)
+import Foundation
+import WinSDK
+
+/// Výpis lokálneho priečinka na Windowse priamo cez rozhranie systému.
+///
+/// `FileManager.contentsOfDirectory(at:includingPropertiesForKeys:)` zlyhá na celom priečinku, keď
+/// sa nedá prečítať jediná položka – a v domovskom priečinku také sú vždy (staré odkazy „Application
+/// Data“, „My Documents“…, do ktorých bežný účet nesmie). Tu sa položka bez prístupu len vypíše bez údajov.
+enum WindowsFiles {
+    static func list(_ folder: String, hidden: Bool) throws -> [FileEntry] {
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder)
+        var base = Platform.slashed(folder)
+        while base.hasSuffix("/") { base.removeLast() }
+        var entries: [FileEntry] = []
+        for name in names {
+            let path = base + "/" + name
+            var data = WIN32_FILE_ATTRIBUTE_DATA()
+            let known = path.withCString(encodedAs: UTF16.self) { GetFileAttributesExW($0, GetFileExInfoStandard, &data) }
+            let attributes = known ? data.dwFileAttributes : 0
+            // Skryté sú položky s príznakom „skryté“ a (ako na ostatných systémoch) názvy s bodkou na začiatku.
+            if !hidden, attributes & 0x2 != 0 || name.hasPrefix(".") { continue }
+            let isDirectory = attributes & 0x10 != 0
+            var size: Int64?
+            var modified: Date?
+            if known {
+                if !isDirectory { size = Int64(data.nFileSizeHigh) << 32 | Int64(data.nFileSizeLow) }
+                // FILETIME: stovky nanosekúnd od 1. 1. 1601.
+                let ticks = UInt64(data.ftLastWriteTime.dwHighDateTime) << 32 | UInt64(data.ftLastWriteTime.dwLowDateTime)
+                modified = Date(timeIntervalSince1970: Double(ticks) / 10_000_000 - 11_644_473_600)
+            }
+            entries.append(FileEntry(url: URL(fileURLWithPath: path), path: path, name: name, isDirectory: isDirectory,
+                                     size: size, modified: modified))
+        }
+        return entries
+    }
+}
+#endif

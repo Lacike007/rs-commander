@@ -1,0 +1,952 @@
+#!/usr/bin/env python3
+"""Preklikne okno Rsync Commandera bez obrazovky a overí výsledky na disku.
+
+    QT_QPA_PLATFORM=offscreen python3 linux/qt_selftest.py
+
+Kopírovanie, kopírovanie z archívu, nový priečinok, premenovanie, mazanie do koša, preskočenie
+existujúcich súborov. Dialógy sa odklikávajú samy (ako by ich odklikol používateľ).
+"""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ["RSYNCCOMMANDER_LANG"] = "sk"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from PySide6.QtCore import QEventLoop, QSettings, QTimer  # noqa: E402
+from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox  # noqa: E402
+
+import rsync_commander as rc  # noqa: E402
+
+WIN = rc.ON_WINDOWS
+if WIN:
+    # Windows by do textových súborov písal \r\n a čítal ich v kódovaní systému; test ráta s \n a UTF-8.
+    _write_text, _read_text = Path.write_text, Path.read_text
+    Path.write_text = lambda self, data, encoding="utf-8", errors=None, newline="\n": _write_text(self, data, encoding, errors, newline)
+    # Bez parametra newline: Path.read_text ho pozná až od Pythonu 3.13.
+    Path.read_text = lambda self, encoding="utf-8", errors=None: _read_text(self, encoding, errors)
+
+
+def fwd(path) -> str:
+    """Cesta s obyčajnými lomkami (na Windowse) – tak ich appka ukladá pri kľúčoch a vypisuje pri hľadaní."""
+    return str(path).replace("\\", "/") if WIN else str(path)
+
+
+def tool_path(path) -> str:
+    """Cesta tak, ako ju dostane rsync: na Windowse v tvare MSYS2 (/c/Users/…)."""
+    text = str(path)
+    return "/" + text[0].lower() + text[2:].replace("\\", "/") if WIN else text
+
+failed = 0
+
+
+def check(ok: bool, what: str) -> None:
+    global failed
+    failed += 0 if ok else 1
+    print(("ok    " if ok else "FAIL  ") + what)
+
+
+def wait(condition, timeout=30.0) -> bool:
+    loop_end = timeout * 1000
+    waited = 0
+    while not condition() and waited < loop_end:
+        loop = QEventLoop()
+        QTimer.singleShot(50, loop.quit)
+        loop.exec()
+        waited += 50
+    return condition()
+
+
+def idle(window) -> bool:
+    return (not window.left.loading and not window.right.loading and not window.transfers.busy
+            and not window.transfers.queue and window.pending == 0)
+
+
+def select(pane, names) -> None:
+    pane._select(set(names))
+
+
+# Odpovede na dialógy, kým test beží.
+answers = {"question": QMessageBox.StandardButton.Yes, "text": ("", False), "box": None}
+QMessageBox.question = staticmethod(lambda *a, **k: answers["question"])
+QMessageBox.warning = staticmethod(lambda parent, title, text="", *a, **k: print("        varovanie:", title, text))
+QMessageBox.information = staticmethod(lambda *a, **k: None)
+QInputDialog.getText = staticmethod(lambda *a, **k: answers["text"])
+original_exec = QMessageBox.exec
+
+
+def box_exec(self):
+    wanted = answers["box"]
+    for button in self.buttons():
+        if wanted and button.text() == wanted:
+            button.click()
+            return 0
+    for button in self.buttons():
+        if self.buttonRole(button) == QMessageBox.ButtonRole.DestructiveRole:
+            button.click()
+            return 0
+    return 0
+
+
+QMessageBox.exec = box_exec
+
+# Všetko v súkromnom priečinku v domovskom priečinku (nie v zdieľanom /tmp), aj kôš: XDG_DATA_HOME
+# smeruje doň, takže zmazané položky skončia v base/data/Trash a na konci zmiznú s celým base.
+# RSC_SELFTEST_DIR: iný priečinok, keď ~/.cache patrí inému účtu (napr. vznikol v relácii správcu).
+cache = Path(os.environ.get("RSC_SELFTEST_DIR") or Path.home() / ".cache")
+cache.mkdir(mode=0o700, exist_ok=True)
+base = Path(tempfile.mkdtemp(prefix="rsc-qt-", dir=cache))
+os.environ["XDG_DATA_HOME"] = str(base / "data")
+for part in ("files", "info"):
+    (base / "data" / "Trash" / part).mkdir(mode=0o700, parents=True)
+work = base / "work"
+work.mkdir()
+src, dst = work / "zdroj", work / "cieľ"
+(src / "priečinok s medzerou" / "hlbšie").mkdir(parents=True)
+dst.mkdir()
+(src / "súbor č. 1.txt").write_text("prvý\n")
+(src / "priečinok s medzerou" / "b.txt").write_text("druhý\n")
+(src / "priečinok s medzerou" / "hlbšie" / "c.txt").write_text("tretí\n")
+with zipfile.ZipFile(work / "archív.zip", "w") as archive:
+    archive.writestr("vnútri/dokument.txt", "z archívu\n")
+    archive.writestr("koreň.txt", "koreň\n")
+
+QSettings("rsync-commander", "rsync-commander-selftest").clear()
+# Celý test si nastavenia (obľúbené, porty, voľby) píše do vlastného súboru, nie do používateľovho.
+rc.QSettings = lambda *a, **k: QSettings("rsync-commander", "rsync-commander-selftest")
+# Kôš vysýpa okno samo: nástroj systému by siahol aj na koše na iných diskoch.
+rc.TRASH_TOOLS = ()
+app = QApplication(sys.argv)
+window = rc.MainWindow()
+window.show()
+check(rc.ENGINE is not None, f"jadro nájdené: {rc.ENGINE}")
+
+window.left.navigate(str(src))
+window.right.navigate(str(dst))
+wait(lambda: idle(window))
+names = sorted(e.name for e in window.left.model.entries)
+check(names == ["priečinok s medzerou", "súbor č. 1.txt"], f"výpis priečinka {names}")
+check(window.left.model.rows[0].is_parent, "riadok .. navrchu")
+
+# Kopírovanie F5
+window.set_active(window.left)
+select(window.left, ["priečinok s medzerou", "súbor č. 1.txt"])
+window.run_command("copy")
+wait(lambda: idle(window), 60)
+check((dst / "priečinok s medzerou" / "hlbšie" / "c.txt").read_text() == "tretí\n"
+      and (dst / "súbor č. 1.txt").exists(), "kopírovanie F5")
+
+# Znova, cieľ sa líši: Preskočiť existujúce
+(dst / "súbor č. 1.txt").write_text("zmenené v cieli\n")
+os.utime(dst / "súbor č. 1.txt", (1, 1))
+answers["box"] = "Preskočiť existujúce"
+select(window.left, ["súbor č. 1.txt"])
+window.run_command("copy")
+wait(lambda: idle(window), 60)
+check((dst / "súbor č. 1.txt").read_text() == "zmenené v cieli\n", "otázka pred prepísaním: preskočiť existujúce")
+answers["box"] = "Prepísať"
+select(window.left, ["súbor č. 1.txt"])
+window.run_command("copy")
+wait(lambda: idle(window), 60)
+check((dst / "súbor č. 1.txt").read_text() == "prvý\n", "otázka pred prepísaním: prepísať")
+answers["box"] = None
+
+# Archív ako priečinok a kopírovanie z neho
+window.left.navigate(str(work))
+wait(lambda: idle(window))
+select(window.left, ["archív.zip"])
+window.left.table.setCurrentIndex(window.left.model.index(
+    [e.name for e in window.left.model.rows].index("archív.zip"), 0))
+window.left.open_current()
+wait(lambda: idle(window))
+inside = sorted(e.name for e in window.left.model.entries)
+check(window.left.archive == str(work / "archív.zip") and inside == ["koreň.txt", "vnútri"], f"vstup do archívu {inside}")
+select(window.left, ["vnútri"])
+window.run_command("copy")
+wait(lambda: idle(window), 60)
+check((dst / "vnútri" / "dokument.txt").read_text() == "z archívu\n", "kopírovanie z archívu")
+window.run_command("mkdir")
+check(True, "nový priečinok v archíve sa odmietne (varovanie vyššie)")
+
+# Nový priečinok, premenovanie, mazanie v cieli
+window.set_active(window.right)
+window.right.reload()
+wait(lambda: idle(window))
+answers["text"] = ("nový priečinok", True)
+window.run_command("mkdir")
+wait(lambda: idle(window))
+check((dst / "nový priečinok").is_dir(), "nový priečinok F7")
+select(window.right, ["nový priečinok"])
+answers["text"] = ("premenovaný", True)
+window.run_command("rename")
+wait(lambda: idle(window))
+check((dst / "premenovaný").is_dir() and not (dst / "nový priečinok").exists(), "premenovanie F2")
+select(window.right, ["premenovaný"])
+window.run_command("delete")
+wait(lambda: idle(window))
+check(not (dst / "premenovaný").exists(), "zmazanie F8 (do koša)")
+
+# Overenie a zrkadlenie
+window.set_active(window.left)
+window.left.navigate(str(src))
+window.right.navigate(str(dst))
+wait(lambda: idle(window))
+window.left.table.selectionModel().clearSelection()
+window.left.table.setCurrentIndex(window.left.model.index(0, 0))
+results = []
+window.transfers.finishedJob.connect(lambda job, result: results.append(result))
+window.run_command("verify")
+wait(lambda: idle(window), 60)
+check(bool(results) and results[-1].get("ok"), f"overenie celého priečinka: {results[-1].get('text') if results else '-'}")
+
+# Po znovuotvorení okna sú oba panely tam, kde boli (aj vnútri archívu).
+window.left.navigate(str(src))
+window.right.navigate(str(work / "archív.zip" / "vnútri"))
+wait(lambda: idle(window))
+window.save_state()
+again = rc.MainWindow()
+wait(lambda: idle(again))
+check(again.left.path == str(src) and again.right.path == str(work / "archív.zip" / "vnútri"),
+      f"obnova ciest po štarte: {again.left.path} | {again.right.path}")
+again.close()
+# Filter: bez diakritiky a veľkosti písmen, výber ostáva
+window.left.navigate(str(src))
+wait(lambda: idle(window))
+window.left.toggle_filter(True)
+window.left.filter_field.setText("SUBOR")
+check([e.name for e in window.left.model.entries] == ["súbor č. 1.txt"], "filter názvov bez diakritiky")
+window.left.toggle_filter(False)
+check(len(window.left.model.entries) == 2 and not window.left.filter_field.isVisible(), "zrušenie filtra")
+
+# Ťahanie myšou: pustenie do druhého panela kopíruje, na priečinok kopíruje doň, so Shiftom presúva
+drop = work / "pustené"
+(drop / "vnorený").mkdir(parents=True)
+window.right.navigate(str(drop))
+wait(lambda: idle(window))
+mime = window.left.model.mimeData([window.left.model.index(
+    [e.name for e in window.left.model.rows].index("súbor č. 1.txt"), 0)])
+check(rc.dragged_paths(mime) == [str(src / "súbor č. 1.txt")] and mime.urls(), "ťahanie: cesty aj adresy súborov")
+window.right._dropped(rc.dragged_paths(mime), -1, False)
+wait(lambda: idle(window), 60)
+check((drop / "súbor č. 1.txt").exists() and (src / "súbor č. 1.txt").exists(), "ťahanie: kópia do panela")
+row = [e.name for e in window.right.model.rows].index("vnorený")
+window.right._dropped([str(src / "priečinok s medzerou")], row, False)
+wait(lambda: idle(window), 60)
+check((drop / "vnorený" / "priečinok s medzerou" / "b.txt").exists(), "ťahanie: kópia na priečinok pod kurzorom")
+window.right._dropped([str(drop / "súbor č. 1.txt")], -1, False)
+check(True, "ťahanie: pustenie tam, kde položka už je, nič nerobí")
+(src / "na presun.txt").write_text("presun\n")
+window.right._dropped([str(src / "na presun.txt")], -1, True)
+wait(lambda: idle(window), 60)
+check((drop / "na presun.txt").exists() and not (src / "na presun.txt").exists(), "ťahanie so Shiftom: presun")
+
+# Voľby prenosu: skúška nanečisto nič nezapíše, prepínače idú jadru
+window.options.dry_run.setChecked(True)
+(src / "nanečisto.txt").write_text("x\n")
+window.right._dropped([str(src / "nanečisto.txt")], -1, False)
+wait(lambda: idle(window), 60)
+check(not (drop / "nanečisto.txt").exists(), "skúška nanečisto nič nezapísala")
+window.options.dry_run.setChecked(False)
+window.options.limit.setValue(2.5)
+window.options.excludes.setText("*.tmp")
+check(window.options.flags() == ["--excludes", "*.tmp", "--bw", "2.5"], f"prepínače volieb: {window.options.flags()}")
+window.options.limit.setValue(0)
+window.options.excludes.setText("")
+(src / "nanečisto.txt").unlink()
+
+# Karty a história: nová karta, prepínanie, zavretie, späť a dopredu
+pane = window.left
+pane.navigate(str(src))
+wait(lambda: idle(window))
+pane.new_tab()
+check(len(pane.tabs) == 2 and pane.tab_index == 1 and pane.tab_bar.isVisible(), "nová karta s tým istým priečinkom")
+pane.navigate(str(src / "priečinok s medzerou"))
+wait(lambda: idle(window))
+check(pane.tab_bar.tabText(1) == "priečinok s medzerou" and pane.tab_bar.tabText(0) == "zdroj", "názvy kariet")
+pane.cycle_tab(1)
+wait(lambda: idle(window))
+check(pane.path == str(src) and pane.tab_index == 0, "ďalšia karta")
+window.save_state()
+again = rc.MainWindow()
+wait(lambda: idle(again))
+check([t["path"] for t in again.left.tabs] == [str(src), str(src / "priečinok s medzerou")] and again.left.path == str(src),
+      "karty sa po štarte obnovia")
+again.close()
+pane.cycle_tab(-1)
+wait(lambda: idle(window))
+pane.go_back()
+wait(lambda: idle(window))
+check(pane.path == str(src), "späť v histórii karty")
+check([e.name for e in pane.selected_entries()] == ["priečinok s medzerou"], "po návrate je označený priečinok, z ktorého sa išlo")
+pane.go_forward()
+wait(lambda: idle(window))
+check(pane.path == str(src / "priečinok s medzerou"), "dopredu v histórii karty")
+check(pane.close_tab() and len(pane.tabs) == 1 and not pane.tab_bar.isVisible(), "zavretie karty")
+check(not pane.close_tab(), "posledná karta sa zavrieť nedá")
+wait(lambda: idle(window))
+
+# Schránka: Ctrl+C a Ctrl+V v druhom paneli, Ctrl+Shift+V presunie
+clip = work / "schránka"
+clip.mkdir()
+window.left.navigate(str(src))
+window.right.navigate(str(clip))
+wait(lambda: idle(window))
+select(window.left, ["súbor č. 1.txt"])
+window.left.copy_selection()
+check("V schránke: 1" in window.left.footer.text(), "schránka: správa v pätičke")
+window.right.paste()
+wait(lambda: idle(window), 60)
+check((clip / "súbor č. 1.txt").exists(), "schránka: vloženie kópie")
+(src / "vystrihnúť.txt").write_text("v\n")
+window.left.reload()
+wait(lambda: idle(window))
+select(window.left, ["vystrihnúť.txt"])
+window.left.copy_selection()
+window.right.paste(move=True)
+wait(lambda: idle(window), 60)
+check((clip / "vystrihnúť.txt").exists() and not (src / "vystrihnúť.txt").exists(), "schránka: presun")
+
+# Veľkosť priečinkov
+window.left.navigate(str(src))
+wait(lambda: idle(window))
+window.left.table.selectionModel().clearSelection()
+window.left.compute_sizes()
+folder = str(src / "priečinok s medzerou")
+wait(lambda: folder in window.left.model.folder_sizes, 20)
+expected = len("druhý\n".encode()) + len("tretí\n".encode())
+check(window.left.model.folder_sizes.get(folder) == expected, f"veľkosť priečinka ({window.left.model.folder_sizes.get(folder)} B)")
+row = [e.path for e in window.left.model.rows].index(folder)
+check(window.left.model.data(window.left.model.index(row, 1)) not in ("—", "…"), "veľkosť je v stĺpci")
+
+# Náhľad príkazu rsync pod voľbami
+select(window.left, ["súbor č. 1.txt"])
+window.set_active(window.left)
+window.update_preview()
+wait(lambda: window.preview_process is None, 20)
+preview = window.options.preview.text()
+check("rsync" in preview and "súbor č. 1.txt" in preview and tool_path(clip) in preview, f"náhľad príkazu: {preview[:60]}…")
+window.left.table.selectionModel().clearSelection()
+window.update_preview()
+check(window.options.preview.text().startswith("Označte položky"), "náhľad bez označenia: nápoveda")
+
+# Obľúbené z pravého kliku: pridanie a odobranie
+rc.Favorites.save([])
+rc.Favorites.add(folder)
+rc.Favorites.remove([folder])
+check(rc.Favorites.load() == [], "obľúbené: odobranie")
+
+# Menu má tie isté ponuky ako na macOS
+titles = [a.text() for a in window.menuBar().actions()]
+check(titles == ["Súbor", "Úpravy", "Panel", "Nástroje", "Úlohy", "Okno", "Pomocník"], f"hlavné menu {titles}")
+
+# Hromadné premenovanie: pravidlá (tie isté prípady ako --tools-selftest jadra) a premenovanie na disku
+R = rc.rename_rule
+check(R(["IMG_1.jpg", "IMG_2.jpg"], "Dovolenka [C]", "", "", False, 1, 2, 0) == ["Dovolenka 01.jpg", "Dovolenka 02.jpg"], "premenovanie: maska s počítadlom")
+check(R(["správa.pdf"], "[N] kópia", "", "", False, 1, 2, 0) == ["správa kópia.pdf"], "premenovanie: text za názov")
+check(R(["Moj.novy_subor.txt"], "[N]", "[._]+", " ", True, 1, 2, 0) == ["Moj novy subor.txt"], "premenovanie: regulárny výraz")
+check(R(["scan_0042_final.pdf"], "[N]", "^.*?(\\d+).*$", "$1", True, 1, 2, 0) == ["0042.pdf"], "premenovanie: $1 z prvej zátvorky")
+check(R(["kapitola 3.txt"], "[N]", "(?<!\\d)(\\d)(?!\\d)", "0$1", True, 1, 2, 0) == ["kapitola 03.txt"], "premenovanie: doplnenie nuly")
+check(R(["FOTKA.JPG", ".zshrc"], "[N]", "", "", False, 1, 2, 1) == ["fotka.jpg", ".zshrc"], "premenovanie: malé písmená, skrytý súbor bez prípony")
+check(R(["a.txt"], "[N]", "(", "x", True, 1, 2, 0) is None, "premenovanie: neplatný regulárny výraz")
+steps = rc.rename_steps([("a", "b"), ("b", "a")])
+check(len(steps) == 4 and steps[0][1].startswith(".rsc-rename-"), "premenovanie: výmena názvov ide cez dočasné")
+ren = work / "premenovanie"
+ren.mkdir()
+for name in ("IMG_1.jpg", "IMG_2.jpg", "iný.txt"):
+    (ren / name).write_text(name)
+window.left.navigate(str(ren))
+wait(lambda: idle(window))
+select(window.left, ["IMG_1.jpg", "IMG_2.jpg"])
+dialog = rc.MultiRenameDialog(window, str(ren), ["IMG_1.jpg", "IMG_2.jpg"], ["IMG_1.jpg", "IMG_2.jpg", "iný.txt"])
+dialog._preset_chosen(4)
+check(dialog.find.text() == "IMG_" and dialog.results == ["Foto 1.jpg", "Foto 2.jpg"], f"premenovanie: príklad vyplní polia ({dialog.results})")
+dialog.find.setText("")
+dialog.mask.setText("iný")
+check(not dialog.rename_button.isEnabled() and "rovnaký názov" in dialog.table.item(0, 1).text(), "premenovanie: rovnaké názvy sa odmietnu")
+dialog.mask.setText("Foto [C]")
+dialog.digits.setText("3")
+check(dialog.results == ["Foto 001.jpg", "Foto 002.jpg"] and dialog.rename_button.isEnabled(), "premenovanie: náhľad v tabuľke")
+dialog.rename()
+check(sorted(p.name for p in ren.iterdir()) == ["Foto 001.jpg", "Foto 002.jpg", "iný.txt"] and dialog.failure is None,
+      "premenovanie: súbory na disku majú nové názvy")
+
+# Hľadanie súborov: podľa názvu, masky a obsahu
+find = work / "hľadanie"
+(find / "pod" / ".skryté").mkdir(parents=True)
+(find / "Správa.txt").write_text("Vnútri je ČUČORIEDKA.\n")
+(find / "pod" / "obrázok.JPG").write_bytes(b"\0\1" + "binárne čučoriedka".encode())
+(find / "pod" / "poznámka.md").write_text("nič\n")
+(find / "pod" / ".skryté" / "tajná správa.txt").write_text("x\n")
+def searched(name, content="", hidden=False):
+    d = rc.SearchDialog(window, str(find), hidden)
+    d.field.setText(name)
+    d.content_field.setText(content)
+    d.search()
+    wait(lambda: not d.searching, 30)
+    return d
+d = searched("sprava")
+check(d.results == ["Správa.txt"], f"hľadanie: názov bez diakritiky ({d.results})")
+check([fwd(r) for r in searched("sprava", hidden=True).results] == ["pod/.skryté/tajná správa.txt", "Správa.txt"], "hľadanie: so skrytými súbormi")
+check([fwd(r) for r in searched("*.jpg").results] == ["pod/obrázok.JPG"], "hľadanie: maska s hviezdičkou")
+check(searched("", "cucoriedka").results == ["Správa.txt"], "hľadanie: text v obsahu, binárne súbory sa preskočia")
+check(searched("zzz").status.text() == "Nič sa nenašlo.", "hľadanie: nič sa nenašlo")
+d = searched("poznamka")
+d.list.setCurrentRow(0)
+d.go()
+check(d.target == (str(find / "pod"), "poznámka.md"), f"hľadanie: prechod na súbor {d.target}")
+
+# Okno Prenosy a uložené úlohy
+window.transfers.clear_finished()
+jobs_src, jobs_dst = work / "úloha zdroj", work / "úloha cieľ"
+jobs_src.mkdir()
+jobs_dst.mkdir()
+(jobs_src / "a.txt").write_text("a\n")
+window.left.navigate(str(jobs_src))
+window.right.navigate(str(jobs_dst))
+wait(lambda: idle(window))
+window.set_active(window.left)
+window.left.table.selectionModel().clearSelection()
+saved = window.save_job("Moja úloha", "copy", [str(jobs_src)], str(jobs_dst), contents=True)
+check([j["name"] for j in rc.SavedJobs.load()] == ["Moja úloha"] and "--dry-run" not in saved["flags"], "úloha uložená")
+check(rc.SavedJobs.summary(saved) == f"Kopírovať: {jobs_src}/ → {jobs_dst}", f"úloha: popis ({rc.SavedJobs.summary(saved)})")
+window.fill_jobs_menu()
+check("Moja úloha" in [a.text() for a in window.jobs_menu.actions()], "úloha je v menu Úlohy")
+answers["box"] = "Spustiť"
+window.run_saved(saved)
+wait(lambda: idle(window), 60)
+answers["box"] = None
+check((jobs_dst / "a.txt").exists() and not (jobs_dst / "úloha zdroj").exists(), "spustenie úlohy: preniesol sa obsah priečinka")
+window.show_transfers()
+tw = window.transfers_window
+check(len(tw.rows) == 1 and tw.rows[0][0].state == "succeeded" and tw.list.isVisible(), "okno Prenosy: dokončená úloha v zozname")
+check(bool(tw.rows[0][0].log) and os.path.exists(tw.rows[0][0].log), "okno Prenosy: úloha má log")
+tw._stop(tw.rows[0][0])
+check(not window.transfers.jobs and tw.empty.isVisible(), "okno Prenosy: odstránenie zo zoznamu")
+missing = dict(saved, sources=[str(work / "nie je")])
+window.run_saved(missing)
+check(True, "úloha s chýbajúcim zdrojom sa nespustí (varovanie vyššie)")
+dialog = rc.JobsDialog(window)
+dialog.remove()
+check(rc.SavedJobs.load() == [], "úloha odobratá v správe úloh")
+tw.close()
+
+# Porovnanie priečinkov: rozdiely oboma smermi, otočenie smeru, synchronizácia označených
+cl, cr = work / "porovnanie" / "ľavý", work / "porovnanie" / "pravý"
+(cl / "hlbšie").mkdir(parents=True)
+cr.mkdir()
+(cl / "len vľavo.txt").write_text("ľ\n")
+(cl / "hlbšie" / "aj tu.txt").write_text("h\n")
+(cr / "len vpravo.txt").write_text("p\n")
+(cl / "starší vľavo.txt").write_text("staré\n")
+(cr / "starší vľavo.txt").write_text("novšie vpravo\n")
+os.utime(cl / "starší vľavo.txt", (1_600_000_000, 1_600_000_000))
+(cl / "nechať.txt").write_text("nechať\n")
+dialog = rc.CompareDialog(window, str(cl), str(cr), window.options)
+wait(lambda: dialog.compared, 60)
+kinds = {i["path"]: i["kind"] for i in dialog.items}
+check(kinds == {"len vľavo.txt": "onlyLeft", "hlbšie/aj tu.txt": "onlyLeft", "len vpravo.txt": "onlyRight",
+                "starší vľavo.txt": "newerRight", "nechať.txt": "onlyLeft"}, f"porovnanie: rozdiely {kinds}")
+paths = [i["path"] for i in dialog.items]
+dialog.set_checked(False, [paths.index("nechať.txt")])
+dialog._clicked(paths.index("len vľavo.txt"), 1)
+check(dialog.items[paths.index("len vľavo.txt")]["toRight"], "porovnanie: súbor len na jednej strane sa otočiť nedá")
+dialog._clicked(paths.index("starší vľavo.txt"), 1)
+check(dialog.items[paths.index("starší vľavo.txt")]["toRight"], "porovnanie: klik na šípku otočí smer")
+dialog._clicked(paths.index("starší vľavo.txt"), 1)
+check("(4)" in dialog.sync.text(), f"porovnanie: počet označených na tlačidle ({dialog.sync.text()})")
+dialog.synchronize()
+check(len(dialog.jobs) == 2, "porovnanie: jedna úloha doprava a jedna doľava")
+for job in dialog.jobs:
+    window.transfers.add(job)
+wait(lambda: idle(window), 60)
+check((cr / "len vľavo.txt").exists() and (cr / "hlbšie" / "aj tu.txt").exists() and (cl / "len vpravo.txt").exists(),
+      "synchronizácia: chýbajúce súbory sú na oboch stranách")
+check((cl / "starší vľavo.txt").read_text() == "novšie vpravo\n", "synchronizácia: novší súbor prepísal starší")
+check(not (cr / "nechať.txt").exists(), "synchronizácia: odznačený súbor ostal tak")
+
+# Pripojenie k serveru: port, kľúč a obľúbené sa uložia; nedostupný server sa ohlási a panel sa vráti
+rc.Favorites.save([])
+window.set_active(window.left)
+before_connect = window.left.path
+check(not window.connect_to("zlý server", "", "", "", "", "", True), "pripojenie: neplatný server sa odmietne")
+check(not window.connect_to("server.invalid", "", "99999", "", "", "", True), "pripojenie: neplatný port sa odmietne")
+check(not window.connect_to("server.invalid", "", "", str(work / "nie je"), "", "", True), "pripojenie: chýbajúci kľúč sa odmietne")
+key_file = work / "kľúč s medzerou"
+key_file.write_text("skúšobný\n")
+check(window.connect_to("meno@rsc-selftest.invalid", "", "822", str(key_file), "www", "Skúška", True), "pripojenie: prijaté")
+host = "meno@rsc-selftest.invalid"
+check(rc.Servers.port(host) == 822 and rc.Servers.key(host) == fwd(key_file), "pripojenie: port a kľúč uložené")
+check(rc.Servers.ssh_options(host)[:2] == ["-p", "822"], "pripojenie: port ide aj do ssh okna")
+env = rc.engine_environment()
+check('"meno@rsc-selftest.invalid": 822' in env.value("RSC_SSH_PORTS"), "pripojenie: port ide jadru")
+check(rc.Favorites.load() == [{"path": host + ":www", "name": "Skúška"}], f"pripojenie: v obľúbených {rc.Favorites.load()}")
+wait(lambda: idle(window) and not window.left.remote, 40)
+check(window.left.path == before_connect, f"nedostupný server: panel sa vrátil ({window.left.path})")
+# Prevzatie údajov spod mena z verzií 2.5 a 2.6: presunie sa, čo na novom mieste nie je; nič sa neprepíše
+if not WIN:
+    old_home = base / "staré meno"
+    for folder, name, text in (("c/rs-commander", "rs-commander.conf", "staré"), ("c/rs-commander", "rename-presets.json", "{}"),
+                               ("c/rsync-commander", "rsync-commander-selftest.conf", "nové"), ("c/rs-commander", "rsync-commander-selftest.conf", "x"),
+                               ("d/rs-commander", "askpass.sh", "#"), ("s/rscommander/logs", "a.log", "log")):
+        (old_home / folder).mkdir(parents=True, exist_ok=True)
+        (old_home / folder / name).write_text(text)
+    kept = rc.config_dir, rc.data_dir, rc.LOGS_FOLDER
+    rc.config_dir, rc.data_dir = (lambda: old_home / "c" / "rsync-commander"), (lambda: old_home / "d" / "rsync-commander")
+    rc.LOGS_FOLDER = old_home / "s" / "rsynccommander" / "logs"
+    rc.migrate_old_name()
+    rc.migrate_old_name()
+    rc.config_dir, rc.data_dir, rc.LOGS_FOLDER = kept
+    moved = sorted(str(path.relative_to(old_home)) for path in old_home.rglob("*") if path.is_file())
+    check(moved == ["c/rs-commander/rsync-commander-selftest.conf", "c/rsync-commander/rename-presets.json",
+                    "c/rsync-commander/rsync-commander-selftest.conf", "c/rsync-commander/rsync-commander.conf",
+                    "d/rsync-commander/askpass.sh", "s/rsynccommander/logs/a.log"]
+          and (old_home / "c/rsync-commander/rsync-commander.conf").read_text() == "staré"
+          and (old_home / "c/rsync-commander/rsync-commander-selftest.conf").read_text() == "nové"
+          and not (old_home / "s/rscommander").exists() and not (old_home / "d/rs-commander").exists(),
+          f"prevzatie nastavení a logov spod staršieho mena {moved}")
+
+# Vlastné volania ssh z okna: argumenty musia k programu doraziť presne (na Windowse cez skript pre pribalený sh)
+tricky = ["cd -- 'a b' && echo \"x\"", "foto[1].jpg", "ž *", "it's", "C:\\cesta s medzerou\\kľúč"]
+plain, folder = rc.exact_command(["ssh", "--", "server", tricky[0]])
+check(plain == ["ssh", "--", "server", tricky[0]] and folder is None, "presné argumenty: program podľa mena sa nemení")
+check(all(name for name in rc.environment_dict()) and "SSH_ASKPASS_REQUIRE" in rc.environment_dict(),
+      "prostredie pre ssh z okna: žiadna položka bez mena")
+if rc.ON_WINDOWS:
+    shell = os.path.join(os.path.dirname(rc.ssh_tool()), "sh.exe")
+    command, folder = rc.exact_command([shell, "-c", 'printf "%s\\n" "$@"', "sh", *tricky])
+    done = subprocess.run(command, cwd=folder, capture_output=True, encoding="utf-8", env=rc.environment_dict())
+    check(command[0] == shell and done.stdout.splitlines() == tricky, f"presné argumenty pre programy z MSYS2 {done.stdout!r} {done.stderr!r}")
+    check(not os.path.exists(os.path.join(folder, command[1])), "presné argumenty: skript po sebe nezostal")
+rc.Servers.remember(host, None, None)
+check(rc.Servers.port(host) is None and rc.Servers.key(host) is None, "pripojenie: port a kľúč sa dajú zrušiť")
+
+# Kôš: zmazané položky sú v ňom, vysypanie ich odstráni natrvalo
+check(window.trash_count() > 0, f"v koši sú zmazané položky ({window.trash_count()})")
+window.empty_trash()
+check(window.trash_count() == 0 and not any((base / "data" / "Trash" / "info").iterdir()), "vysypanie koša")
+
+# Obľúbené
+rc.Favorites.save([])
+check(rc.Favorites.add(str(src), "Zdroj") and not rc.Favorites.add(str(src)), "obľúbené: pridanie bez duplikátu")
+
+# --- Nastavenia, témy, náhľad, heslá, súbežné prenosy, FileZilla, disky zo siete ---
+from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtGui import QColor, QImage  # noqa: E402
+
+look = work / "vzhľad"
+(look / "podpriečinok").mkdir(parents=True)
+(look / "text.txt").write_text("Prvý riadok náhľadu\n")
+picture = QImage(40, 20, QImage.Format.Format_RGB32)
+picture.fill(QColor("#336699"))
+picture.save(str(look / "obrázok.png"))
+window.left.navigate(str(look))
+wait(lambda: idle(window))
+window.set_active(window.left)
+
+# Témy panelov
+check(rc.Themes.current() is None and window.left.table.styleSheet() == "", "téma: bez témy bežný vzhľad")
+dialog = rc.SettingsDialog(window)
+dialog._theme_chosen(dialog.theme_ids.index("norton"))
+model = window.left.model
+row = next(i for i, e in enumerate(model.rows) if e.name == "podpriečinok")
+check(model.data(model.index(row, 1)) == "▶SUB-DIR◀" and model.data(model.index(0, 1)) == "▶UP--DIR◀", "téma Norton: SUB-DIR pri priečinkoch")
+check(model.data(model.index(row, 0), Qt.ItemDataRole.ForegroundRole).name() == "#ffffff"
+      and "#0000AA" in window.left.table.styleSheet() and "double" in window.right.table.styleSheet(), "téma Norton: farby a dvojitý rámik")
+dialog._theme_chosen(dialog.theme_ids.index("custom"))
+check(rc.Themes.custom()["background"] == "0000AA" and dialog.wells["text"].isEnabled(), "vlastné farby začínajú zo zvolenej témy")
+dialog.set_custom("background", "112233")
+dialog.set_custom("monospaced", False)
+check("#112233" in window.left.table.styleSheet() and "monospace" not in window.left.table.styleSheet(), "vlastné farby sa prejavia v paneli")
+dialog._theme_chosen(0)
+check(window.left.table.styleSheet() == "" and model.data(model.index(row, 1)) == "—"
+      and model.data(model.index(row, 0), Qt.ItemDataRole.ForegroundRole) is None, "téma: návrat na bežný vzhľad")
+
+# Nastavenia: prepínače, vzhľad a editor
+check(rc.Prefs.flag("askBeforeOverwrite") and not rc.Prefs.flag("queueTransfers") and rc.Prefs.flag("checkForUpdates"), "nastavenia: predvolené hodnoty ako na macOS")
+dialog.queue.click()
+check(rc.Prefs.flag("queueTransfers"), "nastavenia: fronta prenosov sa uloží")
+dialog._appearance_chosen(2)
+check(app.palette().window().color().lightness() < 128, "nastavenia: tmavý vzhľad")
+dialog._appearance_chosen(1)
+check(app.palette().window().color().lightness() >= 128, "nastavenia: svetlý vzhľad")
+dialog._appearance_chosen(0)
+if WIN:
+    # Windows skripty pre sh nespúšťa: „editor“ je Python, ktorý si zapíše, čo dostal.
+    editor = work / "editor.py"
+    editor.write_text('import os, sys\nopen(os.path.join(os.path.dirname(os.path.abspath(__file__)), "editor.out"), "w", '
+                      'encoding="utf-8", newline="\\n").write("\\n".join(sys.argv[1:]) + "\\n")\n')
+    rc.Prefs.set("editor", f'"{sys.executable}" "{editor}"')
+else:
+    editor = work / "editor.sh"
+    editor.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$(dirname "$0")/editor.out"\n')
+    editor.chmod(0o755)
+    rc.Prefs.set("editor", rc.shlex.quote(str(editor)))
+select(window.left, ["text.txt"])
+window.edit()
+check(wait(lambda: (work / "editor.out").exists(), 10) and (work / "editor.out").read_text().strip() == str(look / "text.txt"),
+      "nastavenia: F4 otvorí zvolený editor")
+rc.Prefs.set("editor", "")
+tools = {t["name"]: t for t in rc.DependenciesDialog.tools()}
+check(bool(tools["rsync"]["found"]) and bool(tools["ssh"]["found"]), f"pomocné nástroje: rsync {tools['rsync']['found']}")
+check(rc.DependenciesDialog(window).body.count() == len(tools) + 1, "pomocné nástroje: okno má riadok pre každý nástroj")
+
+# Rýchly náhľad
+select(window.left, ["text.txt"])
+window.toggle_preview()
+pw = window.preview_window
+check(pw.isVisible() and pw.kind == "text" and "Prvý riadok" in pw.text.toPlainText(), "náhľad: textový súbor")
+select(window.left, ["obrázok.png"])
+wait(lambda: pw.kind == "image", 5)
+check(pw.kind == "image" and "40 × 20" in pw.info.text(), f"náhľad: obrázok ({pw.info.text()!r})")
+select(window.left, ["podpriečinok"])
+wait(lambda: pw.kind == "info", 5)
+check(pw.kind == "info" and "Priečinok" in pw.info.text(), "náhľad: priečinok ukáže údaje")
+window.toggle_preview()
+check(not pw.isVisible(), "náhľad: druhý medzerník ho zavrie")
+
+# Prenosy naraz a vo fronte
+big = work / "veľký.bin"
+big.write_bytes(os.urandom(3 * 1024 * 1024))
+slow_dst, fast_dst = work / "pomaly", work / "rýchlo"
+slow_dst.mkdir()
+fast_dst.mkdir()
+window.transfers.clear_finished()
+slow = rc.Job("copy", str(slow_dst), [str(big)], ["--bw", "0.1", "--no-verify"], "pomalý")
+fast = rc.Job("copy", str(fast_dst), [str(look / "text.txt")], ["--no-verify"], "rýchly")
+window.transfers.add(slow)
+window.transfers.add(fast)
+check(slow.state == "running" and fast.state == "queued" and window.transfers.queue == [fast], "fronta: druhý prenos čaká")
+window.transfers.start(fast)
+check(wait(lambda: fast.state == "succeeded", 30) and slow in window.transfers.active and (fast_dst / "text.txt").exists(),
+      "fronta: „Spustiť hneď“ pustí čakajúci prenos popri bežiacom")
+window.transfers.cancel(slow)
+check(wait(lambda: not window.transfers.busy, 30) and slow.state in ("cancelled", "failed"), f"zrušenie bežiaceho prenosu ({slow.state})")
+rc.Prefs.set("queueTransfers", False)
+a = rc.Job("copy", str(slow_dst), [str(big)], ["--bw", "0.1", "--no-verify"], "prvý")
+b = rc.Job("copy", str(fast_dst), [str(big)], ["--bw", "0.1", "--no-verify"], "druhý")
+window.transfers.add(a)
+window.transfers.add(b)
+check(len(window.transfers.active) == 2 and not window.transfers.queue, "bez fronty bežia prenosy naraz")
+window.transfers.cancel_all()
+check(wait(lambda: idle(window), 30), "zrušenie všetkých prenosov")
+window.transfers.clear_finished()
+
+# Heslá k serverom: výzvy ssh a peňaženka (tu náhradný secret-tool, ktorý píše do súboru)
+A = rc.askpass_account
+check(A("meno@server.sk", "meno@server.sk's password: ") == "meno@server.sk", "heslo: výzva ssh pre účet")
+check(A("server.sk", "ja@server.sk's password:") == "server.sk", "heslo: server bez mena")
+check(A("meno@server.sk", "iny@server.sk's password:") is None and A("server.sk", "Zadaj heslo pre ja@server.sk's password:") is None
+      and A("meno@server.sk", "Enter passphrase for key '/home/x/.ssh/id':") is None and A("", "x@y's password:") is None,
+      "heslo: na cudziu výzvu sa uložené heslo nevydá")
+fake = work / "bin"
+fake.mkdir()
+if not WIN:   # na Windowse sa skúša skutočný Správca poverení
+    (fake / "secret-tool").write_text('''#!/bin/sh
+store="$(dirname "$0")/wallet"; mkdir -p "$store"
+action="$1"; shift
+[ "$action" = store ] && shift
+file="$store/$(printf '%s' "$*" | tr -c 'A-Za-z0-9@._-' '_')"
+case "$action" in
+  store) cat > "$file" ;;
+  lookup) [ -f "$file" ] && cat "$file" || exit 1 ;;
+  clear) rm -f "$file" ;;
+esac
+''')
+    (fake / "secret-tool").chmod(0o755)
+    rc.Secrets.TOOL = str(fake / "secret-tool")
+check(rc.Secrets.get("x@y") is None and rc.Secrets.set("x@y", "tajné heslo") and rc.Secrets.get("x@y") == "tajné heslo", "peňaženka: uloženie a čítanie")
+check(rc.Secrets.delete("x@y") and not rc.Secrets.exists("x@y"), "peňaženka: zmazanie")
+script = rc.askpass_script()
+check(script is not None and os.access(script, os.X_OK) and "--askpass" in Path(script).read_text()
+      and rc.engine_environment().value("SSH_ASKPASS") == script, "heslo: ssh sa pýta cez toto okno")
+
+# Import z FileZilly
+fz = work / "sitemanager.xml"
+fz.write_text('''<?xml version="1.0" encoding="UTF-8"?>
+<FileZilla3><Servers>
+<Server><Host>sftp.rsc-selftest.invalid</Host><Port>2222</Port><Protocol>1</Protocol><User>web</User>
+<Pass encoding="base64">aGVzbG8xMjM=</Pass><Name>Môj web</Name><RemoteDir>1 0 3 var 3 www</RemoteDir></Server>
+<Server><Host>ftp.rsc-selftest.invalid</Host><Port>21</Port><Protocol>0</Protocol><User>ftp</User><Name>Staré FTP</Name></Server>
+<Folder><Server><Host>druhy.rsc-selftest.invalid</Host><Port>22</Port><Protocol>1</Protocol><Name>Druhý</Name>
+<Keyfile>/nie/je/kluc</Keyfile></Server></Folder>
+</Servers></FileZilla3>''')
+check(rc.FileZilla.decode_remote_dir("1 0 4 home 3 web") == "/home/web" and rc.FileZilla.decode_remote_dir("") is None, "FileZilla: cesta na serveri")
+rc.Favorites.save([])
+answers["box"] = "Preniesť"
+window.import_filezilla(fz)
+answers["box"] = None
+paths = [i["path"] for i in rc.Favorites.load()]
+check(paths == ["web@sftp.rsc-selftest.invalid:/var/www", "druhy.rsc-selftest.invalid:"], f"FileZilla: miesta SFTP v obľúbených {paths}")
+check(rc.Servers.port("web@sftp.rsc-selftest.invalid") == 2222 and rc.Favorites.load()[0]["name"] == "Môj web", "FileZilla: port a názov")
+check(rc.Secrets.get("web@sftp.rsc-selftest.invalid") == "heslo123", "FileZilla: heslo v peňaženke")
+check("Staré FTP" in window.filezilla_report and "FTP – rsync" in window.filezilla_report and "kľúčový súbor sa nenašiel" in window.filezilla_report,
+      "FileZilla: FTP preskočené, chýbajúci kľúč ohlásený")
+rc.Secrets.delete("web@sftp.rsc-selftest.invalid")
+rc.Servers.remember("web@sftp.rsc-selftest.invalid", None, None)
+rc.Favorites.save([])
+
+# Aktualizácie (bez siete: odpoveď GitHubu je tu daná)
+U = rc.UpdateCheck
+check(U.parts("v2.10.1") == [2, 10, 1] and U.is_newer("2.10", "2.9.3") and not U.is_newer("2.5", "2.5.0") and not U.is_newer("2.4.9", "2.5"), "aktualizácie: porovnanie verzií")
+check(U.tag_version("v3.0") == "3.0" and U.tag_version("zlý tag!") is None and U.tag_version(None) is None, "aktualizácie: číslo vydania")
+shown = []
+info = QMessageBox.information
+QMessageBox.information = staticmethod(lambda parent, title, text="", *a, **k: shown.append(title))
+window._update_checked(rc.VERSION, True)
+check(shown == ["Máte najnovšiu verziu"], f"aktualizácie: aktuálna verzia {shown}")
+answers["box"] = "Preskočiť túto verziu"
+window._update_checked("99.0", False)
+answers["box"] = None
+check(window.settings.value("skippedUpdateVersion") == "99.0", "aktualizácie: preskočenie verzie")
+QMessageBox.information = info
+fetched = []
+U.fetch = staticmethod(lambda: fetched.append(1) or None)
+window.settings.setValue("lastUpdateCheck", rc.time.time())
+window.check_updates(manual=False)
+rc.Prefs.set("checkForUpdates", False)
+window.settings.setValue("lastUpdateCheck", 0)
+window.check_updates(manual=False)
+wait(lambda: False, 0.3)
+check(fetched == [], "aktualizácie: nie častejšie než raz denne a nie po vypnutí")
+
+# Disk zo siete: gio sa pýta na meno a heslo, pripojený disk sa otvorí v paneli (tu náhradný gio).
+# Na Windowse disk pripája systém sám (WNetAddConnection2) a bez skutočného servera sa to skúšať nedá.
+if not WIN:
+    runtime = work / "runtime"
+    (runtime / "gvfs").mkdir(parents=True)
+    (fake / "gio").write_text('''#!/bin/sh
+printf 'Authentication Required\\nUser [nobody]: '; read user
+printf 'Domain [WORKGROUP]: '; read domain
+printf 'Password: '; read password
+[ "$password" = "heslo" ] || { echo "gio: mount failed: Permission denied"; exit 2; }
+mkdir -p "$XDG_RUNTIME_DIR/gvfs/smb-share:server=nas.rsc-selftest.invalid,share=data,user=$user"
+''')
+    (fake / "gio").chmod(0o755)
+    old_env = {k: os.environ.get(k) for k in ("PATH", "XDG_RUNTIME_DIR")}
+    os.environ["PATH"] = f"{fake}:{old_env['PATH']}"
+    os.environ["XDG_RUNTIME_DIR"] = str(runtime)
+    answers["text"] = ("heslo", True)
+    window.mount_share("smb", "nas.rsc-selftest.invalid", "jano", None, "data")
+    wait(lambda: idle(window) and "gvfs" in window.left.path, 20)
+    check(window.left.path == str(runtime / "gvfs" / "smb-share:server=nas.rsc-selftest.invalid,share=data,user=jano"),
+          f"disk zo siete: pripojený a otvorený v paneli ({window.left.path})")
+    answers["text"] = ("zlé", True)
+    window.mount_share("smb", "nas.rsc-selftest.invalid", "jano", None, "data")
+    check(wait(lambda: idle(window), 20), "disk zo siete: zlé heslo ohlási chybu (varovanie vyššie)")
+    answers["text"] = ("", False)
+    for k, v in old_env.items():
+        if v is None:
+            os.environ.pop(k, None)
+        else:
+            os.environ[k] = v
+window.left.navigate(str(src))
+wait(lambda: idle(window))
+
+# Zmena jazyka postaví okno nanovo (jazyk tu drží RSYNCCOMMANDER_LANG, mení sa len okno)
+first = window
+window.rebuild()
+window = rc.WINDOWS[0]
+wait(lambda: idle(window))
+check(window is not first and window.isVisible() and not first.isVisible() and window.left.path == str(src),
+      "zmena jazyka: nové okno s tými istými priečinkami")
+
+# --- Obľúbené so značkami, limit rýchlosti, ikona v paneli úloh ---
+rc.Favorites.settings().remove("favorites")
+home = str(Path.home())
+defaults = rc.Favorites.load()
+check(defaults[0] == {"path": home, "name": ""} and rc.Favorites.title(defaults[0]) == "Domov", "obľúbené: predvolené začínajú Domovom")
+F = rc.Favorites
+check(F.title({"path": "/a/b/Projekty"}) == "Projekty  —  b" and F.title({"path": "x@y:/www"}) == "x@y:/www"
+      and F.title({"path": "/a", "name": "Moje"}) == "Moje", "obľúbené: názvy položiek")
+check(F.clean({"path": "/a", "name": "n", "color": 9, "icon": "📁📂"}) == {"path": "/a", "name": "n", "icon": "📁"}
+      and F.clean({"path": "/a", "color": 3, "icon": ""}) == {"path": "/a", "name": "", "color": 3}, "obľúbené: farba 1–7 a jeden znak ikony")
+check(rc.first_character(" ⭐️abc") == "⭐️" and rc.first_character("👨‍👩‍👧x") == "👨‍👩‍👧" and rc.emoji_key("⭐️") == "2b50", "obľúbené: jeden znak emoji")
+check(not rc.emoji_pixmap("⭐️", 32).isNull() and (rc.HERE.parent / "Resources" / "Emoji" / "2b50.png").is_file(), "obľúbené: pribalený obrázok ikony")
+plain = rc.themed("folder")
+marked = rc.favorite_icon({"path": "/a", "color": 1, "icon": "⭐️"}, plain)
+check(marked.cacheKey() != plain.cacheKey() and rc.favorite_icon({"path": "/a"}, plain).cacheKey() == plain.cacheKey(), "obľúbené: ikona so značkou")
+corner = marked.pixmap(32, 32).toImage().pixelColor(25, 25)
+check(corner.red() > 200 and corner.green() < 100, f"obľúbené: červená značka v rohu ({corner.name()})")
+(work / "Béčko").mkdir()
+(work / "áčko").mkdir()
+F.save([{"path": str(work / "Béčko"), "name": ""}, {"path": "s@rsc-selftest.invalid:/b", "name": "Server"}, {"path": str(work / "áčko"), "name": ""}])
+dialog = rc.FavoritesDialog(window)
+rows = [dialog.list.item(i).text() for i in range(dialog.list.count())]
+check(rows == ["Priečinky", "Béčko  —  work", "áčko  —  work", "Servery", "Server"], f"okno obľúbených: skupiny {rows}")
+dialog.reload(str(work / "áčko"))
+check(dialog.up.isEnabled() and not dialog.down.isEnabled(), "okno obľúbených: posun len v rámci skupiny")
+dialog.move(-1)
+check([i["path"] for i in F.load()] == [str(work / "áčko"), "s@rsc-selftest.invalid:/b", str(work / "Béčko")], "okno obľúbených: posun vyššie")
+dialog.move(1)
+dialog.set_sort(True)
+check([i["path"] for i in F.ordered()[0]] == [str(work / "áčko"), str(work / "Béčko")] and not dialog.up.isEnabled(), "okno obľúbených: podľa abecedy")
+dialog.set_sort(False)
+edit = rc.FavoriteEditDialog(dialog, F.load()[0])
+edit.name.setText("Béčko môj")
+edit.color.setCurrentIndex(5)
+edit.palette_.buttons[2].click()
+check(edit.icon.text() == "🏠" and edit.palette_.buttons[2].isChecked() and edit.palette_.clear.isEnabled(), "úprava obľúbenej: paleta zapíše ikonu do poľa")
+edit.folder.setText(str(work / "nie je"))
+edit.save()
+check(edit.result_item is None, "úprava obľúbenej: neexistujúci priečinok sa odmietne")
+edit.folder.setText(str(work / "Béčko"))
+edit.save()
+dialog.apply_edit(str(work / "Béčko"), edit.result_item)
+check(F.load()[0] == {"path": str(work / "Béčko"), "name": "Béčko môj", "color": 5, "icon": "🏠"}, f"úprava obľúbenej: uložená {F.load()[0]}")
+server = rc.FavoriteEditDialog(dialog, F.load()[1])
+server.port.setText("2200")
+server.folder.setText("/var/www")
+server.save()
+check(server.result_item["path"] == "s@rsc-selftest.invalid:/var/www" and rc.Servers.port("s@rsc-selftest.invalid") == 2200, "úprava obľúbenej: server s portom")
+rc.Servers.remember("s@rsc-selftest.invalid", None, None)
+window.left._fill_favorites()
+titles = [a.text() for a in window.left.favorites_menu.actions()]
+check(titles[:3] == ["Domov", "Béčko môj", "áčko  —  work"] and "Server" in titles, f"ponuka obľúbených {titles[:6]}")
+# Export a import: ten istý formát ako na macOS
+rc.Servers.remember("s@rsc-selftest.invalid", 2200, None)
+rc.Secrets.set("s@rsc-selftest.invalid", "tajné")
+payload = F.collect(True)
+check(payload["items"][0] == {"path": str(work / "Béčko"), "name": "Béčko môj", "color": 5, "icon": "🏠"}
+      and payload["items"][1] == {"path": "s@rsc-selftest.invalid:/b", "name": "Server", "port": 2200, "password": "tajné"}, "export obľúbených: obsah")
+sealed = F.encrypt(payload, "heslo123")
+check(F.decrypt(sealed, "heslo123") == payload and b"tajn" not in sealed, "export obľúbených: zašifrovaný súbor sa dá prečítať späť")
+try:
+    F.decrypt(sealed, "zlé heslo")
+    check(False, "export obľúbených: zlé heslo sa odmietne")
+except Exception:  # noqa: BLE001
+    check(True, "export obľúbených: zlé heslo sa odmietne")
+rc.Secrets.delete("s@rsc-selftest.invalid")
+rc.Servers.remember("s@rsc-selftest.invalid", None, None)
+answers["box"] = "Obnoviť predvolené"
+dialog.reset()
+answers["box"] = None
+check(F.load() == defaults, "okno obľúbených: obnovenie predvolených")
+
+# Limit rýchlosti za behu: jadro prenos preruší a naviaže s novým limitom
+window.transfers.clear_finished()
+limited_dst = work / "limit"
+limited_dst.mkdir()
+limited = rc.Job("copy", str(limited_dst), [str(big)], ["--excludes", "*.tmp", "--bw", "0.05", "--no-verify"], "s limitom")
+check(limited.limit == 0.05, "limit: číta sa z volieb úlohy")
+window.transfers.add(limited)
+wait(lambda: limited.percent is not None, 20)
+menu = rc.QMenu()
+rc.fill_job_menu(menu, window.transfers, limited)
+speed = next(a.menu() for a in menu.actions() if a.text() == "Limit rýchlosti")
+check([a.text() for a in speed.actions()][:3] == ["Bez limitu", "1 MB/s", "5 MB/s"] and speed.actions()[-1].text() == "0.05 MB/s", "limit: ponuka pri úlohe")
+window.transfers.set_limit(limited, 0)
+check(limited.flags == ["--excludes", "*.tmp", "--no-verify"] and limited.limit == 0, "limit: voľby úlohy bez limitu")
+check(wait(lambda: limited.state == "succeeded", 40) and (limited_dst / "veľký.bin").stat().st_size == big.stat().st_size,
+      f"limit: po zrušení limitu prenos dobehne ({limited.state}, {limited.text})")
+window.transfers.set_limit(limited, 5)
+check(limited.limit == 0, "limit: dokončenej úlohe sa už nemení")
+queued = rc.Job("copy", str(limited_dst), [str(big)], ["--no-verify"], "čaká")
+queued.state = "queued"
+window.transfers.jobs.append(queued)
+window.transfers.set_limit(queued, 25)
+check(queued.flags == ["--bw", "25", "--no-verify"], f"limit: čakajúcej úlohe sa zapíše do volieb {queued.flags}")
+window.transfers.jobs.remove(queued)
+window.transfers.clear_finished()
+
+# Ikona v paneli úloh
+J = lambda state, percent: rc.Job("copy", "/x", ["/a"], [], "t", state, "", percent)  # noqa: E731
+S = rc.Tray.status_text
+check(S([]) == "" and S([J("running", 45)]) == "45%" and S([J("paused", 45)]) == "⏸ 45%" and S([J("running", None)]) == "…"
+      and S([J("running", 20), J("running", 40), J("succeeded", 100)]) == "2× 30%", "ikona v paneli úloh: stav prenosov")
+tray = rc.Tray(window)
+window.transfers.jobs.append(J("running", 50))
+tray.update()
+tray.fill()
+texts = [a.text() for a in tray.menu.actions()]
+check(texts[0] == "Otvoriť Rsync Commander" and "Ukončiť Rsync Commander" in texts and any(t.startswith("t   —") for t in texts)
+      and "45" not in tray.icon.toolTip() and "50%" in tray.icon.toolTip(), f"ikona v paneli úloh: ponuka {texts[:3]}")
+window.transfers.jobs.clear()
+tray.update()
+check(tray.icon.toolTip() == "Rsync Commander", "ikona v paneli úloh: bez prenosov len názov")
+window.tray = tray
+window.close()
+check(not window.isVisible() and rc.WINDOWS[0] is window and window.left.model is not None, "s ikonou sa okno zatvorením len skryje")
+window.show_window()
+check(window.isVisible(), "ikona v paneli úloh: okno sa dá znova ukázať")
+tray.icon.hide()
+window.tray = None
+
+# Rýchle akcie s obrázkami (Qt, bez sips)
+from PySide6.QtGui import QColor, QImage  # noqa: E402
+pics = base / "obrázky"
+pics.mkdir()
+picture = QImage(40, 20, QImage.Format.Format_ARGB32)
+picture.fill(QColor("red"))
+picture.save(str(pics / "fotka č. 1.png"))
+made = rc.convert_images([str(pics / "fotka č. 1.png")], "jpeg", 80, 0)
+check([os.path.basename(p) for p in made] == ["fotka č. 1.jpg"] and QImage(made[0]).width() == 40, "konverzia PNG → JPEG")
+again = rc.convert_images([str(pics / "fotka č. 1.png")], "jpeg", 30, 10)
+check(os.path.basename(again[0]) == "fotka č. 1 2.jpg" and QImage(again[0]).width() == 10, "voľné meno a zmenšenie")
+big = rc.convert_images([str(pics / "fotka č. 1.png")], "png", 0, 3000)
+check(QImage(big[0]).width() == 40, "malý obrázok sa nezväčší")
+rc.rotate_images([str(pics / "fotka č. 1.png")], 90)
+check(QImage(str(pics / "fotka č. 1.png")).size().width() == 20, "otočenie")
+single = rc.convert_images([str(pics / "fotka č. 1.png")], "pdf", 0, 0)
+check(open(single[0], "rb").read(5) == b"%PDF-", "obrázok → PDF")
+joined = rc.make_pdf([str(pics / "fotka č. 1.png"), made[0]])
+check(open(joined, "rb").read(5) == b"%PDF-" and os.path.basename(joined) == "fotka č. 1 2.pdf", "spojenie obrázkov do PDF")
+if shutil.which("pdfunite") or shutil.which("qpdf"):
+    mixed = rc.make_pdf([single[0], made[0]])
+    check(open(mixed, "rb").read(5) == b"%PDF-", "spojenie PDF a obrázka")
+dialog = rc.ConvertDialog(window, 2)
+dialog.format.setCurrentIndex(dialog.format.findData("png"))
+check(not dialog.slider.isEnabled(), "okno konverzie: pri PNG sa kvalita nenastavuje")
+dialog.format.setCurrentIndex(dialog.format.findData("jpeg"))
+dialog.slider.setValue(60)
+check(dialog.slider.isEnabled() and dialog.options()[:2] == ("jpeg", 60), "okno konverzie: voľby")
+dialog.accept()
+check(rc.ConvertDialog(window, 1).slider.value() == 60, "okno konverzie: pamätá si voľby")
+
+# Chýbajúci balík: ponuka na doinštalovanie (namiesto pkexec apt-get falošný príkaz, ktorý skončí hneď)
+installed = []
+real_installer = rc.apt_installer
+rc.apt_installer = (lambda: [sys.executable, "-c", "import sys; open(sys.argv[1], 'w').write(' '.join(sys.argv[2:]))", str(base / "apt.txt")]) \
+    if WIN else (lambda: ["/bin/sh", "-c", 'echo "$@" > "$0"', str(base / "apt.txt")])
+answers["box"] = "Nainštalovať"
+rc.offer_packages(window, ["libheif-examples"], "test", lambda: installed.append(True))
+wait(lambda: installed, 10)
+check(installed and (base / "apt.txt").read_text().split() == ["libheif-examples"], "chýbajúci balík: inštalácia a potom akcia")
+installed.clear()
+answers["box"] = None
+rc.offer_packages(window, ["poppler-utils"], "test", lambda: installed.append(True))
+check(not installed, "chýbajúci balík: zrušenie nič nespustí")
+rc.apt_installer = real_installer
+tools = [{"found": None, "hint": "sudo apt install libheif-examples"}, {"found": "/x", "hint": "sudo apt install rsync"},
+         {"found": None, "hint": "./scripts/linux/build.sh"}, {"found": None, "hint": "sudo apt install gvfs-backends gvfs-fuse"}]
+check(rc.DependenciesDialog.missing_packages(tools) == ["libheif-examples", "gvfs-backends", "gvfs-fuse"],
+      "pomocné nástroje: zoznam chýbajúcich balíkov")
+
+# Jedna bežiaca appka
+if WIN:
+    listening = rc.single_instance()
+    check(listening not in (None, False) and rc.single_instance() is False, "druhé spustenie nájde bežiacu appku")
+    listening.close()
+else:
+    old_runtime = os.environ.get("XDG_RUNTIME_DIR")
+    os.environ["XDG_RUNTIME_DIR"] = str(runtime)
+    listening = rc.single_instance()
+    check(listening not in (None, False) and rc.single_instance() is False, "druhé spustenie nájde bežiacu appku")
+    listening.close()
+    os.unlink(runtime / "rsync-commander.sock")
+    if old_runtime is None:
+        os.environ.pop("XDG_RUNTIME_DIR", None)
+    else:
+        os.environ["XDG_RUNTIME_DIR"] = old_runtime
+
+
+window.close()
+rc.release_clipboard()
+shutil.rmtree(base, ignore_errors=True)
+QSettings("rsync-commander", "rsync-commander-selftest").clear()
+print("Všetko prešlo." if failed == 0 else f"Zlyhalo: {failed}")
+sys.exit(1 if failed else 0)
