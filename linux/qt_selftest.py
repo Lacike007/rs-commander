@@ -886,6 +886,69 @@ QMessageBox.exec = original_exec
 check(rc.VERSION in seen.get("text", "") and "rsync" in seen.get("info", "") and "github.com" in seen.get("info", ""),
       f"O aplikácii: verzia appky aj rsyncu {seen}")
 
+# Aktualizácia jedným klikom: podpísaný manifest, inštalátor len so sediacim SHA-256 (server na tomto počítači)
+import base64 as _b64, hashlib as _hash, http.server, json as _json, threading as _thr  # noqa: E401
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives import serialization
+site = base / "update-site"
+signing = Ed25519PrivateKey.generate()
+test_key = signing.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw).hex()
+
+
+def publish(version: str, payload: bytes, digest: str | None = None, key=signing) -> None:
+    name = f"rsync-commander-{version}-windows-x64-setup.exe"
+    (site / "download" / f"v{version}").mkdir(parents=True, exist_ok=True)
+    (site / "download" / f"v{version}" / name).write_bytes(payload)
+    manifest = _json.dumps({"app": "rsync-commander", "version": version, "files": {"windows": name},
+                            "sha256": {"windows": digest or _hash.sha256(payload).hexdigest()}}).encode()
+    (site / "latest" / "download").mkdir(parents=True, exist_ok=True)
+    (site / "latest" / "download" / "rsync-commander-update.json").write_bytes(manifest)
+    (site / "latest" / "download" / "rsync-commander-update.json.sig").write_bytes(_b64.b64encode(key.sign(manifest)))
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):  # noqa: ANN002, ANN003
+        super().__init__(*args, directory=str(site), **kwargs)
+
+    def log_message(self, *_args):  # noqa: ANN002
+        pass
+
+
+site.mkdir()
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Quiet)
+_thr.Thread(target=server.serve_forever, daemon=True).start()
+os.environ.update(RSC_UPDATE_TEST="1", RSC_UPDATE_BASE=f"http://127.0.0.1:{server.server_port}", RSC_UPDATE_PUBKEY=test_key)
+publish("99.0.1", "inštalátor".encode() * 5000)
+seen_progress = []
+version, setup = rc.SelfUpdate.prepare(lambda done, total: seen_progress.append(done))
+check(version == "99.0.1" and setup.read_bytes() == "inštalátor".encode() * 5000 and seen_progress,
+      f"aktualizácia: podpísaný inštalátor sa stiahne ({version}, {setup.name})")
+shutil.rmtree(setup.parent)
+
+
+def refused(what: str) -> str:
+    try:
+        rc.SelfUpdate.prepare()
+    except rc.UpdateFailed as error:
+        return str(error)
+    return "NEODMIETNUTÉ " + what
+
+
+publish("99.0.2", b"podvrh", digest="0" * 64)
+check("nesedí" in refused("súčet"), "aktualizácia: inštalátor s iným SHA-256 sa odmietne")
+publish("99.0.3", b"cudzi", key=Ed25519PrivateKey.generate())
+check("Podpis" in refused("podpis"), "aktualizácia: manifest podpísaný cudzím kľúčom sa odmietne")
+publish(rc.VERSION, b"rovnaka")
+check("aktuálny" in refused("verzia"), "aktualizácia: rovnaká verzia sa neinštaluje")
+os.environ["RSC_UPDATE_BASE"] = "http://example.com"
+check(rc.SelfUpdate.base() == rc.SelfUpdate.BASE and not rc.SelfUpdate.allowed_url("http://example.com/x"),
+      "aktualizácia: mimo https len server na tomto počítači")
+for name in ("RSC_UPDATE_TEST", "RSC_UPDATE_BASE", "RSC_UPDATE_PUBKEY"):
+    os.environ.pop(name, None)
+check(rc.SelfUpdate.public_key() == rc.SelfUpdate.PUBLIC_KEY and not rc.SelfUpdate.allowed_url(f"http://127.0.0.1:{server.server_port}/"),
+      "aktualizácia: bez skúšobného režimu len skutočný kľúč a https")
+server.shutdown()
+
 # Ikona v paneli úloh
 J = lambda state, percent: rc.Job("copy", "/x", ["/a"], [], "t", state, "", percent)  # noqa: E731
 S = rc.Tray.status_text

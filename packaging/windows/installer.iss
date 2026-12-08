@@ -28,7 +28,9 @@ SolidCompression=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
+; Bežiaci Rsync Commander pred inštaláciou zavrieť. Znova ho spustí len /RELAUNCH (aktualizácia z appky).
 CloseApplications=yes
+RestartApplications=no
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
@@ -48,3 +50,17 @@ Name: "{autodesktop}\Rsync Commander"; Filename: "{app}\Rsync Commander.exe"; Ta
 [Run]
 ; runasoriginaluser: appka sa po inštalácii spustí pod používateľom, nie pod správcom (inak by si dáta uložila inde).
 Filename: "{app}\Rsync Commander.exe"; Description: "{cm:LaunchProgram,Rsync Commander}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+; Aktualizácia z appky (tichá inštalácia s /RELAUNCH): po inštalácii ju znova spustiť. Bez /RELAUNCH
+; (napr. tichá inštalácia v skúškach) sa nespustí.
+Filename: "{app}\Rsync Commander.exe"; Flags: nowait runasoriginaluser; Check: Relaunch
+
+[Code]
+function Relaunch: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/RELAUNCH') = 0 then
+      Result := True;
+end;

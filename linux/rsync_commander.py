@@ -30,6 +30,7 @@ import threading
 import time
 import uuid
 import unicodedata
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -45,7 +46,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QBoxLayout, QChe
                                QDialogButtonBox, QGridLayout,
                                QDoubleSpinBox, QFileDialog, QFileIconProvider, QFormLayout, QHBoxLayout, QHeaderView,
                                QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu,
-                               QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSplitter, QStyle, QTableView,
+                               QMessageBox, QPlainTextEdit, QProgressBar, QProgressDialog, QPushButton, QSplitter, QStyle, QTableView,
                                QSystemTrayIcon, QTableWidget, QTableWidgetItem, QTabBar, QToolButton, QVBoxLayout, QWidget)
 
 VERSION = "2.7.1"
@@ -365,6 +366,19 @@ EN = {
     "Zavrieť kartu alebo okno": "Close tab or window",
     "Porovnať priečinky…": "Compare folders…", "Spočítať veľkosť priečinkov": "Calculate folder sizes",
     "Otvoriť Terminál v tomto priečinku": "Open a terminal in this folder",
+    "Aktualizovať teraz": "Update now", "Aktualizácia": "Update", "Sťahujem Rsync Commander %s…": "Downloading Rsync Commander %s…",
+    "Máte verziu %s. Aktualizovať teraz stiahne inštalátor z GitHubu, overí jeho podpis, nainštaluje ho a Rsync Commander znova spustí.":
+        "You have version %s. Update now downloads the installer from GitHub, checks its signature, installs it and starts Rsync Commander again.",
+    "Najprv nechajte dobehnúť prenosy": "Let the transfers finish first",
+    "Počas aktualizácie sa appka zavrie a prenosy by sa prerušili.": "The app closes during the update and the transfers would be interrupted.",
+    "Aktualizácia sa nepodarila": "The update failed", "Aktualizácia zlyhala: %s": "The update failed: %s",
+    "Adresa aktualizácie nie je zabezpečená (https).": "The update address is not secure (https).",
+    "Súbor aktualizácie je príliš veľký.": "The update file is too large.", "Aktualizácia bola zrušená.": "The update was cancelled.",
+    "Aktualizáciu sa nepodarilo stiahnuť: %s": "The update could not be downloaded: %s",
+    "Podpis aktualizácie nesedí – nič sa neinštaluje. Stiahnite si ju zo stránky vydania.":
+        "The update signature does not match – nothing is installed. Download it from the releases page.",
+    "Stiahnutý inštalátor nesedí s podpísaným kontrolným súčtom – nič sa neinštaluje.":
+        "The downloaded installer does not match the signed checksum – nothing is installed.",
     "O aplikácii Rsync Commander": "About Rsync Commander", "Dvojpanelový správca súborov nad rsyncom": "Two-pane file manager over rsync",
     "Licencia MIT": "MIT license", "rsync sa nenašiel": "rsync not found",
     "Pomocník": "Help", "Návod…": "Guide…", "Ukončiť Rsync Commander": "Quit Rsync Commander",
@@ -685,13 +699,16 @@ def ssh_tool() -> str:
 
 
 def clean_stale_scripts() -> None:
-    """Zmaže pomocné skripty rsc-run-*.sh staršie než deň. Skript sa maže sám pri spustení; ostane len vtedy,
-    keď bol program ukončený skôr, než sa k nemu sh dostal."""
+    """Zmaže pomocné skripty rsc-run-*.sh a priečinky stiahnutých aktualizácií staršie než deň. Skript sa maže sám
+    pri spustení; ostane len vtedy, keď bol program ukončený skôr, než sa k nemu sh dostal."""
     limit = time.time() - 86400
     try:
         for entry in os.scandir(tempfile.gettempdir()):
             if entry.name.startswith("rsc-run-") and entry.name.endswith(".sh") and entry.stat().st_mtime < limit:
                 os.unlink(entry.path)
+            elif entry.name.startswith(SelfUpdate.PREFIX) and entry.is_dir() and entry.stat().st_mtime < limit:
+                # Stiahnutý inštalátor z minulej aktualizácie (inštalátor sám seba zmazať nemôže).
+                shutil.rmtree(entry.path, ignore_errors=True)
     except OSError:
         pass
 
@@ -1509,7 +1526,8 @@ def askpass_main(prompt: str) -> int:
 
 class UpdateCheck:
     """Kontrola novej verzie. Jediné spojenie okna mimo vašich serverov: jedna anonymná otázka na verejné API
-    GitHubu (číslo posledného vydania). Nič sa nesťahuje ani neinštaluje. Dá sa vypnúť v Nastaveniach."""
+    GitHubu (číslo posledného vydania). Sťahuje sa až po kliknutí na Aktualizovať teraz (len Windows, pozri
+    SelfUpdate). Dá sa vypnúť v Nastaveniach."""
     PAGE = "https://github.com/Lacike007/rsync-commander/releases/latest"
     API = "https://api.github.com/repos/Lacike007/rsync-commander/releases/latest"
 
@@ -1545,6 +1563,144 @@ class UpdateCheck:
                 return UpdateCheck.tag_version(json.loads(response.read(1024 * 1024)).get("tag_name"))
         except (OSError, ValueError, AttributeError):
             return None
+
+
+class UpdateFailed(Exception):
+    """Aktualizácia sa nedá dokončiť; text je pre používateľa."""
+
+
+class SelfUpdate:
+    """Aktualizácia jedným klikom na Windowse (ako v SiteChecku).
+
+    Pri každom vydaní je v ňom malý manifest (verzia, názov inštalátora, jeho SHA-256) podpísaný kľúčom Ed25519,
+    ktorý má len vydavateľ (scripts/release/update-manifest.sh). Appka manifest stiahne, overí podpis verejným
+    kľúčom, ktorý nesie v sebe, potom stiahne inštalátor a spustí ho len vtedy, keď sedí jeho SHA-256. Kto by
+    ovládol účet na GitHube, cudzí inštalátor tak nepodvrhne. Súbor, ktorý stiahne sama appka, nenesie značku
+    „stiahnuté z internetu“, takže SmartScreen sa nepýta. Inštalátor beží potichu, appku zavrie a znova spustí.
+    """
+    PUBLIC_KEY = "9bbca8eb2b5735f6ece3b524115ad201f64504799a8eaeca9372c02846c87d52"
+    BASE = "https://github.com/Lacike007/rsync-commander/releases"
+    MANIFEST = "rsync-commander-update.json"
+    PREFIX = "rsc-update-"
+    MAX_BYTES = 400_000_000
+    SETUP_ARGS = ["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/RELAUNCH"]
+    SETUP_NAME = re.compile(r"rsync-commander-[0-9]+(\.[0-9]+){1,3}-windows-x64-setup\.exe")
+
+    @staticmethod
+    def _test() -> bool:
+        """Skúšky (RSC_UPDATE_TEST=1) môžu použiť vlastný kľúč a server na tomto počítači – inak nič z prostredia."""
+        return os.environ.get("RSC_UPDATE_TEST") == "1"
+
+    @staticmethod
+    def base() -> str:
+        custom = os.environ.get("RSC_UPDATE_BASE", "") if SelfUpdate._test() else ""
+        return custom.rstrip("/") if custom and SelfUpdate.allowed_url(custom) else SelfUpdate.BASE
+
+    @staticmethod
+    def public_key() -> str:
+        return (os.environ.get("RSC_UPDATE_PUBKEY") if SelfUpdate._test() else None) or SelfUpdate.PUBLIC_KEY
+
+    @staticmethod
+    def allowed_url(url: str) -> bool:
+        parts = urllib.parse.urlsplit(url)
+        return parts.scheme == "https" or (SelfUpdate._test() and parts.scheme == "http"
+                                           and parts.hostname in ("127.0.0.1", "localhost"))
+
+    @staticmethod
+    def available() -> bool:
+        """Len zabalená appka na Windowse nainštalovaná inštalátorom (vedľa nej je jeho odinštalátor)."""
+        return ON_WINDOWS and bool(getattr(sys, "frozen", False)) and (Path(sys.executable).parent / "unins000.exe").is_file()
+
+    @staticmethod
+    def fetch(url: str, limit: int, sink=None, progress=None, cancelled=None) -> bytes:
+        """Stiahne `url` (len https, aj po presmerovaní). Bez `sink` vráti obsah, inak ho píše do `sink`."""
+        if not SelfUpdate.allowed_url(url):
+            raise UpdateFailed(T("Adresa aktualizácie nie je zabezpečená (https)."))
+        request = urllib.request.Request(url, headers={"User-Agent": f"RsyncCommander/{VERSION}"})
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310 – overené vyššie
+                if not SelfUpdate.allowed_url(response.geturl()):
+                    raise UpdateFailed(T("Adresa aktualizácie nie je zabezpečená (https)."))
+                total = int(response.headers.get("Content-Length") or 0)
+                if total > limit:
+                    raise UpdateFailed(T("Súbor aktualizácie je príliš veľký."))
+                chunks, done = [], 0
+                while True:
+                    if cancelled and cancelled():
+                        raise UpdateFailed(T("Aktualizácia bola zrušená."))
+                    chunk = response.read(1 << 16)
+                    if not chunk:
+                        break
+                    done += len(chunk)
+                    if done > limit:
+                        raise UpdateFailed(T("Súbor aktualizácie je príliš veľký."))
+                    if sink is None:
+                        chunks.append(chunk)
+                    else:
+                        sink(chunk)
+                    if progress:
+                        progress(done, total)
+                return b"".join(chunks)
+        except UpdateFailed:
+            raise
+        except (OSError, ValueError) as error:
+            raise UpdateFailed(T("Aktualizáciu sa nepodarilo stiahnuť: %s") % error) from error
+
+    @staticmethod
+    def verify(manifest: bytes, signature: bytes, key_hex: str) -> dict | None:
+        """Obsah manifestu, ak podpis sedí a údaje dávajú zmysel; inak None."""
+        try:
+            from cryptography.exceptions import InvalidSignature
+            from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+            Ed25519PublicKey.from_public_bytes(bytes.fromhex(key_hex)).verify(
+                base64.b64decode(signature.strip(), validate=True), manifest)
+            data = json.loads(manifest.decode("utf-8"))
+        except (InvalidSignature, ValueError, ImportError, UnicodeDecodeError):
+            return None
+        version = data.get("version") if isinstance(data, dict) else None
+        setup = (data.get("files") or {}).get("windows") if isinstance(data, dict) else None
+        digest = (data.get("sha256") or {}).get("windows") if isinstance(data, dict) else None
+        if (data.get("app") != "rsync-commander" or not isinstance(version, str) or UpdateCheck.tag_version(version) != version
+                or not isinstance(setup, str) or not SelfUpdate.SETUP_NAME.fullmatch(setup)
+                or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)):
+            return None
+        return {"version": version, "setup": setup, "sha256": digest}
+
+    @staticmethod
+    def prepare(progress=None, cancelled=None) -> tuple[str, Path]:
+        """Stiahne a overí najnovší inštalátor. Vráti (verzia, cesta k inštalátoru)."""
+        base = SelfUpdate.base()
+        manifest = SelfUpdate.fetch(f"{base}/latest/download/{SelfUpdate.MANIFEST}", 64 * 1024)
+        signature = SelfUpdate.fetch(f"{base}/latest/download/{SelfUpdate.MANIFEST}.sig", 4 * 1024)
+        info = SelfUpdate.verify(manifest, signature, SelfUpdate.public_key())
+        if info is None:
+            raise UpdateFailed(T("Podpis aktualizácie nesedí – nič sa neinštaluje. Stiahnite si ju zo stránky vydania."))
+        if not UpdateCheck.is_newer(info["version"], VERSION):
+            raise UpdateFailed(T("Rsync Commander %s je aktuálny.") % VERSION)
+        folder = Path(tempfile.mkdtemp(prefix=SelfUpdate.PREFIX))
+        setup = folder / info["setup"]
+        digest = hashlib.sha256()
+        try:
+            with open(setup, "wb") as out:
+                def sink(chunk: bytes) -> None:
+                    digest.update(chunk)
+                    out.write(chunk)
+                SelfUpdate.fetch(f"{base}/download/v{info['version']}/{info['setup']}", SelfUpdate.MAX_BYTES,
+                                 sink, progress, cancelled)
+            if digest.hexdigest() != info["sha256"]:
+                raise UpdateFailed(T("Stiahnutý inštalátor nesedí s podpísaným kontrolným súčtom – nič sa neinštaluje."))
+        except BaseException:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
+        return info["version"], setup
+
+    @staticmethod
+    def launch(setup: Path) -> None:
+        """Spustí inštalátor potichu; appku zavrie on (/CLOSEAPPLICATIONS) a po inštalácii ju znova spustí."""
+        flags = 0x00000008 | 0x00000200   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        subprocess.Popen([str(setup), *SelfUpdate.SETUP_ARGS], cwd=str(setup.parent), close_fds=True,  # noqa: S603
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         creationflags=flags if ON_WINDOWS else 0)
 
 
 # MARK: - Import z FileZilly -------------------------------------------------------------------------
@@ -5519,6 +5675,8 @@ WINDOWS: list = []
 
 class MainWindow(QMainWindow):
     updateChecked = Signal(object, bool)
+    updateProgress = Signal(int, int)
+    updateReady = Signal(object)
 
     def __init__(self) -> None:
         super().__init__()
@@ -5527,6 +5685,10 @@ class MainWindow(QMainWindow):
         self.quitting = False
         self.tray: Tray | None = None
         self.updateChecked.connect(self._update_checked)
+        self.updateProgress.connect(self._update_progress)
+        self.updateReady.connect(self._update_ready)
+        self.update_dialog: QProgressDialog | None = None
+        self.update_cancelled = False
         self.setWindowTitle("Rsync Commander")
         self.setWindowIcon(app_icon())
         self.settings = QSettings("rsync-commander", "rsync-commander")
@@ -6044,15 +6206,75 @@ class MainWindow(QMainWindow):
         if not manual and self.settings.value("skippedUpdateVersion") == version:
             return
         box = QMessageBox(QMessageBox.Icon.Information, "Rsync Commander", T("Je dostupná verzia %s") % version, parent=self)
-        box.setInformativeText(T("Máte verziu %s. Appka nič nesťahuje sama – otvorí stránku vydania v prehliadači.") % VERSION)
-        page = box.addButton(T("Otvoriť stránku vydania"), QMessageBox.ButtonRole.AcceptRole)
+        install = None
+        if SelfUpdate.available():
+            box.setInformativeText(T("Máte verziu %s. Aktualizovať teraz stiahne inštalátor z GitHubu, overí jeho podpis, "
+                                     "nainštaluje ho a Rsync Commander znova spustí.") % VERSION)
+            install = box.addButton(T("Aktualizovať teraz"), QMessageBox.ButtonRole.AcceptRole)
+            page = box.addButton(T("Otvoriť stránku vydania"), QMessageBox.ButtonRole.ActionRole)
+        else:
+            box.setInformativeText(T("Máte verziu %s. Appka nič nesťahuje sama – otvorí stránku vydania v prehliadači.") % VERSION)
+            page = box.addButton(T("Otvoriť stránku vydania"), QMessageBox.ButtonRole.AcceptRole)
         box.addButton(T("Neskôr"), QMessageBox.ButtonRole.RejectRole)
         skip = None if manual else box.addButton(T("Preskočiť túto verziu"), QMessageBox.ButtonRole.DestructiveRole)
+        if install is not None:
+            box.setDefaultButton(install)
         box.exec()
-        if box.clickedButton() is page:
+        if install is not None and box.clickedButton() is install:
+            self.install_update(version)
+        elif box.clickedButton() is page:
             QDesktopServices.openUrl(QUrl(UpdateCheck.PAGE))
         elif skip is not None and box.clickedButton() is skip:
             self.settings.setValue("skippedUpdateVersion", version)
+
+    # Aktualizácia jedným klikom (Windows)
+
+    def install_update(self, version: str) -> None:
+        if self.transfers.busy or self.transfers.queue or self.pending:
+            self.warn(T("Najprv nechajte dobehnúť prenosy"), T("Počas aktualizácie sa appka zavrie a prenosy by sa prerušili."))
+            return
+        self.update_cancelled = False
+        dialog = QProgressDialog(T("Sťahujem Rsync Commander %s…") % version, T("Zrušiť"), 0, 100, self)
+        dialog.setWindowTitle(T("Aktualizácia"))
+        dialog.setWindowModality(Qt.WindowModality.WindowModal)
+        dialog.setMinimumDuration(0)
+        dialog.setAutoClose(False)
+        dialog.setAutoReset(False)
+        dialog.canceled.connect(lambda: setattr(self, "update_cancelled", True))
+        dialog.setValue(0)
+        self.update_dialog = dialog
+
+        def work() -> None:
+            try:
+                result = SelfUpdate.prepare(lambda done, total: self.updateProgress.emit(done, total),
+                                            lambda: self.update_cancelled)
+            except UpdateFailed as error:
+                result = str(error)
+            except Exception as error:  # noqa: BLE001 – nečakaná chyba nesmie zhodiť okno
+                result = T("Aktualizácia zlyhala: %s") % error
+            self.updateReady.emit(result)
+        threading.Thread(target=work, daemon=True, name="update").start()
+
+    def _update_progress(self, done: int, total: int) -> None:
+        if self.update_dialog is not None and total > 0:
+            self.update_dialog.setValue(min(99, int(done * 100 / total)))
+
+    def _update_ready(self, result) -> None:
+        dialog, self.update_dialog = self.update_dialog, None
+        if dialog is not None:
+            dialog.close()
+        if isinstance(result, str):
+            if not self.update_cancelled:
+                self.warn(T("Aktualizácia sa nepodarila"), result)
+            return
+        _version, setup = result
+        try:
+            SelfUpdate.launch(setup)
+        except OSError as error:
+            self.warn(T("Aktualizácia sa nepodarila"), str(error))
+            return
+        # Inštalátor appku aj tak zavrie; takto sa zavrie hneď a po inštalácii sa spustí nová verzia.
+        QApplication.quit()
 
     # Import z FileZilly
 
@@ -7096,6 +7318,16 @@ def main() -> int:
         print(f"Rsync Commander {VERSION} (Qt)")
         return 0
     migrate_old_name()
+    if "--update-now" in sys.argv and SelfUpdate._test():
+        # Len na skúšky (RSC_UPDATE_TEST=1): celá aktualizácia bez okien – stiahnuť, overiť, spustiť inštalátor.
+        try:
+            version, setup = SelfUpdate.prepare()
+        except UpdateFailed as error:
+            print(f"update failed: {error}")
+            return 1
+        print(f"update {version}: {setup}")
+        SelfUpdate.launch(setup)
+        return 0
     if "--askpass" in sys.argv:
         # ssh sa cez toto okno pýta na heslo (pozri askpass_script).
         position = sys.argv.index("--askpass")
