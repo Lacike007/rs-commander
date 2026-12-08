@@ -126,7 +126,12 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         editorRow.orientation = .horizontal
         editorRow.spacing = 8
 
-        let column = NSStackView(views: [iconToggle, note, languageRow, appearanceRow, themeRow, customBox, editorRow, overwriteToggle, queueToggle, confirmToggle, updateToggle, toolsButton])
+        // Verzia nainštalovanej appky, malým písmom pod nastaveniami.
+        let version = NSTextField(labelWithString: "Rsync Commander \(UpdateCheck.currentVersion)")
+        version.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        version.textColor = .secondaryLabelColor
+        version.isSelectable = true
+        let column = NSStackView(views: [iconToggle, note, languageRow, appearanceRow, themeRow, customBox, editorRow, overwriteToggle, queueToggle, confirmToggle, updateToggle, toolsButton, version])
         column.orientation = .vertical
         column.alignment = .leading
         column.spacing = 10

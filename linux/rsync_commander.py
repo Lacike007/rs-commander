@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 import fnmatch
 import hashlib
+import html
 import json
 import os
 import re
@@ -364,6 +365,8 @@ EN = {
     "Zavrieť kartu alebo okno": "Close tab or window",
     "Porovnať priečinky…": "Compare folders…", "Spočítať veľkosť priečinkov": "Calculate folder sizes",
     "Otvoriť Terminál v tomto priečinku": "Open a terminal in this folder",
+    "O aplikácii Rsync Commander": "About Rsync Commander", "Dvojpanelový správca súborov nad rsyncom": "Two-pane file manager over rsync",
+    "Licencia MIT": "MIT license", "rsync sa nenašiel": "rsync not found",
     "Pomocník": "Help", "Návod…": "Guide…", "Ukončiť Rsync Commander": "Quit Rsync Commander",
     "Súbor": "File", "Pripojiť sa k serveru…": "Connect to a server…",
     "Terminál sa nenašiel": "No terminal found",
@@ -5286,6 +5289,14 @@ class SettingsDialog(QDialog):
         layout.addWidget(self.queue)
         layout.addWidget(self.updates)
         layout.addLayout(row)
+        # Verzia nainštalovanej appky, malým písmom pod nastaveniami.
+        version = QLabel(f"Rsync Commander {VERSION}")
+        version.setStyleSheet("color: palette(placeholder-text)")
+        small = version.font()
+        small.setPointSizeF(small.pointSizeF() * 0.85)
+        version.setFont(small)
+        version.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        layout.addWidget(version)
         self._load_custom()
 
     def _tray_toggled(self, on: bool) -> None:
@@ -5766,7 +5777,31 @@ class MainWindow(QMainWindow):
         help_menu.addSeparator()
         add(help_menu, "Skontrolovať aktualizácie…", lambda: self.check_updates(manual=True))
         add(help_menu, "Pomocné nástroje…", lambda: DependenciesDialog(self).exec())
+        help_menu.addSeparator()
+        add(help_menu, "O aplikácii Rsync Commander", self.show_about)
         self.help_menu = help_menu
+
+    def show_about(self) -> None:
+        """Verzia appky a rsyncu, licencia a odkaz na zdrojové kódy."""
+        rsync = os.path.join(os.path.dirname(ssh_tool()), "rsync.exe") if ON_WINDOWS else shutil.which("rsync")
+        line = T("rsync sa nenašiel")
+        if rsync and os.path.isfile(rsync):
+            try:
+                first = subprocess.run([rsync, "--version"], capture_output=True, text=True, timeout=10,
+                                       **NO_WINDOW).stdout.splitlines()[0]
+                match = re.search(r"version\s+(\S+)", first)
+                line = f"rsync {match.group(1) if match else '?'} – {rsync}"
+            except (OSError, IndexError, subprocess.TimeoutExpired):
+                pass
+        url = "https://github.com/Lacike007/rsync-commander"
+        box = QMessageBox(self)
+        box.setWindowTitle(T("O aplikácii Rsync Commander"))
+        box.setIconPixmap(app_icon().pixmap(64, 64))
+        box.setTextFormat(Qt.TextFormat.RichText)
+        box.setText(f"<b>Rsync Commander {VERSION}</b><br>{T('Dvojpanelový správca súborov nad rsyncom')}")
+        box.setInformativeText(f"{html.escape(line)}<br>{T('Licencia MIT')}<br><a href=\"{url}\">github.com/Lacike007/rsync-commander</a>")
+        box.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
+        box.exec()
 
     def fill_jobs_menu(self) -> None:
         menu = self.jobs_menu

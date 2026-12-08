@@ -461,7 +461,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         menu.addItem(item(L("Návod…"), #selector(openHelp)))
         menu.addItem(item(L("Skontrolovať aktualizácie…"), #selector(checkForUpdates)))
         menu.addItem(item(L("Pomocné nástroje…"), #selector(showDependencies)))
+        menu.addItem(item(L("O aplikácii Rsync Commander"), #selector(showAbout)))
         menu.addItem(.separator())
+        let version = NSMenuItem(title: "Rsync Commander \(UpdateCheck.currentVersion)", action: nil, keyEquivalent: "")
+        version.isEnabled = false
+        menu.addItem(version)
         let info = NSMenuItem(title: "rsync \(tool.version) – \(tool.path)", action: nil, keyEquivalent: "")
         info.isEnabled = false
         menu.addItem(info)
@@ -605,6 +609,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     @objc private func checkForUpdates() {
         UpdateCheck.checkNow()
+    }
+
+    /// O aplikácii: verzia appky a rsyncu, licencia a odkaz na zdrojové kódy (štandardné okno macOS).
+    @objc private func showAbout() {
+        NSApp.activate(ignoringOtherApps: true)
+        let tool = RsyncTool.current
+        let small = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        let base: [NSAttributedString.Key: Any] = [.font: small, .foregroundColor: NSColor.labelColor, .paragraphStyle: style]
+        let credits = NSMutableAttributedString(
+            string: L("Dvojpanelový správca súborov nad rsyncom") + "\n\nrsync \(tool.version) – \(tool.path)\n" + L("Licencia MIT") + "\n",
+            attributes: base)
+        var link = base
+        link[.link] = URL(string: "https://github.com/Lacike007/rsync-commander")!
+        credits.append(NSAttributedString(string: "github.com/Lacike007/rsync-commander", attributes: link))
+        NSApp.orderFrontStandardAboutPanel(options: [
+            .applicationName: "Rsync Commander",
+            .applicationVersion: UpdateCheck.currentVersion,
+            .version: "",
+            .credits: credits,
+        ])
     }
 
     @objc private func showDependencies() {
@@ -789,6 +815,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let appMenu = NSMenu()
         let settingsItem = NSMenuItem(title: L("Nastavenia…"), action: #selector(showSettings), keyEquivalent: ",")
         settingsItem.target = self
+        let aboutItem = NSMenuItem(title: L("O aplikácii Rsync Commander"), action: #selector(showAbout), keyEquivalent: "")
+        aboutItem.target = self
+        appMenu.addItem(aboutItem)
+        appMenu.addItem(.separator())
         let updateItem = NSMenuItem(title: L("Skontrolovať aktualizácie…"), action: #selector(checkForUpdates), keyEquivalent: "")
         updateItem.target = self
         appMenu.addItem(updateItem)
@@ -867,6 +897,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let guide = NSMenuItem(title: L("Návod…"), action: #selector(openHelp), keyEquivalent: "?")
         guide.target = self
         helpMenu.addItem(guide)
+        helpMenu.addItem(.separator())
+        let helpAbout = NSMenuItem(title: L("O aplikácii Rsync Commander"), action: #selector(showAbout), keyEquivalent: "")
+        helpAbout.target = self
+        helpMenu.addItem(helpAbout)
         helpItem.submenu = helpMenu
         main.addItem(helpItem)
 

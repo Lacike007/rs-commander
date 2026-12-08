@@ -872,6 +872,20 @@ out.note("hotovo")
 check(out.log.toPlainText() == "=== Prenos ===\nfoto.jpg\n 10,000 100%  3MB/s\ndruhý.txt\nhotovo",
       f"výpis rsyncu: priebeh na jednom riadku {out.log.toPlainText()!r}")
 
+# Verzia: v ponuke Pomocník je okno O aplikácii, v nastaveniach malým písmom
+texts = [a.text().replace("&", "") for a in window.help_menu.actions()]
+check(rc.T("O aplikácii Rsync Commander") in texts, f"ponuka Pomocník: O aplikácii {texts}")
+seen = {}
+def about_box(self_box):  # noqa: ANN001
+    seen["text"], seen["info"] = self_box.text(), self_box.informativeText()
+    return 0
+original_exec = QMessageBox.exec
+QMessageBox.exec = about_box
+window.show_about()
+QMessageBox.exec = original_exec
+check(rc.VERSION in seen.get("text", "") and "rsync" in seen.get("info", "") and "github.com" in seen.get("info", ""),
+      f"O aplikácii: verzia appky aj rsyncu {seen}")
+
 # Ikona v paneli úloh
 J = lambda state, percent: rc.Job("copy", "/x", ["/a"], [], "t", state, "", percent)  # noqa: E731
 S = rc.Tray.status_text

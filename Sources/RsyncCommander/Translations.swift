@@ -1349,5 +1349,11 @@ enum Translations {
             "Over SSH you can copy from only one server at a time.",
         "Cez SSH sa dá kopírovať len medzi týmto počítačom a serverom.":
             "Over SSH you can only copy between this computer and a server.",
+        "O aplikácii Rsync Commander":
+            "About Rsync Commander",
+        "Dvojpanelový správca súborov nad rsyncom":
+            "Two-pane file manager over rsync",
+        "Licencia MIT":
+            "MIT license",
     ]
 }
