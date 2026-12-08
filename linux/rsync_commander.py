@@ -429,7 +429,7 @@ EN = {
     "archív – len na čítanie": "archive – read-only", "Načítavam…": "Loading…",
     "Priečinok sa nedá načítať: %s": "Cannot load the folder: %s",
     "Obľúbené": "Favorites", "Domov": "Home", "Pridať tento priečinok do obľúbených": "Add this folder to favorites",
-    "Upraviť obľúbené…": "Edit favorites…", "Importovať obľúbené z Macu (.rscfav)…": "Import favorites from a Mac (.rscfav)…",
+    "Upraviť obľúbené…": "Edit favorites…", "Importovať obľúbené": "Import favorites",
     "Nie je nič označené": "Nothing is selected",
     "Označte položky, ktoré chcete preniesť.": "Select the items you want to transfer.",
     "Medzi dvoma servermi sa prenášať nedá": "Cannot transfer between two servers",
@@ -1366,6 +1366,19 @@ class Secrets:
             return WindowsCredentials.delete(account)
         Secrets._run(["clear", "service", Secrets.OLD_SERVICE, "account", account])
         return Secrets._run(["clear", "service", Secrets.SERVICE, "account", account])[0] == 0
+
+
+HOME_PREFIX = re.compile(r"^(?:/Users/[^/]+|/home/[^/]+|[A-Za-z]:[\\/]Users[\\/][^\\/]+)(?=$|[\\/])(.*)$")
+
+
+def local_home_path(path: str, home: str) -> str:
+    """Cesta v domovskom priečinku na inom počítači (`/Users/meno/…` na macOS, `/home/meno/…` na Linuxe,
+    `C:\\Users\\meno\\…` na Windowse) preložená na domovský priečinok `home` tu. Iné cesty ostanú."""
+    match = HOME_PREFIX.match(path)
+    if not match:
+        return path
+    rest = match.group(1).replace("\\", "/")
+    return os.path.normpath(home + rest) if ON_WINDOWS else home + rest
 
 
 def environment_dict() -> dict[str, str]:
@@ -2611,8 +2624,8 @@ class Pane(QWidget):
         menu.addSeparator()
         add = menu.addAction(T("Pridať tento priečinok do obľúbených"), lambda: Favorites.add(self.path))
         add.setEnabled(self.archive is None)
+        # Export a import sú v okne Upraviť obľúbené (ako na macOS).
         menu.addAction(T("Upraviť obľúbené…"), lambda: FavoritesDialog(self).exec())
-        menu.addAction(T("Importovať obľúbené z Macu (.rscfav)…"), lambda: Favorites.import_file(self))
 
     def _context_menu(self, position) -> None:
         """Pravý klik, rovnaké položky ako na macOS."""
@@ -2933,7 +2946,7 @@ class Favorites:
 
     @staticmethod
     def encrypt(payload: dict, password: str) -> bytes:
-        """Zašifruje export tak, ako ho číta macOS appka (PBKDF2-HMAC-SHA256 + AES-256-GCM)."""
+        """Zašifruje export tak, aby ho prečítala appka na každom systéme (PBKDF2-HMAC-SHA256 + AES-256-GCM)."""
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
         salt, nonce, iterations = os.urandom(16), os.urandom(12), 600_000
         key = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, iterations, 32)
@@ -3040,7 +3053,7 @@ class Favorites:
 
     @staticmethod
     def decrypt(data: bytes, password: str) -> dict:
-        """Dešifruje export z macOS appky (PBKDF2-HMAC-SHA256 + AES-256-GCM, pozri FavoritesTransfer.swift)."""
+        """Dešifruje export z ktoréhokoľvek systému (PBKDF2-HMAC-SHA256 + AES-256-GCM, pozri FavoritesTransfer.swift)."""
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
         envelope = json.loads(data)
         if envelope.get("format") != "rscommander-favorites" or envelope.get("version") != 1:
@@ -3057,7 +3070,7 @@ class Favorites:
 
     @staticmethod
     def import_file(parent: QWidget) -> None:
-        path, _ = QFileDialog.getOpenFileName(parent, T("Importovať obľúbené z Macu (.rscfav)…"), str(Path.home()),
+        path, _ = QFileDialog.getOpenFileName(parent, T("Importovať obľúbené"), str(Path.home()),
                                               "Rsync Commander (*.rscfav);;*")
         if not path:
             return
@@ -3083,9 +3096,8 @@ class Favorites:
                     continue
                 path_here = raw
             else:
-                # Priečinok z Macu (/Users/meno/...) sa preloží na domovský priečinok tu, ak existuje.
-                match = re.match(r"^/Users/[^/]+(/.*)?$", raw)
-                path_here = home + (match.group(1) or "") if match else raw
+                # Priečinok v domovskom priečinku na inom počítači (macOS, Linux, Windows) sa preloží na ten tu.
+                path_here = local_home_path(raw, home)
                 if not os.path.isdir(path_here):
                     skipped += 1
                     continue
@@ -3094,8 +3106,8 @@ class Favorites:
                 # Port a kľúč patria k serveru; čo už je nastavené tu, sa neprepíše.
                 port, key = item.get("port"), item.get("key")
                 if isinstance(key, str):
-                    # Kľúč z Macu (/Users/meno/.ssh/…) platí len vtedy, ak je ten istý súbor aj tu.
-                    key = re.sub(r"^/Users/[^/]+/", home + "/", key)
+                    # Kľúč z iného počítača (…/.ssh/…) platí len vtedy, ak je ten istý súbor aj tu.
+                    key = local_home_path(key, home)
                     key = key if os.path.isfile(os.path.expanduser(key)) else None
                 Servers.remember(split_remote(raw)[0], port if isinstance(port, int) else None,
                                  key if isinstance(key, str) else None, overwrite=False)

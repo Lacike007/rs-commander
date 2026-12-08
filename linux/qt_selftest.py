@@ -510,6 +510,14 @@ if not WIN:
           and not (old_home / "s/rscommander").exists() and not (old_home / "d/rs-commander").exists(),
           f"prevzatie nastavení a logov spod staršieho mena {moved}")
 
+# Import obľúbených z iného systému: domovský priečinok tam → domovský priečinok tu
+H = "/tmp/domov"
+check([rc.local_home_path(p, H) for p in ("/Users/ja/Documents", "/home/ty/Projekty/a b", "C:\\Users\\on\\Desktop", "C:/Users/on",
+                                           "/Users/ja", "/srv/data", "/Userss/x", "D:\\Data")]
+      == ([H + "/Documents", H + "/Projekty/a b", H + "/Desktop", H, H, "/srv/data", "/Userss/x", "D:\\Data"] if not WIN else
+          [os.path.normpath(H + r) for r in ("/Documents", "/Projekty/a b", "/Desktop", "", "")] + ["/srv/data", "/Userss/x", "D:\\Data"]),
+      "import obľúbených: cesty z macOS, Linuxu aj Windowsu")
+
 # Vlastné volania ssh z okna: argumenty musia k programu doraziť presne (na Windowse cez skript pre pribalený sh)
 tricky = ["cd -- 'a b' && echo \"x\"", "foto[1].jpg", "ž *", "it's", "C:\\cesta s medzerou\\kľúč"]
 plain, folder = rc.exact_command(["ssh", "--", "server", tricky[0]])

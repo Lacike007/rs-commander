@@ -494,6 +494,15 @@ if CommandLine.arguments.contains("--favorites-selftest") {
         if !ok { failed += 1 }
         print(ok ? "ok  " : "FAIL", what)
     }
+    // Export z iného systému: domovský priečinok tam → domovský priečinok tu, iné cesty bez zmeny.
+    let translated = ["/Users/ja/Documents", "/home/ty/Projekty/a b", "C:\\Users\\on\\Desktop", "C:/Users/on", "/srv/data", "/Userss/x"]
+        .map { FavoritesTransfer.localHomePath($0, home: "/H") }
+    check(translated == ["/H/Documents", "/H/Projekty/a b", "/H/Desktop", "/H", "/srv/data", "/Userss/x"],
+          "import z macOS, Linuxu aj Windowsu: \(translated)")
+    let fromLinux = FavoritesTransfer.sanitized(.init(path: "/home/niekto"))
+    check(fromLinux?.path == NSHomeDirectory(), "domovský priečinok z Linuxu sa prevezme ako tunajší: \(fromLinux?.path ?? "nil")")
+    check(FavoritesTransfer.sanitized(.init(path: "/home/niekto/priečinok-ktorý-tu-nie-je-\(UUID().uuidString)")) == nil,
+          "priečinok, ktorý tu nie je, sa nepridá")
     let payload = FavoritesTransfer.Payload(items: [
         .init(path: "/Users/a/Dokumenty", name: "Dokumenty č. 1", color: 3, icon: "⭐️"),
         .init(path: "user@server.example.com:/var/www", name: "Web", port: 2222, key: "~/.ssh/id_ed25519", password: "tajné heslo"),
@@ -525,8 +534,13 @@ if CommandLine.arguments.contains("--favorites-selftest") {
     check(odd == FavoritesTransfer.Item(path: "user@host:/a", icon: "🚀"), "nezmyselné údaje sa zahodia, adresa ostane")
     let quoted = FavoritesTransfer.sanitized(.init(path: "user@host:/a", key: "/k\" -oProxyCommand=\"touch /tmp/x"))
     check(quoted == FavoritesTransfer.Item(path: "user@host:/a"), "cesta ku kľúču s úvodzovkou sa zahodí")
-    let local = FavoritesTransfer.sanitized(.init(path: "/tmp/x/../y", port: 22, key: "/k", password: "p"))
-    check(local == FavoritesTransfer.Item(path: "/tmp/y"), "lokálny priečinok nenesie port, kľúč ani heslo")
+    // Priečinok, ktorý naozaj existuje (import pridá len taký).
+    let real = (NSTemporaryDirectory() as NSString).appendingPathComponent("rsc-fav-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(atPath: real + "/y", withIntermediateDirectories: true)
+    let local = FavoritesTransfer.sanitized(.init(path: real + "/x/../y", port: 22, key: "/k", password: "p"))
+    check(local?.path.hasSuffix("/y") == true && local?.port == nil && local?.key == nil && local?.password == nil,
+          "lokálny priečinok nenesie port, kľúč ani heslo")
+    try? FileManager.default.removeItem(atPath: real)
     print(failed == 0 ? "all passed" : "\(failed) failed")
     exit(failed == 0 ? 0 : 1)
 }

@@ -117,7 +117,22 @@ enum FavoritesTransfer {
 
     /// Položka zo súboru po kontrole; `nil`, ak sa nedá bezpečne prevziať. Súbor je cudzí vstup:
     /// adresa servera musí byť bežný názov, cesta riadna cesta, ostatné v rozumných medziach.
-    static func sanitized(_ item: Item) -> Item? {
+    /// Cesta v domovskom priečinku na inom počítači (`/Users/meno/…` na macOS, `/home/meno/…` na Linuxe,
+    /// `C:\\Users\\meno\\…` na Windowse) preložená na domovský priečinok tu. Iné cesty ostanú tak.
+    static func localHomePath(_ path: String, home: String = NSHomeDirectory()) -> String {
+        let pattern = #"^(?:/Users/[^/]+|/home/[^/]+|[A-Za-z]:[\\/]Users[\\/][^\\/]+)(?=$|[\\/])(.*)$"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: path, range: NSRange(path.startIndex..., in: path)),
+              let rest = Range(match.range(at: 1), in: path) else { return path }
+        return home + path[rest].replacingOccurrences(of: "\\", with: "/")
+    }
+
+    static func sanitized(_ original: Item) -> Item? {
+        // Export môže byť z iného počítača aj systému: priečinky a kľúče v tamojšom domovskom priečinku
+        // sa prekladajú na ten tu.
+        var item = original
+        if !RsyncCommand.isRemote(item.path) { item.path = localHomePath(item.path) }
+        item.key = item.key.map { localHomePath($0) }
         func plain(_ text: String?, limit: Int) -> String? {
             guard let text, !text.isEmpty, text.count <= limit,
                   !text.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7f }) else { return nil }
@@ -127,13 +142,19 @@ enum FavoritesTransfer {
         let remote = RsyncCommand.isRemote(item.path)
         var clean = Item(path: remote ? (RemoteLocation(item.path)?.full ?? item.path)
                                       : URL(fileURLWithPath: item.path).standardizedFileURL.path)
+        // Priečinok, ktorý na tomto počítači nie je (napr. z iného systému), sa nepridá.
+        if !remote, !RsyncCommand.isDirectory(clean.path) { return nil }
         clean.name = plain(item.name, limit: 200)
         clean.color = item.color.flatMap { (1...FavoriteMark.colors.count).contains($0) ? $0 : nil }
         clean.icon = plain(item.icon, limit: 16).map { FavoriteMark.icon(from: $0) }.flatMap { $0.isEmpty ? nil : $0 }
         if remote {
             clean.port = item.port.flatMap { (1...65535).contains($0) ? $0 : nil }
             // Kľúč je cesta k súboru na tomto Macu; nič, čo by ssh vzalo ako prepínač.
-            clean.key = plain(item.key, limit: 1024).flatMap { ($0.hasPrefix("/") || $0.hasPrefix("~/")) && SSH.isSafeKeyPath($0) ? $0 : nil }
+            // Kľúč platí, len ak ten súbor na tomto počítači naozaj je.
+            clean.key = plain(item.key, limit: 1024).flatMap {
+                ($0.hasPrefix("/") || $0.hasPrefix("~/")) && SSH.isSafeKeyPath($0)
+                    && FileManager.default.fileExists(atPath: ($0 as NSString).expandingTildeInPath) ? $0 : nil
+            }
             clean.password = item.password.flatMap { $0.isEmpty || $0.count > 1024 || $0.contains("\n") || $0.contains("\0") ? nil : $0 }
         }
         return clean
