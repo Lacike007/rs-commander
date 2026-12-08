@@ -205,6 +205,10 @@ enum FavoritesTransfer {
         column.alignment = .leading
         column.spacing = 8
         for view in [password, again, note] as [NSView] { view.widthAnchor.constraint(equalToConstant: 340).isActive = true }
+        // Výška sa meria až s poznámkou zalomenou na túto šírku. Inak by vyšla na jeden riadok poznámky,
+        // okno by bolo nižšie a horné pole s heslom by sa pri prvom zobrazení odrezalo.
+        note.preferredMaxLayoutWidth = 340
+        column.layoutSubtreeIfNeeded()
         column.setFrameSize(NSSize(width: 340, height: column.fittingSize.height))
 
         var chosen = ""

@@ -60,6 +60,8 @@ enum Dependencies {
                 : NSFont.systemFont(ofSize: small ? NSFont.smallSystemFontSize : NSFont.systemFontSize)
             if small { field.textColor = .secondaryLabelColor }
             field.isSelectable = selectable
+            // Zalomenie na šírku stĺpca už pri meraní, inak by okno vyšlo nižšie a spodok by sa odrezal.
+            field.preferredMaxLayoutWidth = 420
             return field
         }
         var rows: [[NSView]] = []
@@ -87,6 +89,7 @@ enum Dependencies {
         grid.column(at: 0).width = 20
         grid.column(at: 1).width = 420
         for index in 0..<rows.count { grid.row(at: index).yPlacement = .top }
+        grid.layoutSubtreeIfNeeded()
         grid.setFrameSize(grid.fittingSize)
         alert.accessoryView = grid
         alert.addButton(withTitle: "OK")
