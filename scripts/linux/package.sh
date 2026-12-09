@@ -122,7 +122,8 @@ for tool in bsdtar secret-tool; do
 done
 
 # Odporúčané pomocné nástroje: ponúkne ich doinštalovať (len pri inštalácii z terminálu, so súhlasom).
-# bsdtar = archívy, secret-tool = heslá v peňaženke, 7z = archívy 7z, heif-convert = fotky HEIC, pdfunite = spájanie PDF.
+# bsdtar = archívy, secret-tool = heslá v peňaženke, 7z = archívy 7z, heif-convert = fotky HEIC, pdfunite = spájanie PDF,
+# tesseract = rýchla akcia Rozpoznať text (OCR).
 if [ -t 0 ] && [ "${RSC_NO_TOOLS:-}" != 1 ]; then
     MANAGER="" MISSING=""
     if command -v apt-get > /dev/null; then MANAGER="sudo apt-get install -y"
@@ -130,7 +131,8 @@ if [ -t 0 ] && [ "${RSC_NO_TOOLS:-}" != 1 ]; then
     elif command -v pacman > /dev/null; then MANAGER="sudo pacman -S --needed"
     fi
     for pair in bsdtar:libarchive-tools:bsdtar:libarchive secret-tool:libsecret-tools:libsecret:libsecret \
-                7z:7zip:p7zip-plugins:7zip heif-convert:libheif-examples:libheif-tools:libheif pdfunite:poppler-utils:poppler-utils:poppler; do
+                7z:7zip:p7zip-plugins:7zip heif-convert:libheif-examples:libheif-tools:libheif pdfunite:poppler-utils:poppler-utils:poppler \
+                tesseract:tesseract-ocr:tesseract:tesseract; do
         tool="${pair%%:*}"; rest="${pair#*:}"; apt_pkg="${rest%%:*}"; rest="${rest#*:}"; dnf_pkg="${rest%%:*}"; pacman_pkg="${rest#*:}"
         command -v "$tool" > /dev/null && continue
         case "$MANAGER" in
@@ -216,6 +218,7 @@ Maintainer: Lacike007 <noreply@users.noreply.github.com>
 Installed-Size: $SIZE
 Depends: python3, python3-pyside6.qtcore, python3-pyside6.qtgui, python3-pyside6.qtwidgets, python3-cryptography, rsync, openssh-client, libc6 (>= 2.38), libcurl4t64 | libcurl4, libstdc++6
 Recommends: libarchive-tools, libsecret-tools, 7zip | p7zip-full, gvfs-backends, gvfs-fuse, libheif-examples, poppler-utils
+Suggests: tesseract-ocr, tesseract-ocr-slk
 Replaces: rs-commander
 Conflicts: rs-commander
 Section: utils
