@@ -30,6 +30,7 @@ import threading
 import time
 import uuid
 import unicodedata
+import zipfile
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
@@ -486,6 +487,7 @@ EN = {
     "Odobrať": "Remove", "Hore": "Up", "Dole": "Down", "Zavrieť": "Close",
     "Pomoc": "Help", "O úroveň vyššie": "Up one level", "Obnoviť": "Refresh", "Vymeniť panely": "Swap panes",
     "Rýchle akcie": "Quick Actions", "Konvertovať obrázky (%d)…": "Convert Images (%d)…",
+    "Zbaliť do ZIP": "Compress to ZIP", "Zbaliť do ZIP (%d)": "Compress to ZIP (%d)", "Archív": "Archive",
     "Konvertovať obrázok…": "Convert Image…", "Konvertovať obrázok": "Convert Image",
     "Konvertovať %d obrázkov": "Convert %d Images", "Vytvoriť PDF z %d súborov": "Create PDF from %d Files",
     "Na prevod dokumentov do PDF treba LibreOffice (z balíkov systému, Flatpak, Snap alebo AppImage).":
@@ -1388,6 +1390,39 @@ def rotate_images(paths: list[str], degrees: int) -> list[str]:
         elif not image.save(path):
             raise RuntimeError(T("„%s“ sa nepodarilo previesť.") % os.path.basename(path))
     return paths
+
+
+def make_zip(paths: list[str]) -> str:
+    """Zbalí súbory a priečinky do ZIP vedľa nich ako na macOS: jedna položka → „meno.zip“, viac → „Archív.zip“.
+    Mená idú v UTF-8, odkazy sa uložia ako odkazy (na Windowse sa nasledujú), skryté súbory sa balia tiež."""
+    folder = os.path.dirname(paths[0])
+    names = [os.path.basename(p) for p in paths]
+    target = free_path(folder, names[0] if len(names) == 1 else T("Archív"), "zip")
+    temp = target + ".rsc-tmp"
+
+    def add(archive: zipfile.ZipFile, path: str, name: str) -> None:
+        if os.path.islink(path) and not ON_WINDOWS:
+            info = zipfile.ZipInfo(name, time.localtime(os.lstat(path).st_mtime)[:6])
+            info.create_system = 3
+            info.external_attr = (stat.S_IFLNK | 0o777) << 16
+            archive.writestr(info, os.readlink(path))
+        elif os.path.isdir(path):
+            archive.write(path, name)
+            for entry in sorted(os.listdir(path)):
+                add(archive, os.path.join(path, entry), name + "/" + entry)
+        else:
+            archive.write(path, name)
+
+    try:
+        with zipfile.ZipFile(temp, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as archive:
+            for path, name in zip(paths, names):
+                add(archive, path, name)
+        os.replace(temp, target)
+    except BaseException:
+        if os.path.exists(temp):
+            os.remove(temp)
+        raise
+    return target
 
 
 def make_pdf(paths: list[str]) -> str:
@@ -3317,8 +3352,14 @@ class Pane(QWidget):
         files = [e.path for e in rows if not e.is_dir]
         images = [p for p in files if is_image(p)]
         pdf_sources = [p for p in files if is_image(p) or is_pdf(p) or is_office(p)]
-        if self.plain and pdf_sources:
+        if self.plain and rows:
             quick = menu.addMenu(T("Rýchle akcie"))
+            every = [e.path for e in rows]
+            quick.addAction(T("Zbaliť do ZIP (%d)") % len(every) if len(every) > 1 else T("Zbaliť do ZIP")) \
+                .triggered.connect(lambda _=False: self.run_quick(lambda: [make_zip(every)]))
+            if pdf_sources:
+                quick.addSeparator()
+        if self.plain and pdf_sources:
             if images:
                 action = quick.addAction(T("Konvertovať obrázky (%d)…") % len(images) if len(images) > 1 else T("Konvertovať obrázok…"))
                 action.triggered.connect(lambda _=False: self.quick_convert(images))

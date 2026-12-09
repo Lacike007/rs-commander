@@ -1139,6 +1139,23 @@ check(open(joined, "rb").read(5) == b"%PDF-" and os.path.basename(joined) == "fo
 if shutil.which("pdfunite") or shutil.which("qpdf"):
     mixed = rc.make_pdf([single[0], made[0]])
     check(open(mixed, "rb").read(5) == b"%PDF-", "spojenie PDF a obrázka")
+# Zbaliť do ZIP: jedna položka → „meno.zip“, viac → „Archív.zip“, priečinok aj s obsahom a menami s diakritikou
+import zipfile  # noqa: E402
+packed = pics / "Fotky á"
+(packed / "prázdny").mkdir(parents=True)
+(packed / "žltý.txt").write_text("ahoj")
+one = rc.make_zip([str(packed)])
+with zipfile.ZipFile(one) as archive:
+    listed = archive.namelist()
+check(os.path.basename(one) == "Fotky á.zip" and "Fotky á/žltý.txt" in listed and "Fotky á/prázdny/" in listed,
+      "ZIP z priečinka")
+two = rc.make_zip([str(packed), str(pics / "fotka č. 1.png")])
+with zipfile.ZipFile(two) as archive:
+    check(os.path.basename(two) == rc.T("Archív") + ".zip" and "fotka č. 1.png" in archive.namelist()
+          and archive.read("Fotky á/žltý.txt") == b"ahoj", "ZIP z viacerých položiek")
+shutil.rmtree(packed)
+os.remove(one)
+os.remove(two)
 dialog = rc.ConvertDialog(window, 2)
 dialog.format.setCurrentIndex(dialog.format.findData("png"))
 check(not dialog.slider.isEnabled(), "okno konverzie: pri PNG sa kvalita nenastavuje")

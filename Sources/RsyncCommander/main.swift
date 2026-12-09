@@ -455,6 +455,24 @@ func imageSelfTest() -> Bool {
     try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: source))
     check(QuickActions.isImage(source) && !QuickActions.isImage(folder + "/a.txt"), "rozpoznanie obrázka")
     do {
+        // ZIP: jedna položka → „meno.zip“, viac → „Archív.zip“, mená s diakritikou, priečinok aj s obsahom.
+        let sub = (folder as NSString).appendingPathComponent("Fotky á")
+        try FileManager.default.createDirectory(atPath: sub, withIntermediateDirectories: true)
+        try "ahoj".write(toFile: sub + "/žltý.txt", atomically: true, encoding: .utf8)
+        let one = try QuickActions.makeZip([sub])
+        check((one as NSString).lastPathComponent == "Fotky á.zip", "ZIP z priečinka: meno")
+        let listing = ArchiveReader.run("/usr/bin/tar", ["-tf", one]).output
+        let names = String(decoding: listing, as: UTF8.self).split(separator: "\n").map(String.init)
+        check(names.contains("Fotky á/žltý.txt") && !names.contains { $0.contains("._") }, "ZIP z priečinka: obsah bez ._ súborov")
+        let two = try QuickActions.makeZip([sub, source])
+        check((two as NSString).lastPathComponent == L("Archív") + ".zip", "ZIP z viacerých položiek")
+        try FileManager.default.removeItem(atPath: one)
+        try FileManager.default.removeItem(atPath: two)
+        try FileManager.default.removeItem(atPath: sub)
+    } catch {
+        check(false, "ZIP: \(error.localizedDescription)")
+    }
+    do {
         let made = try QuickActions.convert([source], to: .jpeg)
         check(made.map { ($0 as NSString).lastPathComponent } == ["fotka č. 1.jpg"], "PNG → JPEG")
         let again = try QuickActions.convert([source], to: .jpeg)

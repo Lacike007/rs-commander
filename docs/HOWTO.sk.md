@@ -347,11 +347,15 @@ označených súboroch sa otvoria všetky (najviac 20 naraz).
 
 Všetky tri možnosti sú aj v menu po pravom kliku.
 
-## Konvertovať obrázok, otočiť ho alebo vytvoriť PDF
+## Zbaliť do ZIP, konvertovať obrázok, otočiť ho alebo vytvoriť PDF
 
-Ako *Rýchle akcie* vo Finderi: označte obrázky (napríklad fotky HEIC z iPhonu) → pravý klik →
+Ako *Rýchle akcie* vo Finderi: označte súbory alebo priečinky (napríklad fotky HEIC z iPhonu) → pravý klik →
 **Rýchle akcie**:
 
+- **Zbaliť do ZIP** zbalí označené súbory a priečinky (aj s obsahom) do ZIP vedľa nich: jedna
+  položka dá „meno.zip“, viac položiek „Archív.zip“; ak taký už je, dostane číslo („Archív 2.zip“).
+  Mená s diakritikou sa uložia v UTF-8, takže ich správne rozbalí Windows, Linux aj macOS; súbory
+  `._meno` ani priečinok `__MACOSX` sa nepribalia. Funguje na každom systéme bez inštalácie.
 - **Konvertovať obrázok…** otvorí okno s voľbou formátu (JPEG, PNG, HEIC, TIFF, PDF), kvality
   (posuvník 10–100 % pre JPEG a HEIC; 85 % je bežná kvalita, pod 70 % už môže byť vidieť straty)
   a veľkosti (pôvodná alebo najviac 3000 / 1600 / 800 px na dlhšej strane; menší obrázok sa
@@ -366,7 +370,7 @@ Ako *Rýchle akcie* vo Finderi: označte obrázky (napríklad fotky HEIC z iPhon
   WPS Office a ONLYOFFICE bez okna prevádzať nevedia, preto sa nepoužívajú.
 - **Otočiť doľava / doprava** otočí obrázky priamo (ako vo Finderi).
 
-Nové súbory sa po dokončení v paneli označia. Konvertuje systémový nástroj `sips`, nič netreba
+Nové súbory sa po dokončení v paneli označia (ZIP, PDF aj skonvertované obrázky). Konvertuje systémový nástroj `sips`, nič netreba
 inštalovať.
 
 ## Upraviť súbor v editore

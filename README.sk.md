@@ -361,7 +361,7 @@ Okno je rozložené ako na macOS:
 - prenosy naraz alebo vo fronte, okno Prenosy s limitom rýchlosti pri každej úlohe, uložené úlohy
 - archívy ako priečinky, ťahanie myšou medzi panelmi aj do Dolphinu, schránka, kôš s vysypaním
 - úprava súborov na serveri, hľadanie súborov, hromadné premenovanie, veľkosti priečinkov
-- rýchle akcie s obrázkami (konverzia s voľbou kvality a veľkosti, PDF, otočenie), prenos cez SSH na server bez rsyncu
+- rýchle akcie: zbaliť do ZIP, konverzia obrázkov s voľbou kvality a veľkosti, PDF, otočenie, prenos cez SSH na server bez rsyncu
 - dialóg Pripojiť (SSH s portom a kľúčom; SMB, AFP a NFS cez `gio`), import z FileZilly
 - obľúbené s farbami a ikonami, export a import `.rscfav` (ten istý súbor ako na macOS)
 - heslá k serverom v peňaženke systému (KWallet, GNOME Keyring cez `secret-tool`)

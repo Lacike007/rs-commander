@@ -1716,12 +1716,12 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
 
     // MARK: - Rýchle akcie (obrázky)
 
-    /// Podmenu ako „Rýchle akcie“ vo Finderi; nil, keď medzi označenými nie je obrázok, PDF ani dokument.
+    /// Podmenu ako „Rýchle akcie“ vo Finderi; nil, keď nie je nič označené.
     private func quickActionsMenu(_ selected: [FileEntry]) -> NSMenu? {
+        guard !selected.isEmpty else { return nil }
         let files = selected.filter { !$0.isDirectory }.map { $0.path }
         let images = files.filter { QuickActions.isImage($0) && !QuickActions.isPDF($0) }
         let pdfSources = files.filter { QuickActions.isImage($0) || QuickActions.isPDF($0) || QuickActions.isOffice($0) }
-        guard !pdfSources.isEmpty else { return nil }
         let menu = NSMenu()
         menu.autoenablesItems = false
         func add(_ title: String, _ action: Selector, _ object: Any?, enabled: Bool = true, to target: NSMenu) {
@@ -1731,16 +1731,21 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
             item.isEnabled = enabled
             target.addItem(item)
         }
+        add(selected.count > 1 ? L("Zbaliť do ZIP (\(selected.count))") : L("Zbaliť do ZIP"),
+            #selector(quickZip(_:)), selected.map { $0.path }, to: menu)
+        if !pdfSources.isEmpty { menu.addItem(.separator()) }
         if !images.isEmpty {
             add(images.count > 1 ? L("Konvertovať obrázky (\(images.count))…") : L("Konvertovať obrázok…"),
                 #selector(quickConvert(_:)), images, to: menu)
         }
-        // Dokumenty bez LibreOffice: položka je zošednutá a v zátvorke hovorí, čo treba doinštalovať.
-        let needsOffice = pdfSources.contains(where: QuickActions.isOffice) && QuickActions.officeTool() == nil
-        add((pdfSources.count > 1 ? L("Vytvoriť PDF z \(pdfSources.count) súborov") : L("Vytvoriť PDF"))
-            + (needsOffice ? " " + L("(treba LibreOffice)") : ""),
-            #selector(quickMakePDF(_:)), pdfSources,
-            enabled: !needsOffice && !(pdfSources.count == 1 && QuickActions.isPDF(pdfSources[0])), to: menu)
+        if !pdfSources.isEmpty {
+            // Dokumenty bez LibreOffice: položka je zošednutá a v zátvorke hovorí, čo treba doinštalovať.
+            let needsOffice = pdfSources.contains(where: QuickActions.isOffice) && QuickActions.officeTool() == nil
+            add((pdfSources.count > 1 ? L("Vytvoriť PDF z \(pdfSources.count) súborov") : L("Vytvoriť PDF"))
+                + (needsOffice ? " " + L("(treba LibreOffice)") : ""),
+                #selector(quickMakePDF(_:)), pdfSources,
+                enabled: !needsOffice && !(pdfSources.count == 1 && QuickActions.isPDF(pdfSources[0])), to: menu)
+        }
         if !images.isEmpty {
             menu.addItem(.separator())
             add(L("Otočiť doľava"), #selector(quickRotate(_:)), (QuickActions.Rotation.left, images), to: menu)
@@ -1754,6 +1759,11 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
         QuickActions.askOptions(count: paths.count, window: window) { [weak self] options in
             self?.runQuickAction { try QuickActions.convert(paths, options) }
         }
+    }
+
+    @objc private func quickZip(_ sender: NSMenuItem) {
+        guard let paths = sender.representedObject as? [String] else { return }
+        runQuickAction { [try QuickActions.makeZip(paths)] }
     }
 
     @objc private func quickMakePDF(_ sender: NSMenuItem) {

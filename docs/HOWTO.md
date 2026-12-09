@@ -356,11 +356,16 @@ files selected, all of them open (at most 20 at once).
 
 All three are also in the right-click menu.
 
-## Convert an image, rotate it or create a PDF
+## Compress to ZIP, convert an image, rotate it or create a PDF
 
-Like *Quick Actions* in Finder: select images (for example HEIC photos from an iPhone) → right-click →
+Like *Quick Actions* in Finder: select files or folders (for example HEIC photos from an iPhone) → right-click →
 **Quick Actions**:
 
+- **Compress to ZIP** packs the selected files and folders (with their contents) into a ZIP next to
+  them: one item gives "name.zip", several give "Archive.zip"; if one already exists, it gets a
+  number ("Archive 2.zip"). Names with accents are stored as UTF-8, so Windows, Linux and macOS
+  unpack them correctly; no `._name` files or `__MACOSX` folder are added. Works on every system
+  without installing anything.
 - **Convert Image…** opens a window with the format (JPEG, PNG, HEIC, TIFF, PDF), the quality
   (a 10–100 % slider for JPEG and HEIC; 85 % is normal quality, below 70 % the loss may show) and the
   size (original, or at most 3000 / 1600 / 800 px on the longer side; smaller images are not
@@ -375,7 +380,7 @@ Like *Quick Actions* in Finder: select images (for example HEIC photos from an i
   ONLYOFFICE cannot convert without a window, so they are not used.
 - **Rotate Left / Right** rotates the images in place (as in Finder).
 
-The new files are selected in the pane when done. The conversion uses the system tool `sips`;
+The new files (ZIP, PDF or converted images) are selected in the pane when done. The conversion uses the system tool `sips`;
 nothing needs to be installed.
 
 ## Edit a file in an editor
