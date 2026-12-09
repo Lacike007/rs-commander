@@ -1474,6 +1474,8 @@ space_dir = base / "miesto"
 (space_dir / "veľký priečinok").mkdir(parents=True)
 (space_dir / "veľký priečinok" / "a.bin").write_bytes(b"\0" * 300_000)
 (space_dir / "Rock'n roll.txt").write_bytes(b"x" * 50_000)
+if not WIN:
+    (space_dir / "zly\n999999\tD\t..\nx").write_bytes(b"x")  # nesmie podvrhnúť riadok s „..“
 total, items = rc.SpaceUsage.local(str(space_dir))
 check([(n, d) for n, _, d in items] == [("veľký priečinok", True), ("Rock'n roll.txt", False)] and total >= 350_000,
       f"čo zaberá miesto {items} {total}")

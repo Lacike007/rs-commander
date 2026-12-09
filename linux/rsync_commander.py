@@ -8502,27 +8502,33 @@ class Duplicates:
 class SpaceUsage:
     """„Čo zaberá miesto“: veľkosť každej položky priečinka cez du (aj na serveri cez SSH), na Windowse
     vlastným prechodom. To isté ako SpaceUsage.swift na macOS."""
-    SEPARATOR = "@@rsc-dirs@@"
-
     @staticmethod
     def command(folder: str) -> str:
-        """Príkaz pre shell (Linux, macOS, server): du každej položky (-x: nie do iných diskov) a zoznam podpriečinkov."""
+        """Príkaz pre shell (Linux, macOS, server): pre každú položku riadok „kB<TAB>D|F<TAB>názov“. Názvy s novým
+        riadkom sa vynechajú – inak by sa nimi dal podvrhnúť riadok (napr. s názvom „..“) a Do koša by mierilo inam."""
         quoted = shlex.quote(folder or ".")
-        return (f"cd -- {quoted} || exit 1; du -sk -x -- * .[!.]* ..?* 2>/dev/null; echo {SpaceUsage.SEPARATOR}; "
-                "find . -mindepth 1 -maxdepth 1 -type d 2>/dev/null")
+        return (f"cd -- {quoted} || exit 1; nl='\n'; for f in * .[!.]* ..?*; do "
+                'case $f in *"$nl"*) continue;; esac; { [ -e "$f" ] || [ -L "$f" ]; } || continue; '
+                't=F; [ -d "$f" ] && [ ! -L "$f" ] && t=D; s=$(du -sk -x -- "$f" 2>/dev/null | cut -f1); '
+                "printf '%s\\t%s\\t%s\\n' \"${s:-0}\" \"$t\" \"$f\"; done")
+
+    @staticmethod
+    def plain_name(name: str) -> bool:
+        """Obyčajný názov položky v priečinku: nie prázdny, „.“, „..“, bez lomky a nového riadku."""
+        return bool(name) and name not in (".", "..") and not any(c in name for c in "/\n\0") and not (ON_WINDOWS and "\\" in name)
 
     @staticmethod
     def parse(output: str) -> tuple[int, list[tuple[str, int, bool]]]:
         """(celkom, [(názov, bajty, je priečinok)] od najväčšej) z výstupu príkazu command."""
-        head, _, tail = output.partition(SpaceUsage.SEPARATOR)
-        folders = {os.path.basename(line.rstrip("/")) for line in tail.splitlines() if line.strip()}
-        items = []
-        for line in head.splitlines():
-            size, tab, path = line.partition("\t")
-            if not tab or not size.strip().isdigit():
+        items, seen = [], set()
+        for line in output.splitlines():
+            fields = line.split("\t", 2)
+            if len(fields) != 3 or not fields[0].isdigit() or fields[1] not in ("D", "F"):
                 continue
-            name = os.path.basename(path.rstrip("/")) or path
-            items.append((name, int(size) * 1024, name in folders))
+            if not SpaceUsage.plain_name(fields[2]) or fields[2] in seen:
+                continue
+            seen.add(fields[2])
+            items.append((fields[2], int(fields[0]) * 1024, fields[1] == "D"))
         items.sort(key=lambda i: (-i[1], i[0]))
         return sum(i[1] for i in items), items
 
@@ -8551,7 +8557,7 @@ class SpaceUsage:
     def local(folder: str, cancelled=lambda: False) -> tuple[int, list[tuple[str, int, bool]]]:
         if not ON_WINDOWS:
             done = subprocess.run(["/bin/sh", "-c", SpaceUsage.command(folder)], capture_output=True, timeout=3600)
-            return SpaceUsage.parse(done.stdout.decode("utf-8", "replace"))
+            return SpaceUsage.parse(done.stdout.decode("utf-8", "surrogateescape"))
         items = []
         try:
             entries = list(os.scandir(folder))
@@ -8713,7 +8719,7 @@ class SpaceDialog(QDialog):
             self.accept()
 
     def trash(self) -> None:
-        chosen = self.selected()
+        chosen = [c for c in self.selected() if SpaceUsage.plain_name(c[0])]
         if not chosen or is_remote(self.folder):
             return
         size = sum(c[1] for c in chosen)

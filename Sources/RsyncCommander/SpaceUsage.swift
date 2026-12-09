@@ -10,37 +10,36 @@ enum SpaceUsage {
         var isDirectory: Bool
     }
 
-    static let separator = "@@rsc-dirs@@"
-
-    /// Príkaz pre shell (lokálny aj na serveri, macOS aj Linux): du každej položky priečinka a zoznam podpriečinkov.
-    /// -x: nejde do iných diskov pripojených vnútri; chyby (bez práv, nezhodný vzor) sa zahodia.
+    /// Príkaz pre shell (lokálny aj na serveri, macOS aj Linux): pre každú položku priečinka riadok
+    /// „kB<TAB>D|F<TAB>názov“. Názvy s novým riadkom sa vynechajú – inak by sa nimi dal podvrhnúť riadok
+    /// (napr. s názvom „..“) a Presunúť do koša by mierilo inam. -x: nejde do iných diskov pripojených vnútri.
     static func command(_ folder: String) -> String {
         let quoted = SSH.quote(folder.isEmpty ? "." : folder)
-        return "cd -- \(quoted) || exit 1; du -sk -x -- * .[!.]* ..?* 2>/dev/null; echo \(separator); "
-            + "find . -mindepth 1 -maxdepth 1 -type d 2>/dev/null"
+        return L("cd -- \(quoted) || exit 1; nl='\n'; for f in * .[!.]* ..?*; do ")
+            + L("case $f in *\"$nl\"*) continue;; esac; { [ -e \"$f\" ] || [ -L \"$f\" ]; } || continue; ")
+            + L("t=F; [ -d \"$f\" ] && [ ! -L \"$f\" ] && t=D; s=$(du -sk -x -- \"$f\" 2>/dev/null | cut -f1); ")
+            + L("printf '%s\\t%s\\t%s\\n' \"${s:-0}\" \"$t\" \"$f\"; done")
     }
 
-    /// Položky z výstupu príkazu `command`: (celkom, položky od najväčšej).
+    /// Položky z výstupu príkazu `command`: (celkom, položky od najväčšej). Názov musí byť obyčajná položka priečinka.
     static func parse(_ output: String) -> (total: Int64, items: [Item]) {
-        let parts = output.components(separatedBy: separator)
-        let directories = Set((parts.count > 1 ? parts[1] : "").split(separator: "\n").map { name(String($0)) })
         var items: [Item] = []
-        for line in parts[0].split(separator: "\n", omittingEmptySubsequences: true) {
-            guard let tab = line.firstIndex(of: "\t"), let kilobytes = Int64(line[..<tab].trimmingCharacters(in: .whitespaces)) else { continue }
-            let itemName = name(String(line[line.index(after: tab)...]))
-            items.append(Item(name: itemName, size: kilobytes * 1024, isDirectory: directories.contains(itemName)))
+        var seen = Set<String>()
+        for line in output.split(separator: "\n", omittingEmptySubsequences: true) {
+            let fields = line.split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false)
+            guard fields.count == 3, let kilobytes = Int64(fields[0]), fields[1] == "D" || fields[1] == "F" else { continue }
+            let itemName = String(fields[2])
+            guard isPlainName(itemName), seen.insert(itemName).inserted else { continue }
+            items.append(Item(name: itemName, size: kilobytes * 1024, isDirectory: fields[1] == "D"))
         }
         let total = items.reduce(Int64(0)) { $0 + $1.size }
         return (total, items.sorted { $0.size != $1.size ? $0.size > $1.size : $0.name < $1.name })
     }
 
-    private static func trimmed(_ path: String) -> String {
-        var path = path
-        while path.count > 1 && path.hasSuffix("/") { path.removeLast() }
-        return path
+    /// Obyčajný názov položky v priečinku: nie prázdny, „.“, „..“, bez lomky a nového riadku.
+    static func isPlainName(_ name: String) -> Bool {
+        !name.isEmpty && name != "." && name != ".." && !name.contains("/") && !name.contains("\n") && !name.contains("\0")
     }
-
-    private static func name(_ path: String) -> String { (trimmed(path) as NSString).lastPathComponent }
 }
 
 #if canImport(AppKit)
@@ -250,7 +249,7 @@ final class SpaceUsageController: NSObject, NSTableViewDataSource, NSTableViewDe
     }
 
     @objc private func trashTapped() {
-        let chosen = selectedItems
+        let chosen = selectedItems.filter { SpaceUsage.isPlainName($0.name) }
         guard remote == nil, !chosen.isEmpty else { return }
         let size = chosen.reduce(Int64(0)) { $0 + $1.size }
         let alert = NSAlert()

@@ -383,6 +383,8 @@ if CommandLine.arguments.contains("--tools-selftest") {
     try? FileManager.default.createDirectory(at: spaceDir.appendingPathComponent("veľký priečinok"), withIntermediateDirectories: true)
     try? Data(count: 300_000).write(to: spaceDir.appendingPathComponent("veľký priečinok/a.bin"))
     try? Data(count: 50_000).write(to: spaceDir.appendingPathComponent("Rock'n roll.txt"))
+    // Názov s novým riadkom nesmie podvrhnúť riadok (napr. „..“ – Do koša by mierilo na nadradený priečinok).
+    try? Data(count: 10).write(to: spaceDir.appendingPathComponent("zly\n999999\tD\t..\nx"))
     let du = Process()
     du.executableURL = URL(fileURLWithPath: "/bin/sh")
     du.arguments = ["-c", SpaceUsage.command(spaceDir.path)]
