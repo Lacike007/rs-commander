@@ -547,6 +547,15 @@ Bežne beží každý prenos hneď, aj viac naraz. V **Nastaveniach** sa dá zap
 **Prenosy spúšťať po jednom (fronta)**: nový prenos potom čaká, kým dobehne predošlý.
 Čakajúci prenos spustíte hneď cez *Ďalšie možnosti* (⋯) v okne Prenosy → **Spustiť hneď**.
 
+## Namiesto Findera (macOS)
+
+**Nastavenia → „Ukázať vo Finderi“ otvárať v Rsync Commanderi**: keď v inej aplikácii zvolíte
+*Ukázať vo Finderi* (napríklad pri stiahnutom súbore v prehliadači), otvorí sa jeho priečinok
+v paneli Rsync Commandera a súbor v ňom bude označený. Priečinok pustený na ikonu appky
+v Docku sa otvorí rovno v paneli. Vo Finderi samotnom sa priečinky otvárajú ďalej vo Finderi
+a `open priečinok` v Termináli ich tiež pošle Finderu – macOS pre priečinky inú appku nastaviť
+nedovolí; v Termináli použite `open -a "Rsync Commander" priečinok`. Vypnutím sa vráti Finder.
+
 ## Svetlý a tmavý vzhľad
 
 **Nastavenia → Vzhľad**: *Podľa systému*, *Svetlý* alebo *Tmavý*.

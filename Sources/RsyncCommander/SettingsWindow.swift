@@ -15,6 +15,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let updateToggle = NSButton(checkboxWithTitle: L("Raz denne skontrolovať, či vyšla nová verzia"), target: nil, action: nil)
     private let toolsButton = NSButton(title: L("Pomocné nástroje…"), target: nil, action: nil)
     private let queueToggle = NSButton(checkboxWithTitle: L("Prenosy spúšťať po jednom (fronta)"), target: nil, action: nil)
+    private let folderToggle = NSButton(checkboxWithTitle: L("„Ukázať vo Finderi“ otvárať v Rsync Commanderi"), target: nil, action: nil)
     private let appearances = ["system", "light", "dark"]
     private let themePopup = NSPopUpButton()
     private var themeIDs: [String] = []
@@ -107,6 +108,11 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         confirmToggle.state = Preferences.confirmPasswordUse ? .on : .off
         confirmToggle.toolTip = L("Heslo k serveru uložené v Kľúčenke appka použije až po potvrdení odtlačkom alebo heslom k Macu – pri každom novom spojení so serverom. Chráni pred tým, kto si sadne k odomknutému Macu.")
 
+        folderToggle.target = self
+        folderToggle.action = #selector(folderToggled)
+        folderToggle.state = FolderHandler.isDefault ? .on : .off
+        folderToggle.toolTip = L("„Ukázať vo Finderi“ v iných aplikáciách (napr. stiahnuté súbory v prehliadači) otvorí priečinok v paneli tejto appky a položku v ňom označí. Vo Finderi samotnom sa priečinky otvárajú ďalej vo Finderi a príkaz open v Termináli ich tiež pošle Finderu – macOS iné nastavenie pre priečinky nedovolí. Vypnutím sa vráti Finder.")
+
         updateToggle.target = self
         updateToggle.action = #selector(updateToggled)
         updateToggle.state = Preferences.checkForUpdates ? .on : .off
@@ -150,7 +156,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         version.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
         version.textColor = .secondaryLabelColor
         version.isSelectable = true
-        let column = NSStackView(views: [iconToggle, note, languageRow, appearanceRow, themeRow, customBox, editorRow, recentRow, overwriteToggle, queueToggle, confirmToggle, updateToggle, toolsButton, version])
+        let column = NSStackView(views: [iconToggle, note, languageRow, appearanceRow, themeRow, customBox, editorRow, recentRow, overwriteToggle, queueToggle, folderToggle, confirmToggle, updateToggle, toolsButton, version])
         column.orientation = .vertical
         column.alignment = .leading
         column.spacing = 10
@@ -275,6 +281,22 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         Dependencies.show()
     }
 
+    @objc private func folderToggled() {
+        let wanted = folderToggle.state == .on
+        FolderHandler.set(wanted) { [weak self] ok in
+            guard let self else { return }
+            self.folderToggle.state = FolderHandler.isDefault ? .on : .off
+            if !ok {
+                let alert = NSAlert()
+                alert.alertStyle = .warning
+                alert.messageText = L("Nastavenie sa nepodarilo zmeniť")
+                alert.informativeText = L("macOS zmenu neprijal.")
+                alert.addButton(withTitle: "OK")
+                _ = alert.runKeyed()
+            }
+        }
+    }
+
     @objc private func updateToggled() {
         Preferences.checkForUpdates = updateToggle.state == .on
     }
@@ -296,6 +318,28 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         onClose?()
+    }
+}
+/// Táto appka namiesto Findera: „Ukázať vo Finderi“ v iných aplikáciách (globálne nastavenie NSFileViewer,
+/// ktoré AppKit číta pri každom takom príkaze) a kde to macOS dovolí aj predvolená appka pre priečinky.
+/// macOS 14 a novší zmenu pre priečinky odmieta (vyhradil ich Finderu); vtedy ostáva len prvá časť.
+enum FolderHandler {
+    private static let key = "NSFileViewer" as CFString
+
+    static var isDefault: Bool {
+        (CFPreferencesCopyValue(key, kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? String)
+            == Bundle.main.bundleIdentifier
+    }
+
+    static func set(_ on: Bool, completion: @escaping (Bool) -> Void) {
+        let value: CFString? = on ? Bundle.main.bundleIdentifier as CFString? : nil
+        CFPreferencesSetValue(key, value, kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        let saved = CFPreferencesSynchronize(kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        let app = on ? Bundle.main.bundleURL : URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")
+        // Pokus o predvolenú appku pre priečinky; jeho chyba nevadí (novšie macOS ho odmietnu).
+        NSWorkspace.shared.setDefaultApplication(at: app, toOpen: .folder) { _ in
+            DispatchQueue.main.async { completion(saved && isDefault == on) }
+        }
     }
 }
 #endif

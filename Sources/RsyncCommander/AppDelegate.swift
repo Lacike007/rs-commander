@@ -21,6 +21,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     // MARK: - Životný cyklus
 
+    /// „Ukázať vo Finderi“ z iných aplikácií, keď je appka nastavená ako prehliadač súborov (NSFileViewer):
+    /// AppKit pošle udalosť „ukáž položky“ (misc/mvis) – otvorí sa ich priečinok s položkami označenými.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(revealEvent(_:reply:)),
+                                                     forEventClass: AEEventClass(kAEMiscStandards), andEventID: AEEventID(kAEMakeObjectsVisible))
+    }
+
+    @objc private func revealEvent(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
+        guard let direct = event.paramDescriptor(forKeyword: keyDirectObject) else { return }
+        var paths: [String] = []
+        let items = direct.numberOfItems > 0 ? (1...direct.numberOfItems).compactMap { direct.atIndex($0) } : [direct]
+        for item in items {
+            if let url = item.coerce(toDescriptorType: typeFileURL)?.fileURLValue { paths.append(url.path) }
+        }
+        if !paths.isEmpty { openCommander(mode: nil, sources: paths) }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         Preferences.applyAppearance()
         _ = RsyncTool.current // zistíme rsync hneď, skôr než sa začne čokoľvek asynchrónne
@@ -166,9 +183,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     /// Súbory pustené na appku alebo `open -a "Rsync Commander" <cesty>`.
+    /// Jeden priečinok (napr. keď je appka predvolená na otváranie priečinkov) sa otvorí v paneli,
+    /// inak sa položky označia v ich priečinku.
     func application(_ application: NSApplication, open urls: [URL]) {
         let paths = urls.filter { $0.isFileURL }.map { $0.path }
-        if !paths.isEmpty { openCommander(mode: nil, sources: paths) }
+        guard !paths.isEmpty else { return }
+        if paths.count == 1, let values = try? URL(fileURLWithPath: paths[0]).resourceValues(forKeys: [.isDirectoryKey, .isPackageKey]),
+           values.isDirectory == true, values.isPackage != true {
+            openCommander(mode: nil, sources: [], folder: paths[0])
+        } else {
+            openCommander(mode: nil, sources: paths)
+        }
     }
 
     // MARK: - Služba Findera (kontextové menu)
@@ -194,7 +219,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         return false
     }
 
-    private func openCommander(mode: JobMode?, sources: [String]) {
+    private func openCommander(mode: JobMode?, sources: [String], folder: String? = nil) {
         if commander == nil {
             let controller = CommanderWindowController()
             controller.onStart = { [weak self] options in self?.confirmAndStart(options) ?? false }
@@ -206,7 +231,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                 controller.follow(job)
             }
         }
-        commander?.show(sources: sources, mode: mode)
+        commander?.show(sources: sources, mode: mode, folder: folder)
     }
 
     /// Pri deštruktívnych režimoch sa najprv opýta. Vráti true, ak sa úloha spustila.

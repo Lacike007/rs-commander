@@ -325,9 +325,12 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
 
     // MARK: - Zobrazenie
 
-    /// Ukáže okno. Ak prišli položky z Findera, otvorí ich priečinok v ľavom paneli a označí ich.
-    func show(sources: [String], mode: JobMode?) {
-        if let first = sources.first {
+    /// Ukáže okno. Ak prišli položky z Findera, otvorí ich priečinok v ľavom paneli a označí ich;
+    /// `folder` sa otvorí v aktívnom paneli (appka ako predvolená na otváranie priečinkov).
+    func show(sources: [String], mode: JobMode?, folder: String? = nil) {
+        if let folder {
+            active.navigate(to: folder)
+        } else if let first = sources.first {
             let parent = (first as NSString).deletingLastPathComponent
             let names = Set(sources.filter { ($0 as NSString).deletingLastPathComponent == parent }
                 .map { ($0 as NSString).lastPathComponent })

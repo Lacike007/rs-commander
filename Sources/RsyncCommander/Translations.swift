@@ -1391,6 +1391,14 @@ enum Translations {
             "Dry run: nothing was transferred.\n",
         "Prenos cez SSH sa nepodarilo spustiť: %@":
             "The transfer over SSH could not start: %@",
+        "„Ukázať vo Finderi“ otvárať v Rsync Commanderi":
+            "Open “Show in Finder” in Rsync Commander",
+        "„Ukázať vo Finderi“ v iných aplikáciách (napr. stiahnuté súbory v prehliadači) otvorí priečinok v paneli tejto appky a položku v ňom označí. Vo Finderi samotnom sa priečinky otvárajú ďalej vo Finderi a príkaz open v Termináli ich tiež pošle Finderu – macOS iné nastavenie pre priečinky nedovolí. Vypnutím sa vráti Finder.":
+            "“Show in Finder” in other apps (such as downloads in a browser) opens the folder in a pane of this app and selects the item there. Inside Finder itself folders still open in Finder, and the open command in Terminal also sends them to Finder – macOS allows no other setting for folders. Turning it off brings Finder back.",
+        "Nastavenie sa nepodarilo zmeniť":
+            "The Setting Could Not Be Changed",
+        "macOS zmenu neprijal.":
+            "macOS did not accept the change.",
         "Heslo je slabé":
             "Weak Password",
         "Ak sa súbor dostane do cudzích rúk, také heslo sa dá uhádnuť skúšaním. Bezpečnejšie je aspoň 12 znakov s malými aj veľkými písmenami, číslicami a inými znakmi, alebo niekoľko náhodných slov za sebou.":

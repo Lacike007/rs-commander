@@ -559,6 +559,15 @@ you can turn on **Run transfers one at a time (queue)**: a new transfer then wai
 previous one to finish. Start a waiting transfer right away with *More options* (⋯) in the
 Transfers window → **Start Now**.
 
+## Instead of Finder (macOS)
+
+**Settings → Open “Show in Finder” in Rsync Commander**: when you choose *Show in Finder* in
+another app (for example for a downloaded file in a browser), its folder opens in a pane of
+Rsync Commander with the file selected. A folder dropped on the app's icon in the Dock opens
+right in a pane. Inside Finder itself folders still open in Finder, and `open folder` in
+Terminal also sends them to Finder – macOS does not allow another app for folders; in
+Terminal use `open -a "Rsync Commander" folder`. Turning it off brings Finder back.
+
 ## Light and dark appearance
 
 **Settings → Appearance**: *System Default*, *Light* or *Dark*.
