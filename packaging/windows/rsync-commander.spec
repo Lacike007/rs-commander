@@ -16,7 +16,7 @@ a = Analysis(
     ],
     # Spájanie PDF (pypdf): na Windowse nie je pdfunite. HEIC číta systém Windowsu (rozšírenia
     # z Microsoft Store) – vlastný kodek HEVC sa nepribaľuje (patenty, GPL kodéru x265).
-    hiddenimports=["pypdf", "PySide6.QtPdf"],
+    hiddenimports=["pypdf"],
     excludes=["tkinter", "pytest", "PyInstaller", "PIL", "pillow_heif"],
     noarchive=False,
 )

@@ -1967,30 +1967,66 @@ def ocr_images(pngs: list[str]) -> list[str]:
     return texts
 
 
+WINDOWS_PDF_SCRIPT = r'''
+$ErrorActionPreference = "Stop"
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$methods = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq "AsTask" -and $_.GetParameters().Count -eq 1 }
+$asTask = ($methods | Where-Object { $_.GetParameters()[0].ParameterType.Name -eq "IAsyncOperation``1" })[0]
+$asAction = ($methods | Where-Object { $_.GetParameters()[0].ParameterType.Name -eq "IAsyncAction" })[0]
+function Await($operation, [Type]$type) {
+    $task = $asTask.MakeGenericMethod($type).Invoke($null, @($operation))
+    $task.Wait(-1) | Out-Null
+    $task.Result
+}
+function AwaitAction($action) { $asAction.Invoke($null, @($action)).Wait(-1) | Out-Null }
+$null = [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]
+$null = [Windows.Data.Pdf.PdfDocument, Windows.Data.Pdf, ContentType = WindowsRuntime]
+$file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($args[0])) ([Windows.Storage.StorageFile])
+$document = Await ([Windows.Data.Pdf.PdfDocument]::LoadFromFileAsync($file)) ([Windows.Data.Pdf.PdfDocument])
+$folder = Await ([Windows.Storage.StorageFolder]::GetFolderFromPathAsync($args[1])) ([Windows.Storage.StorageFolder])
+$indices = if ($args[2] -eq "all") { 0..([int]$document.PageCount - 1) } else { $args[2] -split "," }
+foreach ($index in $indices) {
+    $page = $document.GetPage([uint32]$index)
+    $scale = [Math]::Min(3.0, 2400 / [Math]::Max([Math]::Max($page.Size.Width, $page.Size.Height), 1))
+    $options = New-Object Windows.Data.Pdf.PdfPageRenderOptions
+    $options.DestinationWidth = [uint32]($page.Size.Width * $scale)
+    $target = Await ($folder.CreateFileAsync("page-$index.png", [Windows.Storage.CreationCollisionOption]::ReplaceExisting)) ([Windows.Storage.StorageFile])
+    $stream = Await ($target.OpenAsync([Windows.Storage.FileAccessMode]::ReadWrite)) ([Windows.Storage.Streams.IRandomAccessStream])
+    AwaitAction ($page.RenderToStreamAsync($stream, $options))
+    $stream.Dispose()
+    $page.Dispose()
+}
+'''
+
+
 def ocr_pdf_pages(path: str, folder: str) -> list[tuple[str | None, str | None]]:
-    """Strany PDF: (text, None), keď strana text už má, inak (None, PNG na rozpoznanie)."""
-    pages: list[tuple[str | None, str | None]] = []
-    try:
-        from PySide6.QtCore import QSize
-        from PySide6.QtPdf import QPdfDocument
-    except ImportError:
-        QPdfDocument = None
-    if QPdfDocument is not None:
-        document = QPdfDocument()
-        if document.load(path) != QPdfDocument.Error.None_:
-            raise RuntimeError(T("„%s“ sa nedá otvoriť.") % os.path.basename(path))
-        for index in range(document.pageCount()):
-            text = document.getAllText(index).text()
+    """Strany PDF: (text, None), keď strana text už má, inak (None, PNG na rozpoznanie).
+    Windows: text strán cez pribalené pypdf, vykreslenie cez systémové Windows.Data.Pdf; Linux: poppler-utils."""
+    if ON_WINDOWS:
+        library = pdf_library()
+        try:
+            texts: list[str] | None = [(page.extract_text() or "") for page in library.PdfReader(path).pages] if library else None
+        except Exception:  # noqa: BLE001 – PDF, ktoré pypdf neprečíta: vykreslia sa všetky strany
+            texts = None
+        wanted = "all" if texts is None else ",".join(str(i) for i, t in enumerate(texts) if len(t.strip()) <= 20)
+        if wanted:
+            script = os.path.join(folder, "pdf.ps1")
+            Path(script).write_text(WINDOWS_PDF_SCRIPT, encoding="utf-8-sig")
+            done = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, path, folder,
+                                   wanted], capture_output=True, timeout=600, **NO_WINDOW)
+            if done.returncode != 0:
+                raise RuntimeError(T("„%s“ sa nedá otvoriť.") % os.path.basename(path))
+        rendered = sorted((int(n[5:-4]), n) for n in os.listdir(folder) if re.fullmatch(r"page-\d+\.png", n))
+        if texts is None:
+            texts = [""] * (rendered[-1][0] + 1 if rendered else 0)
+        pages: list[tuple[str | None, str | None]] = []
+        for index, text in enumerate(texts):
             if len(text.strip()) > 20:
                 pages.append((text, None))
-                continue
-            size = document.pagePointSize(index)
-            scale = min(3.0, 2400 / max(size.width(), size.height(), 1))
-            image = document.render(index, QSize(int(size.width() * scale), int(size.height() * scale)))
-            png = os.path.join(folder, f"page-{index}.png")
-            ocr_flatten(image, png)
-            pages.append((None, png))
-        document.close()
+            elif os.path.exists(os.path.join(folder, f"page-{index}.png")):
+                flat = os.path.join(folder, f"flat-{index}.png")
+                ocr_flatten(read_image(os.path.join(folder, f"page-{index}.png")), flat)
+                pages.append((None, flat))
         return pages
     if not shutil.which("pdftoppm"):
         raise RuntimeError(T("Na čítanie PDF treba poppler-utils: sudo apt install poppler-utils"))
