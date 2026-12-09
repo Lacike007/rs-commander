@@ -1585,6 +1585,12 @@ check(answer_dialog is not None and answer_dialog.answer.toPlainText() == "Odpov
       f"AI API: odpoveď v okne appky ({answer_dialog.answer.toPlainText() if answer_dialog else None!r})")
 if answer_dialog:
     answer_dialog.close()
+explained = rc.AIAnswerDialog.explain(window, "Úloha zlyhala", "rsync error: some files could not be transferred (code 23)")
+check(explained.answer.toPlainText().startswith(rc.T("Odoslané:")), "AI API: vysvetlenie chyby ukáže, čo sa odoslalo")
+wait(lambda: explained.answer.toPlainText() == "Odpoveď zo servera", 15)
+check(explained.answer.toPlainText() == "Odpoveď zo servera" and "code 23" in api_requests[-1]["messages"][-1]["content"][-1]["text"]
+      and len(api_requests[-1]["messages"][-1]["content"]) == 1, "AI API: vysvetlenie chyby (len text chyby)")
+explained.close()
 rename_dialog = rc.MultiRenameDialog(window, str(ai_dir), ["poznamka.txt", "obr.bin"], ["poznamka.txt", "obr.bin"])
 rename_dialog.ai_suggest()
 wait(lambda: not rename_dialog.ai_running, 15)

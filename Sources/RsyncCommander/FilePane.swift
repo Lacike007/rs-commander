@@ -1336,8 +1336,14 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
         alert.informativeText = (hint.map { $0 + "\n\n" } ?? "") + failure
         alert.addButton(withTitle: L("Skúsiť znova"))
         alert.addButton(withTitle: L("Zavrieť"))
+        if AIAPI.ready { alert.addButton(withTitle: L("Vysvetliť cez AI")) }
         let shown = path
+        let title = alert.messageText
         alert.beginKeyedSheet(for: window) { [weak self] response in
+            if response == .alertThirdButtonReturn {
+                AIAnswerController.explain(title: title, details: failure)
+                return
+            }
             guard let self, response == .alertFirstButtonReturn, self.path == shown else { return }
             self.reload()
         }

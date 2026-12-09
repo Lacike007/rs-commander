@@ -756,8 +756,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         alert.informativeText = text
         alert.addButton(withTitle: "OK")
         alert.addButton(withTitle: L("Otvoriť log"))
-        if alert.runKeyed() == .alertSecondButtonReturn {
+        if AIAPI.ready { alert.addButton(withTitle: L("Vysvetliť cez AI")) }
+        switch alert.runKeyed() {
+        case .alertSecondButtonReturn:
             NSWorkspace.shared.open(job.logURL)
+        case .alertThirdButtonReturn:
+            let lines = job.errorLines.suffix(30)
+            AIAnswerController.explain(title: L("Úloha zlyhala"),
+                                       details: message + (lines.isEmpty ? "" : "\n\n" + lines.joined(separator: "\n")))
+        default:
+            break
         }
     }
 

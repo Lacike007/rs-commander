@@ -1005,4 +1005,8 @@ EN = {
 "AI:": "AI:",
 "AI navrhla %@ názvov – skontrolujte ich v tabuľke a potom Premenovať.": "The AI suggested %@ names – check them in the table, then Rename.",
 "AI číta súbory %@–%@ z %@…": "The AI is reading files %@–%@ of %@…",
+"Vysvetliť chybu: %@": "Explain the Error: %@",
+"Odošle sa len text chyby do %@.": "Only the error text is sent to %@.",
+"Odoslané:": "Sent:",
+"Vysvetliť cez AI": "Explain with AI",
 }

@@ -599,6 +599,9 @@ Ak máte API kľúč (Claude, OpenAI alebo Gemini) alebo vlastný server ako [Ol
    Prípona sa zachová a návrhy vidíte v tabuľke – premenuje sa až po **Premenovať**. Pravidlá okna
    (maska, nahradenie, malé písmená) sa použijú na návrhy AI.
 
+5. Keď prenos zlyhá alebo sa server nedá načítať, okno s chybou má tlačidlo **Vysvetliť cez AI** –
+   odošle sa len text chyby (nie súbory) a AI po ľudsky povie, čo sa stalo a čo s tým.
+
 Platíte službe podľa spotreby. Vlastný server (napr. Ollama na tomto počítači) nechá súbory doma.
 Adresa vlastného servera musí byť `https://`, `http://` je povolené len pre tento počítač a miestnu sieť.
 

@@ -911,6 +911,10 @@ EN = {
     "✓ Kľúč je uložený (%s).":
         "✓ The key is stored (%s).",
     "Adresa:": "Address:",
+    "Vysvetliť chybu: %s": "Explain the Error: %s",
+    "Odošle sa len text chyby do %s.": "Only the error text is sent to %s.",
+    "Odoslané:": "Sent:",
+    "Vysvetliť cez AI": "Explain with AI",
 }
 
 
@@ -7756,7 +7760,18 @@ class AIAnswerDialog(QDialog):
     done = Signal(bool, str)
     open_dialogs: list = []
 
-    def __init__(self, parent: QWidget, question: str, items: list, folder: str) -> None:
+    @staticmethod
+    def explain(parent: QWidget, title: str, details: str) -> "AIAnswerDialog":
+        """Chyba prenosu či pripojenia vysvetlená po ľudsky (len keď je AI cez API zapnutá). Odošle sa iba text chyby."""
+        language = LANGUAGE_TITLES.get(LANG_CODE, "English")
+        system = ("You help users of Rsync Commander, a file manager that copies files with rsync and ssh, understand an error. "
+                  "Explain briefly and in plain words what went wrong and what the user can do about it. "
+                  f"Answer in {language}. Never ask for passwords or private keys.")
+        dialog = AIAnswerDialog(parent, T("Vysvetliť chybu: %s") % title, [], str(Path.home()), sent=details)
+        dialog.start(system, f"{title}\n\n{details}", [])
+        return dialog
+
+    def __init__(self, parent: QWidget, question: str, items: list, folder: str, sent: str | None = None) -> None:
         super().__init__(parent)
         self.folder = folder
         self.cancelled = False
@@ -7770,11 +7785,15 @@ class AIAnswerDialog(QDialog):
         font = heading.font()
         font.setBold(True)
         heading.setFont(font)
-        info = QLabel(f"{AIAPI.short(provider)} · {AIAPI.model(provider)} · " + AIAPI.summary(items, provider))
+        info = QLabel(f"{AIAPI.short(provider)} · {AIAPI.model(provider)} · " + (
+            AIAPI.summary(items, provider) if sent is None else T("Odošle sa len text chyby do %s.") % AIAPI.endpoint_host(provider)))
         info.setWordWrap(True)
         info.setStyleSheet("color: palette(placeholder-text)")
         self.answer = QPlainTextEdit()
         self.answer.setReadOnly(True)
+        if sent is not None:
+            self.answer.setPlainText(T("Odoslané:") + "\n\n" + sent)
+            self.answer.setStyleSheet("color: palette(placeholder-text)")
         self.status = QLabel()
         self.status.setStyleSheet("color: palette(placeholder-text)")
         self.stop_button = QPushButton(T("Zastaviť"))
@@ -7829,6 +7848,7 @@ class AIAnswerDialog(QDialog):
             return
         self._busy(False)
         self.answer.setPlainText(text)
+        self.answer.setStyleSheet("")
         if ok:
             self.status.setText("")
         else:
@@ -11326,10 +11346,13 @@ class MainWindow(QMainWindow):
         box.setInformativeText((hint + "\n\n" if hint else "") + message)
         retry = box.addButton(T("Skúsiť znova"), QMessageBox.ButtonRole.AcceptRole)
         box.addButton(T("Zavrieť"), QMessageBox.ButtonRole.RejectRole)
+        explain = box.addButton(T("Vysvetliť cez AI"), QMessageBox.ButtonRole.HelpRole) if AIAPI.ready() else None
         box.setDefaultButton(retry)
         box.exec()
         if box.clickedButton() is retry:
             pane.navigate(path)
+        elif explain is not None and box.clickedButton() is explain:
+            AIAnswerDialog.explain(self, box.text(), message)
 
     def send_to_server(self, sources: list[str], server: str) -> None:
         """Odoslať na server z obľúbených: najprv overí spojenie a cieľ (prihlási sa ako pri otvorení v paneli),
@@ -11596,7 +11619,16 @@ class MainWindow(QMainWindow):
             box.setDetailedText("\n".join(differences))
             box.exec()
         elif not result.get("ok") and result.get("state") != "cancelled":
-            self.warn(T("Prenos"), result.get("error") or result.get("text", ""))
+            message = result.get("error") or result.get("text", "")
+            if not AIAPI.ready():
+                self.warn(T("Prenos"), message)
+                return
+            box = QMessageBox(QMessageBox.Icon.Warning, T("Prenos"), message, parent=self)
+            box.addButton(QMessageBox.StandardButton.Ok)
+            explain = box.addButton(T("Vysvetliť cez AI"), QMessageBox.ButtonRole.HelpRole)
+            box.exec()
+            if box.clickedButton() is explain:
+                AIAnswerDialog.explain(self, T("Úloha zlyhala"), message)
 
     # Úpravy priečinkov
 

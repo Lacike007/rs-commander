@@ -509,7 +509,18 @@ final class AIAnswerController: NSObject, NSWindowDelegate {
     private let folder: String
     private static var open: [AIAnswerController] = []
 
-    init(question: String, attachments: [AIAPI.Attachment], folder: String) {
+    /// Chyba prenosu či pripojenia vysvetlená po ľudsky (len keď je AI cez API zapnutá). Odošle sa iba text chyby.
+    static func explain(title: String, details: String) {
+        let language = Lang.titles[Lang.current] ?? "English"
+        let system = "You help users of Rsync Commander, a file manager that copies files with rsync and ssh, understand an error. "
+            + "Explain briefly and in plain words what went wrong and what the user can do about it. Answer in \(language). "
+            + "Never ask for passwords or private keys."
+        let controller = AIAnswerController(question: L("Vysvetliť chybu: \(title)"), attachments: [], folder: NSHomeDirectory(),
+                                            sent: details)
+        controller.start(system: system, prompt: "\(title)\n\n\(details)", attachments: [])
+    }
+
+    init(question: String, attachments: [AIAPI.Attachment], folder: String, sent: String? = nil) {
         self.folder = folder
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 520),
                           styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
@@ -524,7 +535,8 @@ final class AIAnswerController: NSObject, NSWindowDelegate {
         heading.font = NSFont.boldSystemFont(ofSize: NSFont.systemFontSize)
         heading.maximumNumberOfLines = 4
         heading.lineBreakMode = .byTruncatingTail
-        let info = NSTextField(wrappingLabelWithString: "\(provider.short) · \(AIAPI.model(provider)) · " + AIAPI.summary(attachments, provider: provider))
+        let info = NSTextField(wrappingLabelWithString: "\(provider.short) · \(AIAPI.model(provider)) · "
+            + (sent == nil ? AIAPI.summary(attachments, provider: provider) : L("Odošle sa len text chyby do \(AIAPI.endpointHost(provider)).")))
         info.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
         info.textColor = .secondaryLabelColor
 
@@ -579,6 +591,10 @@ final class AIAnswerController: NSObject, NSWindowDelegate {
         NSLayoutConstraint.activate(constraints)
         window.contentView = content
         window.center()
+        if let sent {
+            answer.string = L("Odoslané:") + "\n\n" + sent
+            answer.textColor = .secondaryLabelColor
+        }
     }
 
     func start(system: String, prompt: String, attachments: [AIAPI.Attachment]) {
@@ -592,6 +608,7 @@ final class AIAnswerController: NSObject, NSWindowDelegate {
             switch result {
             case .success(let text):
                 self.answer.string = text
+                self.answer.textColor = .labelColor
                 self.status.stringValue = ""
             case .failure(let error):
                 if error is CancellationError {

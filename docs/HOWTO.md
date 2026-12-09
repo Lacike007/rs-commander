@@ -612,6 +612,9 @@ or LM Studio, the AI can answer right in the app. It is off by default.
    accents"). The extension is kept and the suggestions show in the table – nothing is renamed until
    **Rename**. The window's rules (mask, replace, lower case) apply on top of the AI's names.
 
+5. When a transfer fails or a server folder cannot be loaded, the error window has **Explain with AI** –
+   only the error text is sent (no files) and the AI says in plain words what happened and what to do.
+
 You pay the service for what you use. Your own server (e.g. Ollama on this computer) keeps the files
 at home. The own-server address must be `https://`; `http://` is allowed only for this computer and
 the local network.
