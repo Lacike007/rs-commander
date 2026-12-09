@@ -412,6 +412,28 @@ if CommandLine.arguments.contains("--tools-selftest") {
     check(groups.map { $0.map { String($0.path.dropFirst(dupDir.path.count + 1)) }.sorted().joined(separator: "=") },
           ["pod/y.bin=x.bin", "a.txt=pod/b.txt"], "duplicity")
     try? FileManager.default.removeItem(at: dupDir)
+    let attrDir = FileManager.default.temporaryDirectory.appendingPathComponent("rsc-selftest-\(Platform.pid)-attr")
+    try? FileManager.default.createDirectory(at: attrDir.appendingPathComponent("pod"), withIntermediateDirectories: true)
+    let attrFile = attrDir.appendingPathComponent("pod/a.sh")
+    try? Data("echo".utf8).write(to: attrFile)
+    try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: attrFile.path)
+    let fixed = Date(timeIntervalSince1970: 1_600_000_000)
+    var attrOptions = Attributes.Options()
+    attrOptions.date = .fixed(fixed)
+    attrOptions.executable = .on
+    attrOptions.recursive = true
+    let attrOutcome = Attributes.apply([attrDir.path], attrOptions)
+    let attrInfo = try? FileManager.default.attributesOfItem(atPath: attrFile.path)
+    attrOptions = Attributes.Options()
+    attrOptions.readOnly = .on
+    _ = Attributes.apply([attrFile.path], attrOptions)
+    let readOnlyMode = (try? FileManager.default.attributesOfItem(atPath: attrFile.path))?[.posixPermissions] as? Int ?? 0
+    check(["\(attrOutcome.changed)", "\((attrInfo?[.modificationDate] as? Date) == fixed)",
+           String(format: "%o", attrInfo?[.posixPermissions] as? Int ?? 0), String(format: "%o", readOnlyMode),
+           "\(Attributes.exifDate(attrFile.path) == nil)"],
+          ["3", "true", "755", "555", "true"], "dátum a atribúty")
+    try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: attrFile.path)
+    try? FileManager.default.removeItem(at: attrDir)
     // TFTP proti malému skúšobnému serveru na 127.0.0.1 (scripts/testing/tftp_server.py), ak je python3.
     let tftpScript = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().appendingPathComponent("scripts/testing/tftp_server.py")

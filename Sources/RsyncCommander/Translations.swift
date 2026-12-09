@@ -3,6 +3,44 @@
 // Súbor generuje scripts/l10n/wrap.py z scripts/l10n/en.py – needitovať ručne.
 enum Translations {
     static let en: [String: String] = [
+        "Zmeniť dátum a atribúty…":
+            "Change Date and Attributes…",
+        "Zmeniť dátum a atribúty":
+            "Change Date and Attributes",
+        "Aj všetko v označených priečinkoch":
+            "Also everything inside the selected folders",
+        "Nemeniť":
+            "Keep",
+        "Teraz":
+            "Now",
+        "Podľa EXIF (dátum fotenia)":
+            "From EXIF (date taken)",
+        "Nastaviť na:":
+            "Set to:",
+        "Zapnúť":
+            "Turn On",
+        "Vypnúť":
+            "Turn Off",
+        "Dátum zmeny:":
+            "Date modified:",
+        "Len na čítanie:":
+            "Read-only:",
+        "Skrytý:":
+            "Hidden:",
+        "Spustiteľný:":
+            "Executable:",
+        "Použiť":
+            "Apply",
+        "Zmenené: %@":
+            "Changed: %@",
+        "bez dátumu v EXIF: %@":
+            "without an EXIF date: %@",
+        "nepodarilo sa: %@ (napr. %@)":
+            "failed: %@ (e.g. %@)",
+        "Atribúty sa menia na tomto počítači":
+            "Attributes Are Changed on This Computer",
+        "Označte súbory alebo priečinky, ktorým chcete zmeniť dátum či atribúty.":
+            "Select the files or folders whose date or attributes you want to change.",
         "V priečinku je podpriečinok s menom „%@“ – zvoľte iný názov.":
             "There is a subfolder named “%@” in the folder – choose another name.",
         "TFTP – zariadenie v sieti…":

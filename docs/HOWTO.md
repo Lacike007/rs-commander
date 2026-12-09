@@ -28,6 +28,7 @@ Step-by-step recipes for common tasks.
 - [Tabs, history, filter and folder sizes](#tabs-history-filter-and-folder-sizes)
 - [Find files](#find-files)
 - [Find duplicates](#find-duplicates)
+- [Change the date and attributes](#change-the-date-and-attributes)
 - [Checksums (SHA-256, MD5 …) and VirusTotal](#checksums-sha-256-md5--and-virustotal)
 - [AI: Claude, ChatGPT, Gemini and an AI agent](#ai-claude-chatgpt-gemini-and-an-ai-agent)
 - [Open an archive like a folder](#open-an-archive-like-a-folder)
@@ -520,6 +521,17 @@ in both to search only in files whose name matches, or leave the name empty to s
 file. Binary files and files over 50 MB are skipped.
 Double-click a result (or **Go to File**) to open its folder in the pane with the file
 selected. On a server the search runs `find`, and `grep` for text inside files.
+
+## Change the date and attributes
+
+Right-click → **Change Date and Attributes…** (or **Tools**, `⌥⌘A`, `Ctrl+Alt+A` on Linux and Windows)
+changes all selected items at once:
+
+- **Date modified**: now, a given date and time, or **from EXIF** – photos get the date they were
+  taken (handy after copying from a phone, when they all carry the copy date).
+- **Read-only**, **Hidden** (Mac and Windows; on Linux a hidden file is one whose name starts with a
+  dot) and **Executable** (Mac and Linux) – turn on, turn off or keep.
+- **Also everything inside the selected folders** does the same for everything inside.
 
 ## Find duplicates
 

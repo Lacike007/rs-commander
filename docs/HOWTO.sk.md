@@ -28,6 +28,7 @@ Postupy pre bežné úlohy, krok za krokom.
 - [Karty, história, filter a veľkosť priečinkov](#karty-história-filter-a-veľkosť-priečinkov)
 - [Hľadať súbory](#hľadať-súbory)
 - [Hľadať duplicity](#hľadať-duplicity)
+- [Zmeniť dátum a atribúty](#zmeniť-dátum-a-atribúty)
 - [Kontrolné súčty (SHA-256, MD5 …) a VirusTotal](#kontrolné-súčty-sha-256-md5--a-virustotal)
 - [AI: Claude, ChatGPT, Gemini a AI agent](#ai-claude-chatgpt-gemini-a-ai-agent)
 - [Otvoriť archív ako priečinok](#otvoriť-archív-ako-priečinok)
@@ -508,6 +509,17 @@ nerozhodujú). Vyplňte obe, ak chcete hľadať len v súboroch s vyhovujúcim n
 názov prázdny a prehľadajú sa všetky súbory. Binárne súbory a súbory nad 50 MB sa preskakujú.
 Dvojklik na výsledok (alebo **Prejsť na súbor**) otvorí jeho priečinok
 v paneli a súbor označí. Na serveri sa na hľadanie spustí príkaz `find` a na text v súboroch `grep`.
+
+## Zmeniť dátum a atribúty
+
+Pravý klik → **Zmeniť dátum a atribúty…** (alebo **Nástroje**, `⌥⌘A`, na Linuxe a Windowse `Ctrl+Alt+A`)
+zmení naraz všetkým označeným položkám:
+
+- **Dátum zmeny**: teraz, konkrétny dátum a čas, alebo **podľa EXIF** – fotky dostanú dátum, keď boli
+  odfotené (hodí sa po kopírovaní z telefónu, keď majú všetky dátum kopírovania).
+- **Len na čítanie**, **Skrytý** (Mac a Windows; na Linuxe je skrytý súbor ten s bodkou na začiatku názvu)
+  a **Spustiteľný** (Mac a Linux) – zapnúť, vypnúť alebo nechať tak.
+- **Aj všetko v označených priečinkoch** urobí to isté so všetkým vnútri.
 
 ## Hľadať duplicity
 

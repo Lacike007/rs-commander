@@ -48,7 +48,7 @@ from PySide6.QtGui import (QAction, QColor, QDesktopServices, QFontDatabase, QIc
                            QPixmap, QShortcut)
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QBoxLayout, QCheckBox, QColorDialog, QComboBox, QDialog,
                                QDialogButtonBox, QGridLayout,
-                               QDoubleSpinBox, QFileDialog, QFileIconProvider, QFormLayout, QHBoxLayout, QHeaderView,
+                               QDateTimeEdit, QDoubleSpinBox, QFileDialog, QFileIconProvider, QFormLayout, QHBoxLayout, QHeaderView,
                                QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu,
                                QMessageBox, QPlainTextEdit, QProgressBar, QTextEdit, QProgressDialog, QPushButton, QSplitter, QStyle, QTableView,
                                QSystemTrayIcon, QTableWidget, QTableWidgetItem, QTabBar, QTabWidget, QToolButton, QVBoxLayout, QWidget)
@@ -599,6 +599,25 @@ EN = {
     "Rsync Commander %s je nainštalovaný": "Rsync Commander %s Is Installed",
     "Nová verzia sa použije po opätovnom spustení.": "The new version is used after a restart.",
     "Spustiť znova": "Restart",
+    "Aj všetko v označených priečinkoch": "Also everything inside the selected folders",
+    "Atribúty sa menia na tomto počítači": "Attributes Are Changed on This Computer",
+    "Dátum zmeny:": "Date modified:",
+    "Len na čítanie:": "Read-only:",
+    "Nastaviť na:": "Set to:",
+    "Nemeniť": "Keep",
+    "Označte súbory alebo priečinky, ktorým chcete zmeniť dátum či atribúty.": "Select the files or folders whose date or attributes you want to change.",
+    "Podľa EXIF (dátum fotenia)": "From EXIF (date taken)",
+    "Použiť": "Apply",
+    "Skrytý:": "Hidden:",
+    "Spustiteľný:": "Executable:",
+    "Teraz": "Now",
+    "Vypnúť": "Turn Off",
+    "Zapnúť": "Turn On",
+    "Zmenené: %d": "Changed: %d",
+    "Zmeniť dátum a atribúty": "Change Date and Attributes",
+    "Zmeniť dátum a atribúty…": "Change Date and Attributes…",
+    "bez dátumu v EXIF: %d": "without an EXIF date: %d",
+    "nepodarilo sa: %d (napr. %s)": "failed: %d (e.g. %s)",
     "V priečinku je podpriečinok s menom „%s“ – zvoľte iný názov.": "There is a subfolder named “%s” in the folder – choose another name.",
     "Adresa „%s“ sa nenašla.": "The address “%s” was not found.",
     "Na nahranie firmvéru alebo konfigurácie do switcha, routera, telefónu a pod. a na stiahnutie súboru z neho. TFTP nemá heslo ani šifrovanie – používajte ho len v miestnej sieti.": "For uploading firmware or a configuration to a switch, router, phone etc. and downloading a file from it. TFTP has no password and no encryption – use it only on your local network.",
@@ -3994,6 +4013,7 @@ class Pane(QWidget):
         menu.addSeparator()
         entry(T("Upraviť v editore"), lambda: self.command.emit("edit"), enabled=any(not e.is_dir for e in rows))
         entry(T("Premenovať"), lambda: self.command.emit("rename"), enabled=len(rows) == 1)
+        entry(T("Zmeniť dátum a atribúty…"), lambda: self.command.emit("attributes"), enabled=self.plain and bool(rows))
         entry(T("Zmazať"), lambda: self.command.emit("delete"))
         menu.addSeparator()
         entry(T("Nový priečinok"), lambda: self.command.emit("mkdir"))
@@ -7804,6 +7824,229 @@ class TFTPDialog(QDialog):
         super().done(result)
 
 
+class Attributes:
+    """Hromadná zmena dátumu zmeny a atribútov (len na čítanie, skrytý, spustiteľný), voliteľne aj obsahu priečinkov;
+    dátum aj z EXIF fotky. To isté ako Attributes.swift na macOS."""
+    LIMIT = 100_000
+
+    @staticmethod
+    def exif_date(path: str) -> float | None:
+        """Dátum fotenia (DateTimeOriginal, inak DateTimeDigitized) z EXIF v JPEG alebo TIFF ako čas v sekundách."""
+        try:
+            with open(path, "rb") as handle:
+                data = handle.read(256 * 1024)
+        except OSError:
+            return None
+        if data[:2] == b"\xff\xd8":
+            index = 2
+            tiff = None
+            while index + 4 <= len(data) and data[index] == 0xFF:
+                marker, length = data[index + 1], int.from_bytes(data[index + 2:index + 4], "big")
+                if marker == 0xE1 and data[index + 4:index + 10] == b"Exif\0\0":
+                    tiff = data[index + 10:index + 2 + length]
+                    break
+                if marker in (0xDA, 0xD9):
+                    break
+                index += 2 + length
+        elif data[:4] in (b"II*\0", b"MM\0*"):
+            tiff = data
+        else:
+            return None
+        if not tiff or len(tiff) < 8:
+            return None
+        order = "little" if tiff[:2] == b"II" else "big"
+
+        def u16(at: int) -> int:
+            return int.from_bytes(tiff[at:at + 2], order)
+
+        def u32(at: int) -> int:
+            return int.from_bytes(tiff[at:at + 4], order)
+
+        def entries(offset: int):
+            if offset + 2 > len(tiff):
+                return
+            for n in range(min(u16(offset), 512)):
+                at = offset + 2 + n * 12
+                if at + 12 > len(tiff):
+                    return
+                yield u16(at), u16(at + 2), u32(at + 4), at + 8
+
+        exif_offset = next((u32(value) for tag, _t, _c, value in entries(u32(4)) if tag == 0x8769), None)
+        if exif_offset is None:
+            return None
+        found = {}
+        for tag, kind, count, value in entries(exif_offset):
+            if tag in (0x9003, 0x9004) and kind == 2 and count >= 19:
+                start = u32(value)
+                found[tag] = tiff[start:start + 19].decode("ascii", "replace")
+        text = found.get(0x9003) or found.get(0x9004)
+        if not text:
+            return None
+        try:
+            return time.mktime(time.strptime(text, "%Y:%m:%d %H:%M:%S"))
+        except (ValueError, OverflowError):
+            return None
+
+    @staticmethod
+    def expand(paths: list[str], recursive: bool) -> list[str]:
+        result = []
+        for path in paths:
+            result.append(path)
+            if recursive and os.path.isdir(path) and not os.path.islink(path):
+                for where, dirs, files in os.walk(path):
+                    for name in dirs + files:
+                        result.append(os.path.join(where, name))
+                        if len(result) >= Attributes.LIMIT:
+                            return result
+        return result
+
+    @staticmethod
+    def set_hidden(path: str, on: bool) -> None:
+        if ON_WINDOWS:
+            import ctypes
+            attributes = ctypes.windll.kernel32.GetFileAttributesW(path)
+            if attributes == 0xFFFFFFFF:
+                raise OSError(T("Súbor sa nedá prečítať."))
+            attributes = attributes | 0x2 if on else attributes & ~0x2
+            if not ctypes.windll.kernel32.SetFileAttributesW(path, attributes):
+                raise OSError(T("Súbor sa nedá zapísať."))
+        elif sys.platform == "darwin":
+            flags = os.stat(path).st_flags
+            os.chflags(path, flags | stat.UF_HIDDEN if on else flags & ~stat.UF_HIDDEN)
+
+    @staticmethod
+    def apply(paths: list[str], date: str = "keep", when: float = 0.0, read_only: str = "keep", hidden: str = "keep",
+              executable: str = "keep", recursive: bool = False) -> dict:
+        """date: keep | now | exif | fixed (s `when`); ostatné: keep | on | off. Vráti počty a zlyhané cesty."""
+        outcome = {"changed": 0, "without_exif": 0, "failed": []}
+        for path in Attributes.expand(paths, recursive):
+            try:
+                info = os.lstat(path)
+            except OSError:
+                outcome["failed"].append(path)
+                continue
+            if stat.S_ISLNK(info.st_mode):
+                continue
+            is_dir = stat.S_ISDIR(info.st_mode)
+            new_time = None
+            if date == "now":
+                new_time = time.time()
+            elif date == "fixed":
+                new_time = when
+            elif date == "exif" and not is_dir:
+                new_time = Attributes.exif_date(path)
+                if new_time is None:
+                    outcome["without_exif"] += 1
+            mode = stat.S_IMODE(info.st_mode)
+            original = mode
+            if read_only == "on":
+                mode &= ~0o222
+            elif read_only == "off":
+                mode |= 0o200
+            if not is_dir and not ON_WINDOWS:
+                if executable == "on":
+                    mode |= 0o100 | (0o010 if mode & 0o040 else 0) | (0o001 if mode & 0o004 else 0)
+                elif executable == "off":
+                    mode &= ~0o111
+            try:
+                # Dátum ešte kým sa smie zapisovať, potom práva.
+                if new_time is not None:
+                    os.utime(path, (info.st_atime, new_time))
+                if mode != original:
+                    os.chmod(path, mode)
+                if hidden != "keep":
+                    Attributes.set_hidden(path, hidden == "on")
+            except OSError:
+                outcome["failed"].append(path)
+                continue
+            if new_time is not None or mode != original or (hidden != "keep" and (ON_WINDOWS or sys.platform == "darwin")):
+                outcome["changed"] += 1
+        return outcome
+
+
+class AttributesDialog(QDialog):
+    def __init__(self, parent: QWidget, paths: list[str]) -> None:
+        super().__init__(parent)
+        self.paths = paths
+        self.changed_any = False
+        self.setWindowTitle(T("Zmeniť dátum a atribúty"))
+        title = QLabel(T("Zmeniť dátum a atribúty"))
+        font = title.font()
+        font.setBold(True)
+        title.setFont(font)
+        summary = QLabel(os.path.basename(paths[0]) if len(paths) == 1 else T("%d položiek") % len(paths))
+        summary.setStyleSheet("color: palette(placeholder-text)")
+        self.date = QComboBox()
+        self.date.addItems([T("Nemeniť"), T("Teraz"), T("Podľa EXIF (dátum fotenia)"), T("Nastaviť na:")])
+        self.when = QDateTimeEdit()
+        self.when.setCalendarPopup(True)
+        self.when.setDisplayFormat("yyyy-MM-dd HH:mm:ss")
+        try:
+            self.when.setDateTime(QDateTime.fromSecsSinceEpoch(int(os.path.getmtime(paths[0]))))
+        except OSError:
+            self.when.setDateTime(QDateTime.currentDateTime())
+        date_row = QHBoxLayout()
+        date_row.addWidget(self.date)
+        date_row.addWidget(self.when)
+        self.switches = {}
+        for key in ("read_only", "hidden", "executable"):
+            combo = QComboBox()
+            combo.addItems([T("Nemeniť"), T("Zapnúť"), T("Vypnúť")])
+            combo.currentIndexChanged.connect(self.update_state)
+            self.switches[key] = combo
+        # Skrytý súbor na Linuxe je len bodka v názve; spustiteľnosť na Windowse určuje prípona.
+        self.switches["hidden"].setEnabled(ON_WINDOWS or sys.platform == "darwin")
+        self.switches["executable"].setEnabled(not ON_WINDOWS)
+        self.recursive = QCheckBox(T("Aj všetko v označených priečinkoch"))
+        self.recursive.setEnabled(any(os.path.isdir(p) for p in paths))
+        self.date.currentIndexChanged.connect(self.update_state)
+        form = QFormLayout()
+        form.addRow(T("Dátum zmeny:"), date_row)
+        form.addRow(T("Len na čítanie:"), self.switches["read_only"])
+        form.addRow(T("Skrytý:"), self.switches["hidden"])
+        form.addRow(T("Spustiteľný:"), self.switches["executable"])
+        form.addRow("", self.recursive)
+        self.status = QLabel("")
+        self.status.setWordWrap(True)
+        close = QPushButton(T("Zavrieť"))
+        close.setAutoDefault(False)
+        close.clicked.connect(self.reject)
+        self.apply_button = QPushButton(T("Použiť"))
+        self.apply_button.setDefault(True)
+        self.apply_button.clicked.connect(self.apply)
+        bottom = QHBoxLayout()
+        bottom.addStretch(1)
+        bottom.addWidget(close)
+        bottom.addWidget(self.apply_button)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(18, 18, 18, 18)
+        layout.addWidget(title)
+        layout.addWidget(summary)
+        layout.addLayout(form)
+        layout.addWidget(self.status)
+        layout.addLayout(bottom)
+        self.update_state()
+
+    def choice(self, key: str) -> str:
+        return ("keep", "on", "off")[self.switches[key].currentIndex()]
+
+    def update_state(self, *_args) -> None:
+        self.when.setEnabled(self.date.currentIndex() == 3)
+        self.apply_button.setEnabled(self.date.currentIndex() != 0 or any(c.currentIndex() for c in self.switches.values()))
+
+    def apply(self) -> None:
+        outcome = Attributes.apply(self.paths, ("keep", "now", "exif", "fixed")[self.date.currentIndex()],
+                                   self.when.dateTime().toSecsSinceEpoch(), self.choice("read_only"), self.choice("hidden"),
+                                   self.choice("executable"), self.recursive.isChecked() and self.recursive.isEnabled())
+        self.changed_any = self.changed_any or outcome["changed"] > 0
+        text = T("Zmenené: %d") % outcome["changed"]
+        if outcome["without_exif"]:
+            text += " · " + T("bez dátumu v EXIF: %d") % outcome["without_exif"]
+        if outcome["failed"]:
+            text += " · " + T("nepodarilo sa: %d (napr. %s)") % (len(outcome["failed"]), os.path.basename(outcome["failed"][0]))
+        self.status.setText(text)
+
+
 class Options(QWidget):
     """Voľby prenosu pod panelmi, tie isté ako na macOS; pamätajú sa medzi spusteniami."""
 
@@ -9022,6 +9265,7 @@ class MainWindow(QMainWindow):
         add(tools, "Hľadať súbory…", self.search_files, "Ctrl+Shift+F")
         add(tools, "Hľadať duplicity…", self.find_duplicates, "Ctrl+Alt+Shift+F")
         add(tools, "Hromadne premenovať…", self.multi_rename, "Ctrl+Shift+R")
+        add(tools, "Zmeniť dátum a atribúty…", self.change_attributes, "Ctrl+Alt+A")
         add(tools, "Kontrolné súčty…", self.checksums, "Ctrl+Alt+K")
         add(tools, "Porovnať súbory…", self.diff_files, "Ctrl+Alt+D")
         add(tools, "Spočítať veľkosť priečinkov", lambda: self.active.compute_sizes(), "Ctrl+Alt+I")
@@ -9269,6 +9513,22 @@ class MainWindow(QMainWindow):
 
     def open_settings(self, tab: str = "general") -> None:
         SettingsDialog(self, tab).exec()
+
+    def change_attributes(self) -> None:
+        """Dátum zmeny a atribúty označených položiek (lokálne)."""
+        pane = self.active
+        if pane.remote or pane.archive:
+            self.warn(T("Atribúty sa menia na tomto počítači"), T("Otvorte v paneli priečinok na disku."))
+            return
+        paths = [e.path for e in pane.selected_entries() if not e.is_parent]
+        if not paths:
+            self.warn(T("Nie sú označené žiadne súbory"), T("Označte súbory alebo priečinky, ktorým chcete zmeniť dátum či atribúty."))
+            return
+        dialog = AttributesDialog(self, paths)
+        self.attributes_dialog = dialog
+        dialog.exec()
+        if dialog.changed_any:
+            pane.reload()
 
     def tftp(self) -> None:
         """TFTP: označený súbor do zariadenia (switch, router …) alebo súbor zo zariadenia do priečinka panela."""
@@ -9988,7 +10248,7 @@ class MainWindow(QMainWindow):
                     "mirror": lambda: self.transfer("mirror"), "verify": lambda: self.transfer("verify"),
                     "mkdir": self.new_folder, "delete": self.delete, "rename": self.rename, "edit": self.edit,
                     "connect": self.connect_dialog, "compare": self.compare_folders, "preview": self.toggle_preview,
-                    "checksums": self.checksums, "diff_files": self.diff_files, "ask_ai": self.ask_ai, "ai_agent": self.open_ai_agent,
+                    "checksums": self.checksums, "diff_files": self.diff_files, "attributes": self.change_attributes, "ask_ai": self.ask_ai, "ai_agent": self.open_ai_agent,
                     "ai_settings": lambda: self.open_settings("ai")}
         handlers[name]()
 

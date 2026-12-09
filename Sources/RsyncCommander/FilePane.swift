@@ -21,7 +21,7 @@ import Quartz
 import UniformTypeIdentifiers
 
 enum PaneCommand {
-    case switchPane, copy, move, newFolder, delete, rename, connect, edit, checksums, askAI, aiAgent, diffFiles
+    case switchPane, copy, move, newFolder, delete, rename, connect, edit, checksums, askAI, aiAgent, diffFiles, attributes
 }
 
 final class PaneTableView: NSTableView {
@@ -1940,6 +1940,7 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
         menu.addItem(.separator())
         entry(L("Upraviť v editore"), #selector(contextEdit), enabled: rows.contains { !entries[$0].isDirectory })
         entry(L("Premenovať"), #selector(contextRename), enabled: rows.count == 1)
+        entry(L("Zmeniť dátum a atribúty…"), #selector(contextAttributes), enabled: isPlainFolder && !rows.isEmpty)
         entry(L("Zmazať"), #selector(contextDelete))
         menu.addItem(.separator())
         entry(L("Nový priečinok"), #selector(contextNewFolder))
@@ -1948,6 +1949,7 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
     @objc private func contextChecksums() { onCommand?(.checksums) }
     @objc private func contextAskAI() { onCommand?(.askAI) }
     @objc private func contextDiff() { onCommand?(.diffFiles) }
+    @objc private func contextAttributes() { onCommand?(.attributes) }
     @objc private func contextAIAgent() { onCommand?(.aiAgent) }
     @objc private func contextAISettings() { NotificationCenter.default.post(name: AI.showSettings, object: nil) }
 

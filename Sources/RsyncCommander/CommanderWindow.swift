@@ -9,7 +9,7 @@ enum WindowCommand: Int {
     case back, forward, newTab, nextTab, previousTab
     case multiRename, search, terminal, toggleHidden
     case pauseJob, cancelJob
-    case connect, preview, checksums, askAI, aiAgent, diffFiles, duplicates, tftp
+    case connect, preview, checksums, askAI, aiAgent, diffFiles, duplicates, tftp, attributes
 }
 
 /// Dvojpanelové okno: aktívny panel je zdroj, druhý panel je cieľ.
@@ -48,6 +48,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
     private var differ: FileDiffController?
     private var duplicateFinder: DuplicatesController?
     private var tftpWindow: TFTPController?
+    private var attributesWindow: AttributesController?
 
     var onClose: (() -> Void)?
     var onShowTransfers: (() -> Void)?
@@ -260,6 +261,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
                 case .rename: self.renameSelection()
                 case .checksums: self.perform(.checksums)
                 case .diffFiles: self.perform(.diffFiles)
+                case .attributes: self.perform(.attributes)
                 case .askAI: self.perform(.askAI)
                 case .aiAgent: self.perform(.aiAgent)
                 case .connect: self.connectDialog()
@@ -602,6 +604,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         case .diffFiles: diffFiles()
         case .duplicates: findDuplicates()
         case .tftp: tftp()
+        case .attributes: changeAttributes()
         case .askAI: askAI()
         case .aiAgent: openAIAgent()
         case .terminal: openTerminalHere()
@@ -861,6 +864,24 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         let controller = ChecksumController(folder: pane.path, names: chosen.map(\.name),
                                             directories: Set(chosen.filter(\.isDirectory).map(\.name)))
         checksummer = controller
+        controller.begin(on: window)
+    }
+
+    /// Dátum zmeny a atribúty označených položiek (lokálne).
+    private func changeAttributes() {
+        let pane = active
+        guard !pane.isRemote, !pane.isArchive else {
+            warn(L("Atribúty sa menia na tomto počítači"), L("Otvorte v paneli priečinok na disku."))
+            return
+        }
+        let paths = pane.selectedPaths
+        guard !paths.isEmpty else {
+            warn(L("Nie sú označené žiadne súbory"), L("Označte súbory alebo priečinky, ktorým chcete zmeniť dátum či atribúty."))
+            return
+        }
+        let controller = AttributesController(paths: paths)
+        controller.onChange = { pane.reload() }
+        attributesWindow = controller
         controller.begin(on: window)
     }
 

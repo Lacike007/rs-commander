@@ -1575,6 +1575,38 @@ rc.LANG_CODE, rc.SLOVAK = saved[0], saved[1]
 rc._TRANSLATIONS.clear()
 rc._TRANSLATIONS.update(saved[2])
 
+# Dátum a atribúty (aj dátum fotenia z EXIF v JPEG)
+attr_dir = base / "atributy"
+(attr_dir / "pod").mkdir(parents=True)
+script_file = attr_dir / "pod" / "a.sh"
+script_file.write_text("echo\n")
+os.chmod(script_file, 0o644)
+tiff = bytearray(b"II*\0" + (8).to_bytes(4, "little"))
+tiff += (1).to_bytes(2, "little") + (0x8769).to_bytes(2, "little") + (4).to_bytes(2, "little") + (1).to_bytes(4, "little") \
+    + (26).to_bytes(4, "little") + (0).to_bytes(4, "little")
+tiff += (1).to_bytes(2, "little") + (0x9003).to_bytes(2, "little") + (2).to_bytes(2, "little") + (20).to_bytes(4, "little") \
+    + (44).to_bytes(4, "little") + (0).to_bytes(4, "little")
+tiff += b"2020:05:06 07:08:09\0"
+app1 = b"Exif\0\0" + bytes(tiff)
+(attr_dir / "foto.jpg").write_bytes(b"\xff\xd8\xff\xe1" + (len(app1) + 2).to_bytes(2, "big") + app1 + b"\xff\xd9")
+expected = rc.time.mktime(rc.time.strptime("2020:05:06 07:08:09", "%Y:%m:%d %H:%M:%S"))
+check(rc.Attributes.exif_date(str(attr_dir / "foto.jpg")) == expected and rc.Attributes.exif_date(str(script_file)) is None,
+      "atribúty: dátum fotenia z EXIF")
+outcome = rc.Attributes.apply([str(attr_dir)], "exif", recursive=True)
+check(abs(os.path.getmtime(attr_dir / "foto.jpg") - expected) < 1 and outcome["without_exif"] == 1, f"atribúty: dátum podľa EXIF {outcome}")
+outcome = rc.Attributes.apply([str(attr_dir)], "fixed", 1_600_000_000, executable="on", recursive=True)
+check(abs(os.path.getmtime(script_file) - 1_600_000_000) < 1 and outcome["changed"] == 4
+      and (WIN or rc.stat.S_IMODE(os.stat(script_file).st_mode) == 0o755), f"atribúty: dátum a spustiteľný {outcome}")
+rc.Attributes.apply([str(script_file)], read_only="on")
+check(not os.access(script_file, os.W_OK) or (not WIN and os.getuid() == 0), "atribúty: len na čítanie")
+rc.Attributes.apply([str(script_file)], read_only="off")
+dialog = rc.AttributesDialog(window, [str(script_file)])
+check(not dialog.apply_button.isEnabled(), "atribúty: bez zmeny sa nedá použiť")
+dialog.date.setCurrentIndex(1)
+dialog.apply()
+check(dialog.changed_any and abs(os.path.getmtime(script_file) - rc.time.time()) < 5, "atribúty: okno nastaví čas na teraz")
+dialog.done(0)
+
 # Jedna bežiaca appka
 if WIN:
     listening = rc.single_instance()
