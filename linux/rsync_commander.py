@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 import fnmatch
 import hashlib
+import math
 import html
 import json
 import os
@@ -1100,6 +1101,26 @@ def office_work_dir(paths: list[str] = ()) -> str:
 # chybou namiesto okna s otázkou na heslo. Makrá sú počas prevodu vypnuté (AutomationSecurity 3, vo Worde aj
 # automatické makrá, v Exceli udalosti) – dokument z internetu nesmie pri prevode nič spustiť; potom sa
 # nastavenie vráti, lebo program mohol byť otvorený používateľom.
+# Vlastný profil LibreOffice pre prevod do PDF: nič zo siete (obrázky, prepojené súbory či tabuľky z webu by
+# autorovi prezradili, že a odkiaľ dokument otvorili), žiadne aktualizácie prepojení, žiadne makrá.
+# Rovnaké nastavenia ako QuickActions.officeLockdown na Macu.
+OFFICE_LOCKDOWN = """<?xml version="1.0" encoding="UTF-8"?>
+<oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop></item>
+<item oor:path="/org.openoffice.Office.Writer/Content/Update"><prop oor:name="Link" oor:op="fuse"><value>2</value></prop></item>
+<item oor:path="/org.openoffice.Office.Calc/Content/Update"><prop oor:name="Link" oor:op="fuse"><value>1</value></prop></item>
+</oor:items>
+"""
+
+
+def lock_down_office(profile: Path) -> None:
+    user = profile / "user"
+    user.mkdir(parents=True, exist_ok=True)
+    (user / "registrymodifications.xcu").write_text(OFFICE_LOCKDOWN, encoding="utf-8")
+
+
 MS_OFFICE_SCRIPT = r"""
 $ErrorActionPreference = 'Stop'
 $in = $env:RSC_OFFICE_IN; $out = $env:RSC_OFFICE_OUT; $name = $env:RSC_OFFICE_APP
@@ -1113,8 +1134,10 @@ try {
       $mine = $app.Documents.Count -eq 0
       $app.DisplayAlerts = 0
       $app.WordBasic.DisableAutoMacros(1)
+      $links = $app.Options.UpdateLinksAtOpen
+      $app.Options.UpdateLinksAtOpen = $false
       $doc = $app.Documents.Open($in, $false, $true, $false, 'rsc-no-password')
-      try { $doc.ExportAsFixedFormat($out, 17) } finally { $doc.Close(0); $app.WordBasic.DisableAutoMacros(0) }
+      try { $doc.ExportAsFixedFormat($out, 17) } finally { $doc.Close(0); $app.WordBasic.DisableAutoMacros(0); $app.Options.UpdateLinksAtOpen = $links }
     }
     'Excel' {
       $mine = $app.Workbooks.Count -eq 0
@@ -1179,6 +1202,10 @@ def office_to_pdf(path: str, folder: str) -> str:
         what = f"{MS_OFFICE_APP[kind]}: {path}"
     else:
         profile = Path(folder) / "profile"
+        try:
+            lock_down_office(profile)
+        except OSError:
+            pass
         command = [*suite.command, f"-env:UserInstallation={profile.as_uri()}", "--headless", "--norestore", "--nologo",
                    "--convert-to", "pdf", "--outdir", str(job), str(source)]
         env = None
@@ -3933,16 +3960,44 @@ class Favorites:
             servers.sort(key=lambda i: folded(Favorites.title(i)))
         return folders, servers
 
+    SCRYPT = {"n": 1 << 17, "r": 8, "p": 1}
+    WEAK_BITS = 60.0
+
     @staticmethod
-    def encrypt(payload: dict, password: str) -> bytes:
-        """Zašifruje export tak, aby ho prečítala appka na každom systéme (PBKDF2-HMAC-SHA256 + AES-256-GCM)."""
+    def scrypt(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
+        return hashlib.scrypt(password.encode(), salt=salt, n=n, r=r, p=p, dklen=32,
+                              maxmem=128 * r * (n + p + 2) + 64 * 1024 * 1024)
+
+    @staticmethod
+    def encrypt(payload: dict, password: str, version: int = 2) -> bytes:
+        """Zašifruje export tak, aby ho prečítala appka na každom systéme: kľúč cez scrypt (N = 2^17, r = 8,
+        p = 1; verzia 1 cez PBKDF2-HMAC-SHA256 len pre test starších súborov), obsah AES-256-GCM."""
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-        salt, nonce, iterations = os.urandom(16), os.urandom(12), 600_000
-        key = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, iterations, 32)
-        sealed = AESGCM(key).encrypt(nonce, json.dumps(payload, ensure_ascii=False).encode(), b"rscommander-favorites-v1")
-        envelope = {"format": "rscommander-favorites", "version": 1, "kdf": "pbkdf2-hmac-sha256", "iterations": iterations,
+        salt, nonce = os.urandom(16), os.urandom(12)
+        if version == 1:
+            key = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 600_000, 32)
+            kdf = {"kdf": "pbkdf2-hmac-sha256", "iterations": 600_000}
+        else:
+            key = Favorites.scrypt(password, salt, **Favorites.SCRYPT)
+            kdf = {"kdf": "scrypt", **Favorites.SCRYPT}
+        sealed = AESGCM(key).encrypt(nonce, json.dumps(payload, ensure_ascii=False).encode(), f"rscommander-favorites-v{version}".encode())
+        envelope = {"format": "rscommander-favorites", "version": version, **kdf,
                     "salt": base64.b64encode(salt).decode(), "data": base64.b64encode(nonce + sealed).decode()}
         return json.dumps(envelope, indent=2, sort_keys=True).encode()
+
+    @staticmethod
+    def strength_bits(password: str) -> float:
+        """Orientačná sila hesla v bitoch, rovnako ako FavoritesTransfer.strengthBits na Macu."""
+        pool = 0
+        if any("0" <= c <= "9" for c in password): pool += 10
+        if any("a" <= c <= "z" for c in password): pool += 26
+        if any("A" <= c <= "Z" for c in password): pool += 26
+        if any(c.isascii() and not c.isalnum() for c in password): pool += 33
+        if any(not c.isascii() for c in password): pool += 100
+        if not pool:
+            return 0.0
+        length = sum(1 for i, c in enumerate(password) if i == 0 or c != password[i - 1])
+        return length * math.log2(pool)
 
     @staticmethod
     def collect(include_passwords: bool) -> dict:
@@ -3995,6 +4050,15 @@ class Favorites:
                 QMessageBox.warning(dialog, T("Heslo je príliš krátke"),
                                     (T("S heslami k serverom vnútri musí mať heslo aspoň %d znakov.") if secrets.isChecked()
                                      else T("Heslo alebo kód musí mať aspoň %d znakov.")) % minimum)
+            elif Favorites.strength_bits(password.text()) < Favorites.WEAK_BITS:
+                box = QMessageBox(QMessageBox.Icon.Warning, T("Heslo je slabé"),
+                                  T("Ak sa súbor dostane do cudzích rúk, také heslo sa dá uhádnuť skúšaním. Bezpečnejšie je aspoň 12 znakov s malými aj veľkými písmenami, číslicami a inými znakmi, alebo niekoľko náhodných slov za sebou."),
+                                  parent=dialog)
+                box.addButton(T("Zmeniť heslo"), QMessageBox.ButtonRole.RejectRole)
+                anyway = box.addButton(T("Použiť aj tak"), QMessageBox.ButtonRole.AcceptRole)
+                box.exec()
+                if box.clickedButton() == anyway:
+                    break
             else:
                 break
         target, _ = QFileDialog.getSaveFileName(parent, T("Exportovať obľúbené"), str(Path.home() / "Rsync Commander.rscfav"),
@@ -4047,16 +4111,27 @@ class Favorites:
         """Dešifruje export z ktoréhokoľvek systému (PBKDF2-HMAC-SHA256 + AES-256-GCM, pozri FavoritesTransfer.swift)."""
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
         envelope = json.loads(data)
-        if envelope.get("format") != "rscommander-favorites" or envelope.get("version") != 1:
+        version = envelope.get("version")
+        if envelope.get("format") != "rscommander-favorites" or version not in (1, 2):
             raise ValueError("format")
-        iterations = int(envelope["iterations"])
-        if not 100_000 <= iterations <= 5_000_000 or envelope.get("kdf") != "pbkdf2-hmac-sha256":
-            raise ValueError("kdf")
         salt = base64.b64decode(envelope["salt"])
         combined = base64.b64decode(envelope["data"])
-        key = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, iterations, 32)
+        if not 8 <= len(salt) <= 64:
+            raise ValueError("salt")
+        # Parametre zo súboru len v rozumných medziach (čas, pamäť najviac 1 GB).
+        if version == 1:
+            iterations = int(envelope["iterations"])
+            if not 100_000 <= iterations <= 5_000_000 or envelope.get("kdf") != "pbkdf2-hmac-sha256":
+                raise ValueError("kdf")
+            key = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, iterations, 32)
+        else:
+            n, r, p = int(envelope["n"]), int(envelope["r"]), int(envelope["p"])
+            if (envelope.get("kdf") != "scrypt" or not (1 << 14) <= n <= (1 << 20) or n & (n - 1)
+                    or not 1 <= r <= 16 or not 1 <= p <= 4 or 128 * n * r > 1 << 30):
+                raise ValueError("kdf")
+            key = Favorites.scrypt(password, salt, n, r, p)
         # CryptoKit: nonce (12 B) + šifrový text + tag (16 B).
-        plain = AESGCM(key).decrypt(combined[:12], combined[12:], b"rscommander-favorites-v1")
+        plain = AESGCM(key).decrypt(combined[:12], combined[12:], f"rscommander-favorites-v{version}".encode())
         return json.loads(plain)
 
     @staticmethod

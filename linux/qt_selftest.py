@@ -903,7 +903,13 @@ rc.Secrets.set("s@rsc-selftest.invalid", "tajné")
 payload = F.collect(True)
 check(payload["items"][0] == {"path": str(work / "Béčko"), "name": "Béčko môj", "color": 5, "icon": "🏠"}
       and payload["items"][1] == {"path": "s@rsc-selftest.invalid:/b", "name": "Server", "port": 2200, "password": "tajné"}, "export obľúbených: obsah")
+check(rc.hashlib.scrypt(b"password", salt=b"NaCl", n=1024, r=8, p=16, dklen=64).hex().startswith("fdbabe1c9d3472007856e7190d01e9fe"),
+      "scrypt: RFC 7914 vektor 2")
+check(F.decrypt(F.encrypt(payload, "heslo123", version=1), "heslo123") == payload, "export obľúbených: starší súbor (PBKDF2) sa prečíta")
+check(F.strength_bits("12345678") < F.WEAK_BITS <= F.strength_bits("Kôň-skáče 7 krát!") and F.strength_bits("a" * 20) < F.WEAK_BITS,
+      "export obľúbených: odhad sily hesla")
 sealed = F.encrypt(payload, "heslo123")
+check(rc.json.loads(sealed)["kdf"] == "scrypt", "export obľúbených: scrypt")
 check(F.decrypt(sealed, "heslo123") == payload and b"tajn" not in sealed, "export obľúbených: zašifrovaný súbor sa dá prečítať späť")
 try:
     F.decrypt(sealed, "zlé heslo")

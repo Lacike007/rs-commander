@@ -250,12 +250,20 @@ or cancel each job, change its speed limit, or open a Terminal window with the p
   with F5 keep the mark too when a newer rsync is installed (the rsync built into macOS
   cannot carry it). A symbolic link inside an archive is never opened, only copied as a link.
 - **The favorites export file** is encrypted with the password you choose (AES-256-GCM,
-  key derived with PBKDF2-HMAC-SHA256, 600,000 rounds); without it nothing inside can be
-  read, and a changed file is rejected. Server passwords are included only if you tick the
-  box. Its strength is the strength of the password: a 6-digit code stops a casual reader,
-  not someone who tries all codes. On import every item is checked like any outside input
+  key derived with scrypt, N = 2^17, r = 8, p = 1, which needs 128 MB of memory for every guess;
+  files from older versions, made with PBKDF2-HMAC-SHA256, can still be imported, but older
+  versions cannot read new files); without it nothing inside can be read, and a changed file is
+  rejected. Server passwords are included only if you tick the box. Its strength is the strength
+  of the password: a 6-digit code stops a casual reader, not someone who tries all codes, so the
+  app warns when the password looks weak (you can still use it). On import every item is checked like any outside input
   (server names, paths, ports, key paths) and nothing you already have is overwritten.
 - **Searching file contents on a server** runs `grep` there over SSH under your account.
+- **Create PDF from documents** runs LibreOffice with settings that block the document from
+  reaching the network: no pictures or linked files from the web or a network share, no link
+  updates, no macros. Such a request would tell the author that and from where you opened the
+  document. The PDF uses the copies saved inside the document. With Microsoft Office on Windows,
+  macros and link updates are off, but Word may still load a template the document points to on
+  a network share; convert documents from unknown senders with LibreOffice there.
 - **Downloading from a server without rsync** (over SSH and `tar`) unpacks into a hidden folder
   inside the destination first and moves only the items you asked for into place. A server
   cannot slip in other files (for example `.zshrc` when you download into your home folder),

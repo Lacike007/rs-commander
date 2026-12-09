@@ -1391,6 +1391,14 @@ enum Translations {
             "Dry run: nothing was transferred.\n",
         "Prenos cez SSH sa nepodarilo spustiť: %@":
             "The transfer over SSH could not start: %@",
+        "Heslo je slabé":
+            "Weak Password",
+        "Ak sa súbor dostane do cudzích rúk, také heslo sa dá uhádnuť skúšaním. Bezpečnejšie je aspoň 12 znakov s malými aj veľkými písmenami, číslicami a inými znakmi, alebo niekoľko náhodných slov za sebou.":
+            "If the file gets into the wrong hands, such a password can be guessed by trying. Safer is at least 12 characters with lower and upper case letters, digits and other characters, or several random words in a row.",
+        "Zmeniť heslo":
+            "Change Password",
+        "Použiť aj tak":
+            "Use Anyway",
         "Niektorý z nových názvov už v priečinku existuje.":
             "One of the new names already exists in the folder.",
         "Priečinok a súbor s rovnakým názvom: %@":

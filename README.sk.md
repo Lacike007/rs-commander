@@ -242,12 +242,20 @@ pozastaviť, zrušiť, zmeniť jej limit rýchlosti alebo otvoriť okno Terminá
   cez F5 si značku nesú tiež, ak je nainštalovaný novší rsync (rsync vstavaný v macOS ju
   preniesť nevie). Symbolický odkaz vnútri archívu sa nikdy neotvára, len kopíruje ako odkaz.
 - **Súbor s exportom obľúbených** je zašifrovaný heslom, ktoré si zvolíte (AES-256-GCM, kľúč
-  odvodený cez PBKDF2-HMAC-SHA256, 600 000 kôl); bez neho sa z neho nedá prečítať nič
-  a zmenený súbor sa odmietne. Heslá k serverom v ňom sú len vtedy, keď to zaškrtnete. Je taký
-  silný ako heslo: šesťmiestny kód zastaví náhodného čitateľa, nie toho, kto vyskúša všetky
-  kódy. Pri importe sa každá položka kontroluje ako akýkoľvek cudzí vstup (názvy serverov,
+  odvodený cez scrypt, N = 2^17, r = 8, p = 1, teda 128 MB pamäte na každý pokus; súbory zo
+  starších verzií, šifrované cez PBKDF2-HMAC-SHA256, sa dajú importovať aj naďalej, staršie
+  verzie však nové súbory neprečítajú); bez neho sa z neho nedá prečítať nič a zmenený súbor sa
+  odmietne. Heslá k serverom v ňom sú len vtedy, keď to zaškrtnete. Je taký silný ako heslo:
+  šesťmiestny kód zastaví náhodného čitateľa, nie toho, kto vyskúša všetky kódy, preto appka
+  upozorní, keď heslo vyzerá slabé (použiť ho môžete aj tak). Pri importe sa každá položka kontroluje ako akýkoľvek cudzí vstup (názvy serverov,
   cesty, porty, cesty ku kľúčom) a nič, čo už máte, sa neprepíše.
 - **Hľadanie v obsahu súborov na serveri** tam cez SSH pod vaším účtom spustí `grep`.
+- **Vytvoriť PDF z dokumentov** spúšťa LibreOffice s nastavením, ktoré dokumentu nedovolí siahnuť
+  na sieť: žiadne obrázky ani prepojené súbory z webu či sieťového disku, žiadne aktualizácie
+  prepojení, žiadne makrá. Taká požiadavka by autorovi prezradila, že a odkiaľ ste dokument
+  otvorili. PDF použije kópie uložené priamo v dokumente. S Microsoft Office na Windowse sú
+  makrá aj aktualizácie prepojení vypnuté, Word však môže načítať šablónu, na ktorú dokument
+  odkazuje na sieťovom disku; dokumenty od neznámych odosielateľov tam prevádzajte cez LibreOffice.
 - **Sťahovanie zo servera bez rsyncu** (cez SSH a `tar`) rozbalí všetko najprv do skrytého
   priečinka v cieli a na miesto presunie len položky, o ktoré ste žiadali. Server tak nepodstrčí
   iné súbory (napríklad `.zshrc` pri sťahovaní do domovského priečinka) a nezmení práva

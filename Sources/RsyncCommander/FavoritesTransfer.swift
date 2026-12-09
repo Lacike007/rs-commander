@@ -6,13 +6,15 @@ import CryptoKit
 
 /// Export a import obľúbených položiek do jedného zašifrovaného súboru (`.rscfav`).
 ///
-/// Súbor je JSON obálka s náhodnou soľou a zašifrovaným obsahom: kľúč sa z hesla odvodí cez
-/// PBKDF2-HMAC-SHA256, obsah šifruje AES-256-GCM (overuje aj, že súbor nikto nezmenil).
+/// Súbor je JSON obálka s náhodnou soľou a zašifrovaným obsahom: kľúč sa z hesla odvodí cez scrypt
+/// (N = 2^17, r = 8, p = 1, 128 MB pamäte; staršie súbory verzie 1 cez PBKDF2-HMAC-SHA256),
+/// obsah šifruje AES-256-GCM (overuje aj, že súbor nikto nezmenil).
 /// Bez hesla sa zo súboru nedá prečítať nič okrem toho, že je to export z Rsync Commandera.
 enum FavoritesTransfer {
     static let fileExtension = "rscfav"
     private static let format = "rscommander-favorites"
     private static let iterations = 600_000
+    private static let scryptN = 1 << 17, scryptR = 8, scryptP = 1
     /// Najkratšie heslo; s uloženými heslami k serverom vnútri dlhšie.
     static let minimumPassword = 6
     static let minimumPasswordWithSecrets = 8
@@ -37,7 +39,10 @@ enum FavoritesTransfer {
         var format: String
         var version: Int
         var kdf: String
-        var iterations: Int
+        var iterations: Int?
+        var n: Int?
+        var r: Int?
+        var p: Int?
         var salt: String
         var data: String
     }
@@ -63,16 +68,27 @@ enum FavoritesTransfer {
         return status == kCCSuccess ? SymmetricKey(data: derived) : nil
     }
 
+    private static func scryptKey(password: String, salt: Data, n: Int, r: Int, p: Int) -> SymmetricKey? {
+        Scrypt.derive(password: Array(password.utf8), salt: Array(salt), n: n, r: r, p: p, length: 32).map { SymmetricKey(data: $0) }
+    }
+
     private static func associated(_ version: Int) -> Data { Data("\(format)-v\(version)".utf8) }
 
-    static func encrypt(_ payload: Payload, password: String) throws -> Data {
+    /// `version` 1 (PBKDF2) zostáva len pre test, že staršie súbory sa dajú stále prečítať.
+    static func encrypt(_ payload: Payload, password: String, version: Int = 2) throws -> Data {
         var salt = Data(count: 16)
         let status = salt.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 16, $0.baseAddress!) }
-        guard status == errSecSuccess, let key = key(password: password, salt: salt, iterations: iterations) else { throw Failure.unsupported }
-        let sealed = try AES.GCM.seal(try JSONEncoder().encode(payload), using: key, authenticating: associated(1))
+        guard status == errSecSuccess,
+              let key = version == 1 ? key(password: password, salt: salt, iterations: iterations)
+                                     : scryptKey(password: password, salt: salt, n: scryptN, r: scryptR, p: scryptP)
+        else { throw Failure.unsupported }
+        let sealed = try AES.GCM.seal(try JSONEncoder().encode(payload), using: key, authenticating: associated(version))
         guard let combined = sealed.combined else { throw Failure.unsupported }
-        let envelope = Envelope(format: format, version: 1, kdf: "pbkdf2-hmac-sha256", iterations: iterations,
-                                salt: salt.base64EncodedString(), data: combined.base64EncodedString())
+        let envelope = version == 1
+            ? Envelope(format: format, version: 1, kdf: "pbkdf2-hmac-sha256", iterations: iterations,
+                       salt: salt.base64EncodedString(), data: combined.base64EncodedString())
+            : Envelope(format: format, version: 2, kdf: "scrypt", n: scryptN, r: scryptR, p: scryptP,
+                       salt: salt.base64EncodedString(), data: combined.base64EncodedString())
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return try encoder.encode(envelope)
@@ -81,16 +97,48 @@ enum FavoritesTransfer {
     static func decrypt(_ data: Data, password: String) throws -> Payload {
         guard data.count <= 8 * 1024 * 1024, let envelope = try? JSONDecoder().decode(Envelope.self, from: data),
               envelope.format == format else { throw Failure.notOurFile }
-        // Počet kôl berieme zo súboru len v rozumných medziach, aby nás podvrhnutý súbor nezamestnal na hodiny.
-        guard envelope.version == 1, envelope.kdf == "pbkdf2-hmac-sha256", (100_000...5_000_000).contains(envelope.iterations),
-              let salt = Data(base64Encoded: envelope.salt), (8...64).contains(salt.count),
+        guard let salt = Data(base64Encoded: envelope.salt), (8...64).contains(salt.count),
               let combined = Data(base64Encoded: envelope.data) else { throw Failure.unsupported }
-        guard let key = key(password: password, salt: salt, iterations: envelope.iterations),
-              let box = try? AES.GCM.SealedBox(combined: combined),
-              let plain = try? AES.GCM.open(box, using: key, authenticating: associated(1)) else { throw Failure.wrongPassword }
+        // Parametre berieme zo súboru len v rozumných medziach, aby nás podvrhnutý súbor nezamestnal
+        // na hodiny ani nezahltil pamäť (scrypt najviac 1 GB).
+        let key: SymmetricKey?
+        switch (envelope.version, envelope.kdf) {
+        case (1, "pbkdf2-hmac-sha256"):
+            guard let rounds = envelope.iterations, (100_000...5_000_000).contains(rounds) else { throw Failure.unsupported }
+            key = self.key(password: password, salt: salt, iterations: rounds)
+        case (2, "scrypt"):
+            guard let n = envelope.n, let r = envelope.r, let p = envelope.p, (1 << 14...1 << 20).contains(n), n & (n - 1) == 0,
+                  (1...16).contains(r), (1...4).contains(p), 128 * n * r <= 1 << 30 else { throw Failure.unsupported }
+            key = scryptKey(password: password, salt: salt, n: n, r: r, p: p)
+        default:
+            throw Failure.unsupported
+        }
+        guard let key, let box = try? AES.GCM.SealedBox(combined: combined),
+              let plain = try? AES.GCM.open(box, using: key, authenticating: associated(envelope.version)) else { throw Failure.wrongPassword }
         guard let payload = try? JSONDecoder().decode(Payload.self, from: plain) else { throw Failure.unsupported }
         return payload
     }
+
+    /// Orientačná sila hesla v bitoch: dĺžka × log2 počtu možných znakov podľa toho, aké druhy znakov
+    /// heslo obsahuje (číslice, malé, veľké písmená, ostatné, mimo ASCII). Opakovania ju znižujú.
+    static func strengthBits(_ password: String) -> Double {
+        var pool = 0
+        let scalars = password.unicodeScalars
+        if scalars.contains(where: { ("0"..."9").contains($0) }) { pool += 10 }
+        if scalars.contains(where: { ("a"..."z").contains($0) }) { pool += 26 }
+        if scalars.contains(where: { ("A"..."Z").contains($0) }) { pool += 26 }
+        if scalars.contains(where: { $0.isASCII && !CharacterSet.alphanumerics.contains($0) }) { pool += 33 }
+        if scalars.contains(where: { !$0.isASCII }) { pool += 100 }
+        guard pool > 0 else { return 0 }
+        // Rovnaké znaky za sebou („aaaa“, „1111“) sa počítajú raz.
+        var length = 0
+        var previous: Unicode.Scalar?
+        for scalar in scalars where scalar != previous { length += 1; previous = scalar }
+        return Double(length) * log2(Double(pool))
+    }
+
+    /// Pod touto hranicou appka upozorní, že heslo je slabé (zabrániť v tom nebráni).
+    static let weakBits = 60.0
 
     // MARK: - Obsah
 
@@ -252,6 +300,17 @@ enum FavoritesTransfer {
                 message(L("Heslo je príliš krátke"), secrets.state == .on
                         ? L("S heslami k serverom vnútri musí mať heslo aspoň \(minimumPasswordWithSecrets) znakov.")
                         : L("Heslo alebo kód musí mať aspoň \(minimumPassword) znakov."), style: .warning)
+            } else if strengthBits(password.stringValue) < weakBits {
+                let warning = NSAlert()
+                warning.alertStyle = .warning
+                warning.messageText = L("Heslo je slabé")
+                warning.informativeText = L("Ak sa súbor dostane do cudzích rúk, také heslo sa dá uhádnuť skúšaním. Bezpečnejšie je aspoň 12 znakov s malými aj veľkými písmenami, číslicami a inými znakmi, alebo niekoľko náhodných slov za sebou.")
+                warning.addButton(withTitle: L("Zmeniť heslo"))
+                warning.addButton(withTitle: L("Použiť aj tak"))
+                if warning.runKeyed() == .alertSecondButtonReturn {
+                    chosen = password.stringValue
+                    break
+                }
             } else {
                 chosen = password.stringValue
                 break

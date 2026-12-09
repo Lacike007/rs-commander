@@ -648,7 +648,22 @@ if CommandLine.arguments.contains("--favorites-selftest") {
         .init(path: "/Users/a/Dokumenty", name: "Dokumenty č. 1", color: 3, icon: "⭐️"),
         .init(path: "user@server.example.com:/var/www", name: "Web", port: 2222, key: "~/.ssh/id_ed25519", password: "tajné heslo"),
     ])
+    // scrypt podľa RFC 7914 (testovacie vektory 1 a 2) – tie isté hodnoty dáva hashlib.scrypt v okne Qt.
+    func hex(_ b: [UInt8]?) -> String { (b ?? []).map { String(format: "%02x", $0) }.joined() }
+    check(hex(Scrypt.derive(password: [], salt: [], n: 16, r: 1, p: 1, length: 64)).hasPrefix("77d6576238657b203b19ca42c18a0497"),
+          "scrypt: RFC 7914 vektor 1")
+    check(hex(Scrypt.derive(password: Array("password".utf8), salt: Array("NaCl".utf8), n: 1024, r: 8, p: 16, length: 64))
+          .hasPrefix("fdbabe1c9d3472007856e7190d01e9fe"), "scrypt: RFC 7914 vektor 2")
+    let started = Date()
     let data = (try? FavoritesTransfer.encrypt(payload, password: "123456")) ?? Data()
+    check(String(decoding: data, as: UTF8.self).contains("\"scrypt\""), "export: scrypt (\(Int(Date().timeIntervalSince(started) * 1000)) ms)")
+    // Vzorka pre kontrolu, že súbor z Macu prečíta okno Qt (hashlib.scrypt): RSC_FAVORITES_SAMPLE=<cesta>.
+    if let sample = ProcessInfo.processInfo.environment["RSC_FAVORITES_SAMPLE"] { try? data.write(to: URL(fileURLWithPath: sample)) }
+    let older = (try? FavoritesTransfer.encrypt(payload, password: "123456", version: 1)) ?? Data()
+    check((try? FavoritesTransfer.decrypt(older, password: "123456")) == payload, "starší súbor (verzia 1, PBKDF2) sa prečíta")
+    check(FavoritesTransfer.strengthBits("12345678") < FavoritesTransfer.weakBits
+          && FavoritesTransfer.strengthBits("Kôň-skáče 7 krát!") >= FavoritesTransfer.weakBits
+          && FavoritesTransfer.strengthBits("aaaaaaaaaaaaaaaaaaaa") < FavoritesTransfer.weakBits, "sila hesla: odhad")
     let text = String(decoding: data, as: UTF8.self)
     check(!data.isEmpty && !text.contains("server.example.com") && !text.contains("tajné"), "v súbore nie je nič čitateľné")
     check((try? FavoritesTransfer.decrypt(data, password: "123456")) == payload, "správne heslo vráti to isté")

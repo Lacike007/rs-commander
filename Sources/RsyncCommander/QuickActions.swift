@@ -78,6 +78,26 @@ enum QuickActions {
         return String((useful.first ?? lines.first ?? "").prefix(200))
     }
 
+    /// Nastavenia vlastného profilu LibreOffice pre prevod: dokument nesmie nič sťahovať zo siete (obrázky,
+    /// prepojené súbory či tabuľky z webu by prezradili autorovi, že a odkiaľ ste ho otvorili), aktualizovať
+    /// prepojenia ani spúšťať makrá. Výsledné PDF použije kópie, ktoré sú uložené v dokumente.
+    static let officeLockdown = """
+<?xml version="1.0" encoding="UTF-8"?>
+<oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop></item>
+<item oor:path="/org.openoffice.Office.Writer/Content/Update"><prop oor:name="Link" oor:op="fuse"><value>2</value></prop></item>
+<item oor:path="/org.openoffice.Office.Calc/Content/Update"><prop oor:name="Link" oor:op="fuse"><value>1</value></prop></item>
+</oor:items>
+"""
+
+    static func lockDownOffice(profile: String) throws {
+        let user = (profile as NSString).appendingPathComponent("user")
+        try FileManager.default.createDirectory(atPath: user, withIntermediateDirectories: true)
+        try Data(officeLockdown.utf8).write(to: URL(fileURLWithPath: (user as NSString).appendingPathComponent("registrymodifications.xcu")))
+    }
+
     /// Prevedie dokument do PDF v `folder`. Dokument sa skopíruje pod jednoduchým menom a LibreOffice dostane
     /// vlastný profil – inak by sa pri otvorenom LibreOffice príkaz potichu pripojil k nemu a nič nevytvoril.
     static func officeToPDF(_ path: String, folder: String, tool: String) throws -> String {
@@ -87,7 +107,9 @@ enum QuickActions {
         try fm.createDirectory(atPath: job, withIntermediateDirectories: true)
         let source = (job as NSString).appendingPathComponent("document." + (path as NSString).pathExtension.lowercased())
         try fm.copyItem(atPath: path, toPath: source)
-        let profile = URL(fileURLWithPath: (folder as NSString).appendingPathComponent("profile")).absoluteString
+        let profileFolder = (folder as NSString).appendingPathComponent("profile")
+        try? lockDownOffice(profile: profileFolder)
+        let profile = URL(fileURLWithPath: profileFolder).absoluteString
         let p = Process()
         p.setExact(tool: tool, arguments: ["-env:UserInstallation=" + profile, "--headless", "--norestore", "--nologo",
                                            "--convert-to", "pdf", "--outdir", job, source])
