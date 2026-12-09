@@ -9,7 +9,7 @@ enum WindowCommand: Int {
     case back, forward, newTab, nextTab, previousTab
     case multiRename, search, terminal, toggleHidden
     case pauseJob, cancelJob
-    case connect, preview, checksums, askAI, aiAgent, diffFiles, duplicates
+    case connect, preview, checksums, askAI, aiAgent, diffFiles, duplicates, tftp
 }
 
 /// Dvojpanelové okno: aktívny panel je zdroj, druhý panel je cieľ.
@@ -47,6 +47,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
     private var aiAsker: AskAIController?
     private var differ: FileDiffController?
     private var duplicateFinder: DuplicatesController?
+    private var tftpWindow: TFTPController?
 
     var onClose: (() -> Void)?
     var onShowTransfers: (() -> Void)?
@@ -600,6 +601,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         case .checksums: checksums()
         case .diffFiles: diffFiles()
         case .duplicates: findDuplicates()
+        case .tftp: tftp()
         case .askAI: askAI()
         case .aiAgent: openAIAgent()
         case .terminal: openTerminalHere()
@@ -859,6 +861,20 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         let controller = ChecksumController(folder: pane.path, names: chosen.map(\.name),
                                             directories: Set(chosen.filter(\.isDirectory).map(\.name)))
         checksummer = controller
+        controller.begin(on: window)
+    }
+
+    /// TFTP: označený súbor do zariadenia (switch, router …) alebo súbor zo zariadenia do priečinka panela.
+    private func tftp() {
+        let pane = active
+        guard !pane.isRemote, !pane.isArchive, !pane.path.isEmpty else {
+            warn(L("TFTP pracuje s priečinkom na tomto počítači"), L("Otvorte v paneli priečinok na disku."))
+            return
+        }
+        let file = pane.selectedEntries.filter { !$0.isDirectory }.first?.path
+        let controller = TFTPController(folder: pane.path, file: file)
+        controller.onDownloaded = { path in pane.navigate(to: pane.path, select: [(path as NSString).lastPathComponent]) }
+        tftpWindow = controller
         controller.begin(on: window)
     }
 

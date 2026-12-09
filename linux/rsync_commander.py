@@ -588,6 +588,39 @@ EN = {
     "Rsync Commander %s je nainštalovaný": "Rsync Commander %s Is Installed",
     "Nová verzia sa použije po opätovnom spustení.": "The new version is used after a restart.",
     "Spustiť znova": "Restart",
+    "Adresa „%s“ sa nenašla.": "The address “%s” was not found.",
+    "Na nahranie firmvéru alebo konfigurácie do switcha, routera, telefónu a pod. a na stiahnutie súboru z neho. TFTP nemá heslo ani šifrovanie – používajte ho len v miestnej sieti.": "For uploading firmware or a configuration to a switch, router, phone etc. and downloading a file from it. TFTP has no password and no encryption – use it only on your local network.",
+    "Názov v zariadení:": "Name on the device:",
+    "Odosielam…": "Sending…",
+    "Odoslať": "Send",
+    "Odoslať súbor do zariadenia": "Send a File to the Device",
+    "Odošle sa: %s": "Will send: %s",
+    "Prenos bol zrušený.": "The transfer was cancelled.",
+    "Prepísať ho súborom zo zariadenia?": "Replace it with the file from the device?",
+    "Smer:": "Direction:",
+    "Stiahnuť": "Get",
+    "Stiahnuť súbor zo zariadenia": "Get a File from the Device",
+    "Súbor je pre TFTP priveľký.": "The file is too large for TFTP.",
+    "Súbor sa nedá prečítať.": "The file cannot be read.",
+    "Súbor sa nedá zapísať.": "The file cannot be written.",
+    "Sťahujem…": "Downloading…",
+    "TFTP pracuje s priečinkom na tomto počítači": "TFTP Works with a Folder on This Computer",
+    "TFTP – zariadenie v sieti": "TFTP – Network Device",
+    "TFTP – zariadenie v sieti…": "TFTP – Network Device…",
+    "Uloží sa do: %s": "Will save to: %s",
+    "Zadajte adresu zariadenia, napr. 192.168.1.1.": "Enter the device's address, e.g. 192.168.1.1.",
+    "Zadajte názov súboru v zariadení.": "Enter the file name on the device.",
+    "Zariadenie neodpovedá. Skontrolujte adresu, či na ňom beží TFTP server (UDP port 69) a či ho nezablokoval firewall.": "The device does not answer. Check the address, that a TFTP server runs on it (UDP port 69) and that no firewall blocks it.",
+    "Zariadenie odmietlo prenos: %s": "The device refused the transfer: %s",
+    "Zariadenie:": "Device:",
+    "napr. firmware.bin": "e.g. firmware.bin",
+    "prístup odmietnutý": "access denied",
+    "súbor sa nenašiel": "file not found",
+    "súbor už existuje": "the file already exists",
+    "zariadeniu došlo miesto": "the device is out of space",
+    "„%s“ už v priečinku je": "“%s” Is Already in the Folder",
+    "✓ Odoslané.": "✓ Sent.",
+    "✓ Stiahnuté do „%s“.": "✓ Saved to “%s”.",
     "Aspoň jeden súbor z každej skupiny musí ostať. Odznačte ho a skúste znova.": "At least one file of each group has to stay. Unmark it and try again.",
     "Do koša sa nepodarilo presunúť: %d": "Could not move to the Trash: %d",
     "Duplicity sa hľadajú na tomto počítači": "Duplicates Are Searched on This Computer",
@@ -7407,6 +7440,290 @@ class DuplicatesDialog(QDialog):
         super().done(result)
 
 
+class TFTPFailed(Exception):
+    """TFTP prenos zlyhal; text je pre používateľa."""
+
+
+class TFTP:
+    """Klient TFTP (RFC 1350, octet) na nahranie firmvéru či konfigurácie do switcha, routera a pod. a na stiahnutie
+    súboru z nich. Bez hesla a šifrovania – len pre miestnu sieť. To isté ako TFTP.swift na macOS."""
+    BLOCK = 512
+    RETRIES = 5
+    TIMEOUT = 3.0
+    SIZE_LIMIT = 2 * 1024 * 1024 * 1024
+
+    @staticmethod
+    def error_text(data: bytes) -> str:
+        code = int.from_bytes(data[2:4], "big") if len(data) >= 4 else 0
+        message = data[4:].split(b"\0")[0].decode("utf-8", "replace") if len(data) > 4 else ""
+        known = {1: T("súbor sa nenašiel"), 2: T("prístup odmietnutý"), 3: T("zariadeniu došlo miesto"), 6: T("súbor už existuje")}
+        return " – ".join(part for part in (known.get(code), message) if part)
+
+    @staticmethod
+    def local_name(remote: str) -> str | None:
+        name = re.split(r"[/\\]", remote)[-1] if remote else ""
+        return None if name in ("", ".", "..") else name
+
+    class _Link:
+        """UDP so zariadením: prvá odpoveď určí jeho port, pakety z iných adries a portov sa zahadzujú."""
+
+        def __init__(self, host: str, port: int) -> None:
+            try:
+                family, _type, _proto, _name, address = socket.getaddrinfo(host, port, type=socket.SOCK_DGRAM)[0]
+            except (OSError, UnicodeError):
+                raise TFTPFailed(T("Adresa „%s“ sa nenašla.") % host) from None
+            self.sock = socket.socket(family, socket.SOCK_DGRAM)
+            self.sock.settimeout(TFTP.TIMEOUT)
+            self.peer = address
+            self.locked = False
+
+        def close(self) -> None:
+            self.sock.close()
+
+        def send(self, data: bytes) -> None:
+            self.sock.sendto(data, self.peer)
+
+        def receive(self) -> bytes | None:
+            while True:
+                try:
+                    data, sender = self.sock.recvfrom(65536)
+                except (socket.timeout, OSError):
+                    return None
+                if not self.locked:
+                    if sender[0] != self.peer[0]:
+                        continue
+                    self.peer, self.locked = sender, True
+                elif sender[:2] != self.peer[:2]:
+                    continue
+                return data
+
+    @staticmethod
+    def _exchange(link, data: bytes, accept, cancelled) -> bytes:
+        for _ in range(TFTP.RETRIES):
+            if cancelled():
+                raise TFTPFailed(T("Prenos bol zrušený."))
+            link.send(data)
+            while (reply := link.receive()) is not None:
+                if reply[:2] == b"\x00\x05":
+                    raise TFTPFailed(T("Zariadenie odmietlo prenos: %s") % TFTP.error_text(reply))
+                if accept(reply):
+                    return reply
+        raise TFTPFailed(T("Zariadenie neodpovedá. Skontrolujte adresu, či na ňom beží TFTP server (UDP port 69) a či ho nezablokoval firewall."))
+
+    @staticmethod
+    def _request(opcode: int, name: str) -> bytes:
+        return opcode.to_bytes(2, "big") + name.encode("utf-8") + b"\0octet\0"
+
+    @staticmethod
+    def _is(reply: bytes, opcode: int, block: int) -> bool:
+        return len(reply) >= 4 and int.from_bytes(reply[:2], "big") == opcode and int.from_bytes(reply[2:4], "big") == block
+
+    @staticmethod
+    def put(path: str, host: str, port: int, remote: str, progress=lambda _d, _t: None, cancelled=lambda: False) -> None:
+        try:
+            total = os.path.getsize(path)
+            handle = open(path, "rb")
+        except OSError:
+            raise TFTPFailed(T("Súbor sa nedá prečítať.")) from None
+        if total > TFTP.SIZE_LIMIT:
+            handle.close()
+            raise TFTPFailed(T("Súbor je pre TFTP priveľký."))
+        link = TFTP._Link(host, port)
+        try:
+            TFTP._exchange(link, TFTP._request(2, remote), lambda r: TFTP._is(r, 4, 0), cancelled)
+            number, sent = 0, 0
+            while True:
+                chunk = handle.read(TFTP.BLOCK)
+                number = (number + 1) & 0xFFFF
+                TFTP._exchange(link, (3).to_bytes(2, "big") + number.to_bytes(2, "big") + chunk,
+                               lambda r, n=number: TFTP._is(r, 4, n), cancelled)
+                sent += len(chunk)
+                progress(sent, total)
+                if len(chunk) < TFTP.BLOCK:
+                    return
+        finally:
+            handle.close()
+            link.close()
+
+    @staticmethod
+    def get(remote: str, host: str, port: int, path: str, progress=lambda _d, _t: None, cancelled=lambda: False) -> None:
+        """Stiahne súbor; cieľ vznikne až po úspešnom prenose."""
+        link = TFTP._Link(host, port)
+        partial = path + ".tftp-part"
+        finished = False
+        try:
+            with open(partial, "wb") as handle:
+                expected, received = 1, 0
+                reply = TFTP._exchange(link, TFTP._request(1, remote), lambda r: TFTP._is(r, 3, 1), cancelled)
+                while True:
+                    payload = reply[4:]
+                    received += len(payload)
+                    if received > TFTP.SIZE_LIMIT:
+                        raise TFTPFailed(T("Súbor je pre TFTP priveľký."))
+                    handle.write(payload)
+                    progress(received, 0)
+                    ack = (4).to_bytes(2, "big") + expected.to_bytes(2, "big")
+                    if len(payload) < TFTP.BLOCK:
+                        link.send(ack)
+                        break
+                    expected = (expected + 1) & 0xFFFF
+                    reply = TFTP._exchange(link, ack, lambda r, n=expected: TFTP._is(r, 3, n), cancelled)
+            os.replace(partial, path)
+            finished = True
+        except OSError as error:
+            raise TFTPFailed(T("Súbor sa nedá zapísať.") + f" ({error.strerror or error})") from None
+        finally:
+            link.close()
+            if not finished:
+                try:
+                    os.unlink(partial)
+                except OSError:
+                    pass
+
+
+class TFTPDialog(QDialog):
+    progressed = Signal(object, object)
+    finished_transfer = Signal(object)
+
+    def __init__(self, parent: QWidget, folder: str, file: str | None) -> None:
+        super().__init__(parent)
+        self.folder, self.file = folder, file
+        self.running = False
+        self.cancelled = False
+        self.downloaded: str | None = None
+        self.target = ""
+        self.setWindowTitle(T("TFTP – zariadenie v sieti"))
+        title = QLabel(T("TFTP – zariadenie v sieti"))
+        font = title.font()
+        font.setBold(True)
+        title.setFont(font)
+        note = QLabel(T("Na nahranie firmvéru alebo konfigurácie do switcha, routera, telefónu a pod. a na stiahnutie súboru z neho. TFTP nemá heslo ani šifrovanie – používajte ho len v miestnej sieti."))
+        note.setWordWrap(True)
+        note.setStyleSheet("color: palette(placeholder-text)")
+        self.host = QLineEdit(Prefs.text("tftpHost", ""))
+        self.host.setPlaceholderText("192.168.1.1")
+        self.port = QLineEdit(str(Favorites.settings().value("tftpPort", 69)))
+        self.port.setMaximumWidth(80)
+        self.mode = QComboBox()
+        self.mode.addItems([T("Odoslať súbor do zariadenia"), T("Stiahnuť súbor zo zariadenia")])
+        if file is None:
+            self.mode.setCurrentIndex(1)
+            self.mode.model().item(0).setEnabled(False)
+        self.mode.currentIndexChanged.connect(self.mode_changed)
+        self.name = QLineEdit(os.path.basename(file) if file else "")
+        self.name.setPlaceholderText(T("napr. firmware.bin"))
+        form = QFormLayout()
+        form.addRow(T("Zariadenie:"), self.host)
+        form.addRow(T("Port:"), self.port)
+        form.addRow(T("Smer:"), self.mode)
+        form.addRow(T("Názov v zariadení:"), self.name)
+        self.bar = QProgressBar()
+        self.bar.setVisible(False)
+        self.status = QLabel("")
+        self.status.setWordWrap(True)
+        close = QPushButton(T("Zavrieť"))
+        close.setAutoDefault(False)
+        close.clicked.connect(self.reject)
+        self.go_button = QPushButton()
+        self.go_button.setDefault(True)
+        self.go_button.clicked.connect(self.go)
+        bottom = QHBoxLayout()
+        bottom.addStretch(1)
+        bottom.addWidget(close)
+        bottom.addWidget(self.go_button)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(18, 18, 18, 18)
+        layout.addWidget(title)
+        layout.addWidget(note)
+        layout.addLayout(form)
+        layout.addWidget(self.bar)
+        layout.addWidget(self.status)
+        layout.addLayout(bottom)
+        self.resize(560, 0)
+        self.progressed.connect(self._progress)
+        self.finished_transfer.connect(self._finished)
+        self.mode_changed()
+
+    def uploading(self) -> bool:
+        return self.mode.currentIndex() == 0
+
+    def mode_changed(self, *_args) -> None:
+        self.go_button.setText(T("Odoslať") if self.uploading() else T("Stiahnuť"))
+        self.status.setText(T("Odošle sa: %s") % (self.file or "") if self.uploading() else T("Uloží sa do: %s") % self.folder)
+
+    def go(self) -> None:
+        if self.running:
+            return
+        host, name = self.host.text().strip(), self.name.text().strip()
+        try:
+            port = int(self.port.text().strip())
+        except ValueError:
+            port = 0
+        if not 0 < port < 65536:
+            self.status.setText(T("Port je číslo od 1 do 65535."))
+            return
+        if not re.fullmatch(r"[A-Za-z0-9.:%_-]+", host):
+            self.status.setText(T("Zadajte adresu zariadenia, napr. 192.168.1.1."))
+            return
+        if not name or "\0" in name:
+            self.status.setText(T("Zadajte názov súboru v zariadení."))
+            return
+        Prefs.set("tftpHost", host)
+        Prefs.set("tftpPort", port)
+        upload = self.uploading()
+        if not upload:
+            local = TFTP.local_name(name)
+            if local is None:
+                self.status.setText(T("Zadajte názov súboru v zariadení."))
+                return
+            self.target = os.path.join(self.folder, local)
+            if os.path.exists(self.target) and QMessageBox.question(
+                    self, T("„%s“ už v priečinku je") % local, T("Prepísať ho súborom zo zariadenia?")) != QMessageBox.StandardButton.Yes:
+                return
+        self.running, self.cancelled = True, False
+        self.go_button.setEnabled(False)
+        self.bar.setVisible(True)
+        self.bar.setRange(0, 1000 if upload else 0)
+        self.bar.setValue(0)
+        self.status.setText(T("Odosielam…") if upload else T("Sťahujem…"))
+
+        def work() -> None:
+            report = lambda done, total: self.progressed.emit(done, total)  # noqa: E731
+            try:
+                if upload:
+                    TFTP.put(self.file, host, port, name, report, lambda: self.cancelled)
+                else:
+                    TFTP.get(name, host, port, self.target, report, lambda: self.cancelled)
+                self.finished_transfer.emit(None)
+            except TFTPFailed as error:
+                self.finished_transfer.emit(str(error))
+            except OSError as error:
+                self.finished_transfer.emit(str(error))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _progress(self, done, total) -> None:
+        if total:
+            self.bar.setValue(int(done * 1000 / total))
+        self.status.setText((T("Odosielam…") if self.uploading() else T("Sťahujem…")) + " " + human_size(done))
+
+    def _finished(self, failure) -> None:
+        self.running = False
+        self.go_button.setEnabled(True)
+        self.bar.setRange(0, 1000)
+        self.bar.setValue(0 if failure else 1000)
+        if failure:
+            self.status.setText("✗ " + failure)
+        elif self.uploading():
+            self.status.setText(T("✓ Odoslané."))
+        else:
+            self.downloaded = self.target
+            self.status.setText(T("✓ Stiahnuté do „%s“.") % os.path.basename(self.target))
+
+    def done(self, result: int) -> None:
+        self.cancelled = True
+        super().done(result)
+
+
 class Options(QWidget):
     """Voľby prenosu pod panelmi, tie isté ako na macOS; pamätajú sa medzi spusteniami."""
 
@@ -8621,6 +8938,7 @@ class MainWindow(QMainWindow):
         add(tools, "Spočítať veľkosť priečinkov", lambda: self.active.compute_sizes(), "Ctrl+Alt+I")
         tools.addSeparator()
         add(tools, "Otvoriť Terminál v tomto priečinku", self.open_terminal, "Ctrl+Alt+T")
+        add(tools, "TFTP – zariadenie v sieti…", self.tftp)
         tools.addSeparator()
         add(tools, "Spýtať sa AI…", self.ask_ai, "Ctrl+Alt+J")
         add(tools, "Otvoriť AI agenta v tomto priečinku", self.open_ai_agent, "Ctrl+Alt+Shift+J")
@@ -8862,6 +9180,19 @@ class MainWindow(QMainWindow):
 
     def open_settings(self, tab: str = "general") -> None:
         SettingsDialog(self, tab).exec()
+
+    def tftp(self) -> None:
+        """TFTP: označený súbor do zariadenia (switch, router …) alebo súbor zo zariadenia do priečinka panela."""
+        pane = self.active
+        if pane.remote or pane.archive or not pane.path:
+            self.warn(T("TFTP pracuje s priečinkom na tomto počítači"), T("Otvorte v paneli priečinok na disku."))
+            return
+        file = next((e.path for e in pane.selected_entries() if not e.is_dir and not e.is_parent), None)
+        dialog = TFTPDialog(self, pane.path, file)
+        self.tftp_dialog = dialog
+        dialog.exec()
+        if dialog.downloaded:
+            pane.navigate(pane.path, {os.path.basename(dialog.downloaded)}, remember=False)
 
     def find_duplicates(self) -> None:
         """Duplicity (rovnaký obsah) v priečinku aktívneho panela a jeho podpriečinkoch."""

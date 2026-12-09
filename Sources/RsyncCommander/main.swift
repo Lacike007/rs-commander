@@ -406,6 +406,48 @@ if CommandLine.arguments.contains("--tools-selftest") {
     check(groups.map { $0.map { String($0.path.dropFirst(dupDir.path.count + 1)) }.sorted().joined(separator: "=") },
           ["pod/y.bin=x.bin", "a.txt=pod/b.txt"], "duplicity")
     try? FileManager.default.removeItem(at: dupDir)
+    // TFTP proti malému skúšobnému serveru na 127.0.0.1 (scripts/testing/tftp_server.py), ak je python3.
+    let tftpScript = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().appendingPathComponent("scripts/testing/tftp_server.py")
+    if FileManager.default.fileExists(atPath: tftpScript.path), FileManager.default.isExecutableFile(atPath: "/usr/bin/python3") {
+        let tftpDir = FileManager.default.temporaryDirectory.appendingPathComponent("rsc-selftest-\(Platform.pid)-tftp")
+        let serverDir = tftpDir.appendingPathComponent("server")
+        try? FileManager.default.createDirectory(at: serverDir, withIntermediateDirectories: true)
+        let payload = Data((0..<5000).map { UInt8($0 % 253) })
+        let source = tftpDir.appendingPathComponent("firmware.bin")
+        try? payload.write(to: source)
+        let server = Process()
+        server.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+        server.arguments = [tftpScript.path, serverDir.path]
+        let portPipe = Pipe()
+        server.standardOutput = portPipe
+        try? server.run()
+        let portLine = String(decoding: portPipe.fileHandleForReading.availableData, as: UTF8.self)
+        var results: [String] = []
+        if let port = UInt16(portLine.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            do {
+                try TFTP.put(source.path, host: "127.0.0.1", port: port, remoteName: "firmware.bin")
+                results.append((try? Data(contentsOf: serverDir.appendingPathComponent("firmware.bin"))) == payload ? "odoslané" : "zlé")
+                let back = tftpDir.appendingPathComponent("spat.bin")
+                try TFTP.get("firmware.bin", host: "127.0.0.1", port: port, to: back.path)
+                results.append((try? Data(contentsOf: back)) == payload ? "stiahnuté" : "zlé")
+            } catch {
+                results.append(error.localizedDescription)
+            }
+            do {
+                try TFTP.get("nie-je.bin", host: "127.0.0.1", port: port, to: tftpDir.appendingPathComponent("x").path)
+                results.append("bez chyby")
+            } catch {
+                results.append(error.localizedDescription.contains(L("súbor sa nenašiel")) ? "chyba" : error.localizedDescription)
+            }
+        } else {
+            results.append("server: \(portLine)")
+        }
+        server.terminate()
+        check(results + [TFTP.localName("../../etc/passwd") ?? "-", TFTP.localName("..") ?? "nič"],
+              ["odoslané", "stiahnuté", "chyba", "passwd", "nič"], "TFTP")
+        try? FileManager.default.removeItem(at: tftpDir)
+    }
     // Skript pre Terminál: priečinok s apostrofom prejde dvojitým obalením v úvodzovkách celý (overí sh).
     let script = AI.agentScript(.claude, folder: "/tmp/a'b")
     let quotedInner = script.components(separatedBy: "-l -c ").last?.trimmingCharacters(in: .newlines) ?? ""

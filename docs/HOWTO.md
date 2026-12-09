@@ -34,6 +34,7 @@ Step-by-step recipes for common tasks.
 - [Helper tools](#helper-tools)
 - [Rename several items at once](#rename-several-items-at-once)
 - [Terminal in the open folder](#terminal-in-the-open-folder)
+- [TFTP: firmware to a switch or router](#tftp-firmware-to-a-switch-or-router)
 - [Transfer queue](#transfer-queue)
 - [Light and dark appearance](#light-and-dark-appearance)
 - [Themes: Norton / Volkov Commander and custom colors](#themes-norton--volkov-commander-and-custom-colors)
@@ -630,6 +631,21 @@ Batch rename cannot be undone.
 **Tools → Open Terminal in This Folder** (`⌥⌘T`). In a local folder Terminal opens right
 there; on a server it logs in over SSH with the same port and key and changes to the open
 folder.
+
+
+## TFTP: firmware to a switch or router
+
+Switches, routers, IP phones and other devices often take firmware or a configuration over TFTP.
+**Tools → TFTP – Network Device…** does it without another program:
+
+- **Send a File to the Device**: select the file in the pane, enter the device's address (e.g.
+  `192.168.1.1`) and the name it expects, and click **Send**.
+- **Get a File from the Device** (e.g. a configuration backup): enter its name; it is saved to the
+  pane's folder. If a file of that name is already there, the app asks.
+
+TFTP has no password and no encryption, so use it only on your local network. If the device does
+not answer, check the address, that its TFTP server is on (UDP port 69) and the firewall. The app is
+a TFTP *client* – when the device fetches the file from the computer by itself, you need a TFTP server.
 
 ## Transfer queue
 

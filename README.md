@@ -195,6 +195,7 @@ or cancel each job, change its speed limit, or open a Terminal window with the p
 - **Find Files** (`⇧⌘F`) searches by name and, optionally, for text inside files.
 - **AI** (`⌥⌘J`): selected files to Claude, ChatGPT or Gemini with a ready-made or your own question (no key,
   the app sends nothing by itself) and an AI agent (Claude Code, Gemini CLI, Codex) in Terminal in the folder; Settings → AI.
+- **TFTP** (Tools): send firmware or a configuration to a switch, router etc., or get a file from it.
 - **Find Duplicates** (`⌥⇧⌘F`): files with identical content (SHA-256), mark the copies and move them to the Trash.
 - **Compare Files** (`⌥⌘D`): two text files line by line in colour, binary files byte by byte.
 - **Checksums** (`⌥⌘K`): SHA-256, SHA-1, MD5, SHA-512, CRC32, comparison with a checksum on the clipboard,

@@ -34,6 +34,7 @@ Postupy pre bežné úlohy, krok za krokom.
 - [Pomocné nástroje](#pomocné-nástroje)
 - [Premenovať viac položiek naraz](#premenovať-viac-položiek-naraz)
 - [Terminál v otvorenom priečinku](#terminál-v-otvorenom-priečinku)
+- [TFTP: firmvér do switcha či routera](#tftp-firmvér-do-switcha-či-routera)
 - [Fronta prenosov](#fronta-prenosov)
 - [Svetlý a tmavý vzhľad](#svetlý-a-tmavý-vzhľad)
 - [Témy: Norton / Volkov Commander a vlastné farby](#témy-norton--volkov-commander-a-vlastné-farby)
@@ -616,6 +617,21 @@ Hromadné premenovanie sa nedá vrátiť späť.
 **Nástroje → Otvoriť Terminál v tomto priečinku** (`⌥⌘T`). V lokálnom priečinku otvorí
 Terminál rovno tam; na serveri sa prihlási cez SSH s rovnakým portom a kľúčom a prejde do
 otvoreného priečinka.
+
+
+## TFTP: firmvér do switcha či routera
+
+Switche, routery, IP telefóny a iné zariadenia často prijímajú firmvér alebo konfiguráciu cez TFTP.
+**Nástroje → TFTP – zariadenie v sieti…** to zvládne bez ďalšieho programu:
+
+- **Odoslať súbor do zariadenia**: označte súbor v paneli, zadajte adresu zariadenia (napr.
+  `192.168.1.1`) a názov, pod ktorým ho zariadenie čaká, a kliknite na **Odoslať**.
+- **Stiahnuť súbor zo zariadenia** (napr. zálohu konfigurácie): zadajte jeho názov; uloží sa do
+  priečinka panela. Ak tam súbor s rovnakým menom už je, appka sa spýta.
+
+TFTP nemá heslo ani šifrovanie, preto ho používajte len v miestnej sieti. Ak zariadenie neodpovedá,
+skontrolujte adresu, či má zapnutý TFTP server (UDP port 69) a firewall. Appka je TFTP *klient* –
+keď si zariadenie súbor sťahuje samo z počítača, treba TFTP server.
 
 ## Fronta prenosov
 

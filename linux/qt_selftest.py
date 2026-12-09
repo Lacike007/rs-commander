@@ -1522,6 +1522,39 @@ check(not dialog.groups and dialog.trashed and sum(1 for p in (dup / "x.bin", du
       and sum(1 for p in (dup / "a.txt", dup / "pod" / "b.txt") if p.exists()) == 1, "duplicity: do koša ide všetko okrem jedného")
 dialog.done(0)
 
+# TFTP proti malému skúšobnému serveru na 127.0.0.1 (ak je skript pri zdrojákoch)
+tftp_script = Path(__file__).resolve().parent.parent / "scripts" / "testing" / "tftp_server.py"
+if tftp_script.is_file():
+    tftp_dir = base / "tftp"
+    (tftp_dir / "server").mkdir(parents=True)
+    payload = bytes(i % 253 for i in range(5000))
+    (tftp_dir / "firmware.bin").write_bytes(payload)
+    server = subprocess.Popen([sys.executable, str(tftp_script), str(tftp_dir / "server")], stdout=subprocess.PIPE, text=True)
+    port = int(server.stdout.readline())
+    rc.TFTP.put(str(tftp_dir / "firmware.bin"), "127.0.0.1", port, "firmware.bin")
+    rc.TFTP.get("firmware.bin", "127.0.0.1", port, str(tftp_dir / "spat.bin"))
+    try:
+        rc.TFTP.get("nie-je.bin", "127.0.0.1", port, str(tftp_dir / "x.bin"))
+        missing_error = "bez chyby"
+    except rc.TFTPFailed as error:
+        missing_error = str(error)
+    check((tftp_dir / "server" / "firmware.bin").read_bytes() == payload and (tftp_dir / "spat.bin").read_bytes() == payload
+          and rc.T("súbor sa nenašiel") in missing_error and not (tftp_dir / "x.bin").exists()
+          and not (tftp_dir / "x.bin.tftp-part").exists(), f"TFTP: odoslanie a stiahnutie ({missing_error})")
+    dialog = rc.TFTPDialog(window, str(tftp_dir), None)
+    dialog.host.setText("127.0.0.1")
+    dialog.port.setText(str(port))
+    dialog.name.setText("../firmware.bin")
+    dialog.go()
+    wait(lambda: not dialog.running, 20)
+    check(dialog.downloaded == str(tftp_dir / "firmware.bin") and (tftp_dir / "firmware.bin").read_bytes() == payload,
+          f"TFTP: okno stiahne súbor len pod jeho menom do priečinka ({dialog.status.text()})")
+    dialog.done(0)
+    server.kill()
+    server.wait()
+check(rc.TFTP.local_name("../../etc/passwd") == "passwd" and rc.TFTP.local_name("..") is None and rc.TFTP.local_name("a\\b.bin") == "b.bin",
+      "TFTP: bezpečný názov súboru")
+
 # Jedna bežiaca appka
 if WIN:
     listening = rc.single_instance()
