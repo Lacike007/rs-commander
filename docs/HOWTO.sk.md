@@ -209,7 +209,7 @@ Ovládanie úlohy je v okne Prenosy (tlačidlo ⋯) aj v menu ikony v lište →
 | Limit rýchlosti | zmení limit za behu |
 | Otvoriť log | celý výpis rsyncu v textovom súbore |
 | Ukázať cieľ vo Finderi | otvorí cieľový priečinok |
-| Zrušiť úlohu | ukončí prenos |
+| Zrušiť prenos | ukončí prenos |
 
 Po skončení príde upozornenie. Pri chybe alebo rozdieloch pri overení sa zobrazí okno
 s podrobnosťami a tlačidlom na otvorenie logu.

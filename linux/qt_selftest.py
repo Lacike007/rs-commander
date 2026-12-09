@@ -1186,7 +1186,7 @@ window.transfers.jobs.append(J("running", 50))
 tray.update()
 tray.fill()
 texts = [a.text() for a in tray.menu.actions()]
-check(texts[0] == "Otvoriť Rsync Commander" and "Ukončiť Rsync Commander" in texts and any(t.startswith("t   —") for t in texts)
+check(texts[0] == "Otvoriť okno s panelmi…" and "Ukončiť Rsync Commander" in texts and any(t.startswith("t   —") for t in texts)
       and "45" not in tray.icon.toolTip() and "50%" in tray.icon.toolTip(), f"ikona v paneli úloh: ponuka {texts[:3]}")
 window.transfers.jobs.clear()
 tray.update()

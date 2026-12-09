@@ -346,7 +346,7 @@ The first two commands download the public key the packages are signed with and 
 versions arrive with the regular system updates (Discover, `sudo apt upgrade`).
 The recommended tools come along (archives, passwords in the wallet, network shares, HEIC photos –
 `libheif-examples`, combining PDFs – `poppler-utils`). If one is missing, the app offers to install
-it the first time it is needed (the system asks for the password), and Help → Helper Tools has an
+it the first time it is needed (the system asks for the password), and Help → Helper tools… has an
 **Install Missing** button.
 Key fingerprint: `7F31 5B66 7CEB C34F 2885  D116 7FFC 8235 A573 62CD`.
 
@@ -423,7 +423,7 @@ Good to know on Windows:
 - Every command on a server opens its own SSH connection (the bundled ssh cannot share one).
   With a password that is not stored, it is asked for each time – storing it or using a key avoids that.
 - Cancelling a transfer may leave a temporary file (`.name.XXXXXX`) in the destination folder.
-- Updates: **Help → Check for updates → Update now** downloads the new installer, checks its signature, installs it and
+- Updates: **Help → Check for updates… → Update now** downloads the new installer, checks its signature, installs it and
   restarts the app (from version 2.7.2 on; earlier versions are updated by running the new installer by hand).
 
 ## License and contributing

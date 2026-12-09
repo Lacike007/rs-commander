@@ -217,7 +217,7 @@ the job:
 | Speed Limit | changes the limit on the fly |
 | Open Log | the full rsync output in a text file |
 | Show Destination in Finder | opens the destination folder |
-| Cancel Job | ends the transfer |
+| Cancel Transfer | ends the transfer |
 
 You get a notification when a job finishes. On an error or on differences found during
 verification, a window shows the details with a button to open the log.

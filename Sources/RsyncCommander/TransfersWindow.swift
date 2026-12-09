@@ -84,7 +84,7 @@ final class TransferRow: NSView {
         pause.isHidden = !active || queued
         pause.image = NSImage(systemSymbolName: job.state == .paused ? "play.fill" : "pause.fill", accessibilityDescription: nil)
         pause.toolTip = job.state == .paused ? L("Pokračovať") : L("Pozastaviť")
-        stop.toolTip = active ? L("Zrušiť úlohu") : L("Odstrániť zo zoznamu")
+        stop.toolTip = active ? L("Zrušiť prenos") : L("Odstrániť zo zoznamu")
 
         progress.isHidden = !active
         if active {

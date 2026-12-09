@@ -336,8 +336,8 @@ Prvé dva príkazy stiahnu verejný kľúč, ktorým sú balíky podpísané, a 
 prichádzajú s bežnými aktualizáciami systému (Discover, `sudo apt upgrade`).
 Spolu s ním sa nainštalujú aj odporúčané nástroje (archívy, heslá v peňaženke, sieťové disky,
 fotky HEIC – `libheif-examples`, spájanie PDF – `poppler-utils`). Ak niektorý chýba, appka ho
-ponúkne doinštalovať, keď ho prvýkrát treba (systém si vypýta heslo), a v menu Pomoc →
-Pomocné nástroje je tlačidlo **Nainštalovať chýbajúce**.
+ponúkne doinštalovať, keď ho prvýkrát treba (systém si vypýta heslo), a v menu Pomocník →
+Pomocné nástroje… je tlačidlo **Nainštalovať chýbajúce**.
 Odtlačok kľúča: `7F31 5B66 7CEB C34F 2885  D116 7FFC 8235 A573 62CD`.
 
 **Bez terminálu:** stiahnite `rsync-commander_<verzia>_amd64.deb` zo
@@ -414,7 +414,7 @@ Súbor si predtým môžete porovnať s kontrolným súčtom SHA-256 z poznámok
 - Každý príkaz na serveri si otvára vlastné spojenie SSH (pribalené ssh ho nevie zdieľať).
   Pri hesle, ktoré nie je uložené, sa naň pýta zakaždým – pomôže uložiť ho alebo použiť kľúč.
 - Po zrušení prenosu môže v cieľovom priečinku ostať dočasný súbor (`.názov.XXXXXX`).
-- Aktualizácie: **Pomocník → Skontrolovať aktualizácie → Aktualizovať teraz** stiahne nový inštalátor, overí jeho podpis,
+- Aktualizácie: **Pomocník → Skontrolovať aktualizácie… → Aktualizovať teraz** stiahne nový inštalátor, overí jeho podpis,
   nainštaluje ho a appku znova spustí (od verzie 2.7.2; staršie verzie aktualizujete ručným spustením nového inštalátora).
 
 ## Licencia a príspevky

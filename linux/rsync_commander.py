@@ -140,7 +140,7 @@ EN = {
     "Obnoviť oba panely (Ctrl+R)": "Refresh both panes (Ctrl+R)",
     "Zobrazí aj súbory a priečinky, ktorých názov sa začína bodkou (Ctrl+H)":
         "Also shows files and folders whose name starts with a dot (Ctrl+H)",
-    "Návod (otvorí sa v prehliadači)": "Guide (opens in the browser)",
+    "Návod (otvorí sa v prehliadači)": "How-to guide (opens in the browser)",
     "Vytvorí priečinok v aktívnom paneli (F7)": "Creates a folder in the active pane (F7)",
     "Premenuje označenú položku v aktívnom paneli (F2 alebo Shift+F6)": "Renames the selected item in the active pane (F2 or Shift+F6)",
     "Zmaže označené položky v aktívnom paneli vrátane obsahu priečinkov (F8 alebo Delete)":
@@ -163,7 +163,7 @@ EN = {
     "Kompresia (-z)": "Compression (-z)", "Užitočné pri prenose cez sieť.": "Useful over a network.",
     "Porovnávať kontrolným súčtom (--checksum)": "Compare by checksum (--checksum)",
     "Zmeny zisťuje obsahom namiesto veľkosti a času. Pomalšie.": "Detects changes by content instead of size and time. Slower.",
-    "Rozšírené atribúty (xattr)": "Extended attributes (xattr)", "Vynechať .DS_Store": "Skip .DS_Store",
+    "Rozšírené atribúty (xattr)": "Extended attributes (xattr)", "Vynechať .DS_Store": "Exclude .DS_Store",
     "Vynechať": "Exclude", "vzory oddelené čiarkou, napr. *.tmp, node_modules": "comma-separated patterns, e.g. *.tmp, node_modules",
     "Vlastné parametre": "Custom arguments", "napr. --max-size=2G": "e.g. --max-size=2G",
     "Tab prepína panely · Enter otvorí · Backspace o úroveň vyššie · F4 upraviť · F5 kopírovať · F6 presunúť · F2 premenovať · F7 nový priečinok · F8 zmazať":
@@ -173,16 +173,16 @@ EN = {
     "SSH / SFTP: prehliadanie a prenos cez rsync. Použite tie isté údaje ako pre SFTP; server musí mať nainštalovaný rsync.":
         "SSH / SFTP: browsing and transfers over rsync. Use the same details as for SFTP; the server must have rsync installed.",
     "nepovinné": "optional",
-    "Limit rýchlosti": "Speed limit", "Bez limitu": "No limit", "Otvoriť Rsync Commander": "Open Rsync Commander",
-    "Žiadne úlohy": "No jobs", "Zobrazovať ikonu v paneli úloh": "Show the icon in the system tray",
+    "Limit rýchlosti": "Speed limit", "Bez limitu": "No limit", "Otvoriť okno s panelmi…": "Open commander window…",
+    "Žiadne úlohy": "No transfers", "Zobrazovať ikonu v paneli úloh": "Show the icon in the system tray",
     "Zapnuté: po zatvorení okna ostane appka v paneli úloh, kde vidno aj priebeh prenosov. Vypnuté: zatvorením okna sa appka ukončí.":
         "On: after closing the window the app stays in the system tray, which also shows transfer progress. Off: closing the window quits the app.",
     "Červená": "Red", "Oranžová": "Orange", "Žltá": "Yellow", "Zelená": "Green", "Modrá": "Blue", "Fialová": "Purple",
     "Sivá": "Gray", "Bez farby": "No color", "Farba:": "Color:", "Ikona:": "Icon:", "pôvodná": "original",
-    "Pôvodná ikona": "Original icon",
+    "Pôvodná ikona": "Default icon",
     "Kliknite na ikonu v palete alebo napíšte vlastný znak. Prázdne pole = pôvodná ikona.":
         "Click an icon in the palette or type your own character. Empty field = the original icon.",
-    "Upraviť obľúbenú položku": "Edit the favorite",
+    "Upraviť obľúbenú položku": "Edit favorite",
     "Port a kľúčový súbor patria k serveru a používateľovi – platia pre všetky obľúbené položky na ňom. Na serveri sa nič nemení.":
         "The port and key file belong to the server and user – they apply to all favorites on it. Nothing changes on the server.",
     "Mení sa len položka v obľúbených, nie priečinok na disku.": "Only the favorite changes, not the folder on disk.",
@@ -214,7 +214,7 @@ EN = {
     "Heslo alebo kód musí mať aspoň %d znakov.": "The password or code must have at least %d characters.",
     "Export sa nepodaril": "The export failed", "Obľúbené sú uložené v súbore %s": "Favorites are saved in the file %s",
     "Náhľad": "Preview", "Priečinok": "Folder", "Nastavenia": "Settings", "Nastavenia…": "Settings…",
-    "Podľa systému": "System", "Svetlý": "Light", "Tmavý": "Dark", "Vzhľad:": "Appearance:", "Téma okna:": "Window theme:",
+    "Podľa systému": "System default", "Svetlý": "Light", "Tmavý": "Dark", "Vzhľad:": "Appearance:", "Téma okna:": "Window theme:",
     "Bežný vzhľad systému": "Standard system look", "Vlastné farby": "Custom colors",
     "Zelený terminál": "Green terminal", "Jantárový terminál": "Amber terminal", "Papier": "Paper",
     "Pozadie:": "Background:", "Súbory:": "Files:", "Priečinky:": "Folders:", "Kurzor:": "Cursor:",
@@ -230,7 +230,7 @@ EN = {
     "Pri štarte, najviac raz za deň, sa appka spýta GitHubu na číslo posledného vydania. Neposiela pri tom nič o vás ani o vašich súboroch (GitHub vidí len vašu IP adresu, ako pri návšteve stránky) a nič sama nesťahuje. Je to jej jediné spojenie mimo vašich serverov.":
         "At launch, at most once a day, the app asks GitHub for the number of the latest release. It sends nothing about you or your files (GitHub only sees your IP address, as when visiting a page) and downloads nothing itself. It is its only connection outside your servers.",
     "Pomocné nástroje…": "Helper tools…", "Pomocné nástroje": "Helper tools", "Skontrolovať znova": "Check again",
-    "Automaticky ($VISUAL, $EDITOR, Kate…)": "Automatic ($VISUAL, $EDITOR, Kate…)", "Iná aplikácia…": "Another application…",
+    "Automaticky ($VISUAL, $EDITOR, Kate…)": "Automatic ($VISUAL, $EDITOR, Kate…)", "Iná aplikácia…": "Other application…",
     "Vyberte aplikáciu, v ktorej sa majú súbory upravovať": "Choose the application to edit files in",
     "Jazyk sa zmení pri ďalšom spustení": "The language changes at the next launch",
     "Práve beží prenos, okno sa preto teraz nepostaví nanovo.": "A transfer is running, so the window is not rebuilt now.",
@@ -249,7 +249,7 @@ EN = {
         "The app works without the marked tools too, only some features will be limited. Run the commands in a terminal and then choose Check again.",
     "Dôverovať tomuto serveru?": "Trust this server?", "Áno, pripojiť": "Yes, connect",
     "Heslo pre %s": "Password for %s", "Heslo ku kľúču": "Key passphrase", "Server %s sa pýta": "Server %s asks",
-    "Uložené heslo server neprijal.": "The server did not accept the stored password.",
+    "Uložené heslo server neprijal.": "The server did not accept the saved password.",
     "Uložiť do peňaženky systému": "Save to the system wallet",
     "Skontrolovať aktualizácie…": "Check for updates…",
     "Aktualizácie sa nepodarilo skontrolovať": "Could not check for updates",
@@ -288,11 +288,11 @@ EN = {
     "Beží prenosov: %d": "Transfers running: %d", "Spustiť hneď": "Start now",
     "Jadro rsynccommander sa nenašlo": "The rsynccommander engine was not found",
     "Prenosy…": "Transfers…", "Prenosy": "Transfers", "Okno so zoznamom prenosov": "A window with the list of transfers",
-    "Žiadne prenosy": "No transfers", "Ďalšie možnosti": "More options", "Zrušiť úlohu": "Cancel the job",
+    "Žiadne prenosy": "No transfers", "Ďalšie možnosti": "More options", "Zrušiť úlohu": "Cancel transfer",
     "Odstrániť zo zoznamu": "Remove from the list", "Otvoriť log": "Open the log",
     "Ukázať cieľ v správcovi súborov": "Show the destination in the file manager",
-    "Vymazať dokončené zo zoznamu": "Clear finished from the list", "Otvoriť priečinok s logmi": "Open the logs folder",
-    "čaká vo fronte": "queued", "zrušené": "cancelled", "Okno": "Window", "Okno s panelmi": "Panes window",
+    "Vymazať dokončené zo zoznamu": "Clear finished transfers", "Otvoriť priečinok s logmi": "Open the logs folder",
+    "čaká vo fronte": "queued", "zrušené": "cancelled", "Okno": "Window", "Okno s panelmi": "Commander window",
     "Úlohy": "Jobs", "Uložiť ako úlohu…": "Save as a job…", "Spravovať úlohy…": "Manage jobs…",
     "Pozastaviť alebo pokračovať v prenose": "Pause or resume the transfer",
     "Uložiť ako úlohu": "Save as a job", "Obsah priečinka %s": "The contents of the folder %s",
@@ -350,12 +350,12 @@ EN = {
     "Otvoriť": "Open", "Ukázať v správcovi súborov": "Show in the file manager",
     "Spočítať veľkosť priečinka": "Calculate folder size",
     "Archív je len na čítanie – položky skopírujete von cez F5": "Archives are read-only – copy items out with F5",
-    "✓ „%s“ už je medzi obľúbenými": "✓ “%s” is already a favorite",
+    "✓ „%s“ už je medzi obľúbenými": "✓ “%s” is already in favorites",
     "Odobrať „%s“ z obľúbených": "Remove “%s” from favorites", "Pridať „%s“ do obľúbených": "Add “%s” to favorites",
     "Do obľúbených sa dajú pridať len priečinky": "Only folders can be added to favorites",
     "✓ Už je medzi obľúbenými": "✓ Already a favorite",
     "Pridať do obľúbených (%d)": "Add to favorites (%d)", "Odobrať z obľúbených (%d)": "Remove from favorites (%d)",
-    "Odobrať z obľúbených": "Remove from favorites", "Upraviť v editore": "Edit in an editor",
+    "Odobrať z obľúbených": "Remove from favorites", "Upraviť v editore": "Edit in editor",
     "Veľkosť priečinkov v archíve appka nepočíta": "Folder sizes inside an archive are not calculated",
     "Nie je tu žiadny priečinok na spočítanie": "There is no folder to calculate here",
     "Veľkosť sa nepodarilo zistiť: %s": "Could not get the size: %s",
@@ -383,8 +383,8 @@ EN = {
         "The downloaded installer does not match the signed checksum – nothing is installed.",
     "O aplikácii Rsync Commander": "About Rsync Commander", "Dvojpanelový správca súborov nad rsyncom": "Two-pane file manager over rsync",
     "Licencia MIT": "MIT license", "rsync sa nenašiel": "rsync not found",
-    "Pomocník": "Help", "Návod…": "Guide…", "Ukončiť Rsync Commander": "Quit Rsync Commander",
-    "Súbor": "File", "Pripojiť sa k serveru…": "Connect to a server…",
+    "Pomocník": "Help", "Návod…": "How-to guide…", "Ukončiť Rsync Commander": "Quit Rsync Commander",
+    "Súbor": "File", "Pripojiť sa k serveru…": "Connect to server…",
     "Terminál sa nenašiel": "No terminal found",
     "Sťahujem %s zo servera…": "Downloading %s from the server…",
     "%s: otvorené v editore. Po každom uložení sa nahrá späť na server.": "%s: opened in the editor. It is uploaded back to the server after every save.",
@@ -403,7 +403,7 @@ EN = {
     "Porovná priečinky v oboch paneloch a ukáže rozdiely. Pri každom súbore sa dá zvoliť, či a ktorým smerom sa prenesie (Ctrl+D).":
         "Compares the folders in both panes and shows the differences. For each file you can choose whether and in which direction it is transferred (Ctrl+D).",
     "Porovnanie priečinkov": "Folder comparison", "Vľavo: %s": "Left: %s", "Vpravo: %s": "Right: %s",
-    "Smer": "Direction", "Súbor": "File", "Stav": "State",
+    "Smer": "Direction", "Súbor": "File", "Stav": "Status",
     "Označiť všetko": "Check all", "Zrušiť označenie": "Uncheck all", "Porovnať znova": "Compare again",
     "Porovnať aj obsah súborov (kontrolné súčty, pomalšie)": "Also compare file contents (checksums, slower)",
     "Bez tejto voľby sa súbory porovnávajú podľa veľkosti a času zmeny.": "Without this option files are compared by size and modification time.",
@@ -474,7 +474,7 @@ EN = {
     "Kôš nie je k dispozícii": "The trash is not available",
     "Tieto položky sa nedajú presunúť do koša. Zmazať ich natrvalo?": "These items cannot be moved to the trash. Delete them permanently?",
     "Zmazať natrvalo": "Delete permanently",
-    "Pripojiť sa k serveru": "Connect to a server", "Server:": "Server:", "Používateľ:": "User:", "Priečinok:": "Folder:",
+    "Pripojiť sa k serveru": "Connect to server", "Server:": "Server:", "Používateľ:": "User:", "Priečinok:": "Folder:",
     "Neplatný názov servera": "Invalid server name",
     "Prenos beží": "A transfer is running", "Naozaj skončiť? Prenos sa zruší.": "Quit anyway? The transfer will be cancelled.",
     "Rozdiely": "Differences", "Prenos": "Transfer", "Čaká vo fronte: %d": "Queued: %d",
@@ -4921,7 +4921,7 @@ class TransfersWindow(QDialog):
         parts["stop"].setIcon(QIcon.fromTheme("process-stop" if active else "edit-delete-remove", QIcon.fromTheme("window-close")))
         if parts["stop"].icon().isNull():
             parts["stop"].setText("✕")
-        parts["stop"].setToolTip(T("Zrušiť úlohu") if active else T("Odstrániť zo zoznamu"))
+        parts["stop"].setToolTip(T("Zrušiť prenos") if active else T("Odstrániť zo zoznamu"))
         progress = parts["progress"]
         progress.setVisible(active)
         if job.state == "running" and job.percent is None:
@@ -4974,7 +4974,7 @@ def fill_job_menu(menu: QMenu, transfers: "Transfers", job: "Job") -> None:
                        lambda: open_external(job.destination))
     menu.addSeparator()
     if active:
-        menu.addAction(T("Zrušiť úlohu"), lambda: transfers.cancel(job))
+        menu.addAction(T("Zrušiť prenos"), lambda: transfers.cancel(job))
     else:
         menu.addAction(T("Odstrániť zo zoznamu"), lambda: transfers.remove(job))
 
@@ -5051,7 +5051,7 @@ class Tray(QObject):
     def fill(self) -> None:
         menu, window = self.menu, self.window_
         menu.clear()
-        menu.addAction(T("Otvoriť Rsync Commander"), window.show_window)
+        menu.addAction(T("Otvoriť okno s panelmi…"), window.show_window)
         menu.addAction(T("Prenosy…"), window.show_transfers)
         saved = SavedJobs.load()
         if saved:
@@ -5061,7 +5061,7 @@ class Tray(QObject):
         menu.addSeparator()
         jobs = window.transfers.jobs
         if not jobs:
-            menu.addAction(T("Žiadne úlohy")).setEnabled(False)
+            menu.addAction(T("Žiadne prenosy")).setEnabled(False)
         for job in reversed(jobs[-15:]):
             fill_job_menu(menu.addMenu(f"{job.title}   —   {job.text}"[:120]), window.transfers, job)
         menu.addSeparator()

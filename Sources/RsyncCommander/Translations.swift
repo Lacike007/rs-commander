@@ -49,10 +49,8 @@ enum Translations {
             "verifying…",
         "Otvoriť okno s panelmi…":
             "Open Commander Window…",
-        "Žiadne úlohy":
-            "No jobs",
         "Vymazať dokončené zo zoznamu":
-            "Clear Finished Jobs",
+            "Clear Finished Transfers",
         "Otvoriť priečinok s logmi":
             "Open Logs Folder",
         "Nainštalovať novší rsync…":
@@ -66,15 +64,13 @@ enum Translations {
         "Limit rýchlosti":
             "Speed Limit",
         "Bez limitu":
-            "Unlimited",
+            "No Limit",
         "Zobraziť priebeh v Termináli":
             "Show Progress in Terminal",
         "Otvoriť log":
             "Open Log",
         "Ukázať cieľ vo Finderi":
             "Show Destination in Finder",
-        "Zrušiť úlohu":
-            "Cancel Job",
         "Odstrániť zo zoznamu":
             "Remove from List",
         "Podľa systému":
@@ -212,9 +208,9 @@ enum Translations {
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.":
             "\n\nSome volumes have no Trash – try Delete Permanently.",
         "O úroveň vyššie":
-            "Go up",
+            "Up One Level",
         "O úroveň vyššie (⌫)":
-            "Go up one level (⌫)",
+            "Up one level (⌫)",
         "Obľúbené priečinky a disky":
             "Favorite folders and volumes",
         "/cesta alebo user@server:/cesta":
@@ -750,7 +746,7 @@ enum Translations {
         "Vzhľad:":
             "Appearance:",
         "Presunúť sem":
-            "Move Item Here",
+            "Move Here",
         "Položky sú z viacerých miest":
             "The items come from several places",
         "Naraz sa dajú prenášať položky z tohto Macu alebo z jedného servera.":
@@ -960,7 +956,7 @@ enum Translations {
         "Kurzor:":
             "Cursor:",
         "Text v kurzore:":
-            "Text in cursor:",
+            "Cursor text:",
         "Veľkosť a dátum:":
             "Size and date:",
         "Norton / Volkov Commander":

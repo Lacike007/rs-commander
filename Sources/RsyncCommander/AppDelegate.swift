@@ -440,7 +440,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         menu.addItem(.separator())
 
         if jobs.isEmpty {
-            let empty = NSMenuItem(title: L("Žiadne úlohy"), action: nil, keyEquivalent: "")
+            let empty = NSMenuItem(title: L("Žiadne prenosy"), action: nil, keyEquivalent: "")
             empty.isEnabled = false
             menu.addItem(empty)
         }
@@ -512,7 +512,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         }
         sub.addItem(.separator())
         if job.state.isActive {
-            sub.addItem(item(L("Zrušiť úlohu"), #selector(cancelJob(_:)), job))
+            sub.addItem(item(L("Zrušiť prenos"), #selector(cancelJob(_:)), job))
         } else {
             sub.addItem(item(L("Odstrániť zo zoznamu"), #selector(removeJob(_:)), job))
         }
