@@ -67,6 +67,8 @@ jobs:
       - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c  # v2 (pinned)
         with:
           msystem: MSYS
+          # Vždy najnovšie balíky MSYS2 (aj runtime): pribalený rsync a ssh tak majú opravy z posledného vydania.
+          update: true
           install: rsync openssh libarchive
       - name: Bundle rsync, ssh and bsdtar from MSYS2
         shell: msys2 {0}
@@ -108,9 +110,14 @@ jobs:
           python linux\qt_selftest.py
       - name: Package the app and the installer
         shell: pwsh
-        run: ./scripts/windows/package.ps1 -Engine build\windows\RsyncCommander
+        run: |
+          ./scripts/windows/package.ps1 -Engine build\windows\RsyncCommander
+          # Zoznam pribalených balíkov MSYS2 ide do vydania; podľa neho týždenná kontrola hľadá CVE.
+          Copy-Item build\windows\RsyncCommander\tools\VERSIONS.txt dist\rsync-commander-windows-packages.txt
       - uses: actions/upload-artifact@v4
         with:
           name: rsync-commander-windows-setup
-          path: dist/*windows*setup.exe
+          path: |
+            dist/*windows*setup.exe
+            dist/rsync-commander-windows-packages.txt
           retention-days: 1

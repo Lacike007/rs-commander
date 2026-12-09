@@ -452,7 +452,10 @@ Python (PSF), Qt and PySide6 (LGPL-3.0), cryptography with OpenSSL (Apache-2.0),
 runtime (Apache-2.0), and rsync, OpenSSH and bsdtar from [MSYS2](https://www.msys2.org) (rsync is
 GPL-3.0). The installed folder lists each of them with its version, license text and the address of
 its source code (`THIRD-PARTY-NOTICES.txt`, `licenses`, `engine\tools\VERSIONS.txt`). It contains
-no HEVC codec: HEIC photos are read by Windows' own extensions.
+no HEVC codec: HEIC photos are read by Windows' own extensions. Every build takes the latest rsync and
+OpenSSH from MSYS2, and a weekly check on GitHub looks up new CVEs for the versions in the latest
+release and opens an issue when one applies; a fix reaches Windows users with the next release
+through the one-click update.
 
 Have an idea or found a problem?
 

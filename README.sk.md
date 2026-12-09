@@ -443,7 +443,9 @@ Qt a PySide6 (LGPL-3.0), cryptography s OpenSSL (Apache-2.0), pypdf (BSD), runti
 a rsync, OpenSSH a bsdtar z [MSYS2](https://www.msys2.org) (rsync je GPL-3.0). V nainštalovanom
 priečinku je každý z nich s verziou, textom licencie a adresou zdrojového kódu
 (`THIRD-PARTY-NOTICES.txt`, `licenses`, `engine\tools\VERSIONS.txt`). Kodek HEVC v ňom nie je: fotky
-HEIC číta Windows vlastnými rozšíreniami.
+HEIC číta Windows vlastnými rozšíreniami. Každé zostavenie berie najnovší rsync a OpenSSH z MSYS2
+a týždenná kontrola na GitHube hľadá nové CVE pre verzie v poslednom vydaní; keď sa niektoré týka,
+založí issue. Oprava sa k používateľom Windowsu dostane s ďalším vydaním cez aktualizáciu jedným klikom.
 
 Máte nápad, čo vylepšiť, alebo niečo nefunguje?
 
