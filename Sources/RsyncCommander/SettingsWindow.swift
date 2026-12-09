@@ -21,6 +21,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private var wells: [NSColorWell] = []
     private let monospaced = NSButton(checkboxWithTitle: L("Neproporcionálne písmo (ako v DOS-e)"), target: nil, action: nil)
     private let customBox = NSStackView()
+    private let recentPopup = NSPopUpButton()
+    private let recentClear = NSButton(title: L("Vymazať"), target: nil, action: nil)
     private var editorChoices: [URL] = []
 
     var onMenuBarIconChange: (() -> Void)?
@@ -119,6 +121,23 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         queueToggle.state = Preferences.queueTransfers ? .on : .off
         queueToggle.toolTip = L("Nový prenos počká, kým dobehne ten, čo práve beží. Čakajúci sa dá spustiť hneď z okna Prenosy.")
 
+        for count in Preferences.recentLimitChoices {
+            recentPopup.addItem(withTitle: count == 0 ? L("Nezobrazovať") : "\(count)")
+        }
+        recentPopup.selectItem(at: Preferences.recentLimitChoices.firstIndex(of: Preferences.recentLimit) ?? 2)
+        recentPopup.target = self
+        recentPopup.action = #selector(recentLimitChosen)
+        recentPopup.toolTip = L("Ciele posledných prenosov v ponuke s obľúbenými nad panelom. Nezobrazovať: appka si ich ani nepamätá.")
+        recentClear.target = self
+        recentClear.action = #selector(recentClearTapped)
+        recentClear.bezelStyle = .rounded
+        recentClear.controlSize = .small
+        recentClear.isEnabled = !Preferences.recentDestinations.isEmpty
+        recentClear.toolTip = L("Zabudne všetky naposledy použité ciele.")
+        let recentRow = NSStackView(views: [NSTextField(labelWithString: L("Naposledy použité ciele:")), recentPopup, recentClear])
+        recentRow.orientation = .horizontal
+        recentRow.spacing = 8
+
         rebuildEditors()
         editor.target = self
         editor.action = #selector(editorChosen)
@@ -131,7 +150,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         version.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
         version.textColor = .secondaryLabelColor
         version.isSelectable = true
-        let column = NSStackView(views: [iconToggle, note, languageRow, appearanceRow, themeRow, customBox, editorRow, overwriteToggle, queueToggle, confirmToggle, updateToggle, toolsButton, version])
+        let column = NSStackView(views: [iconToggle, note, languageRow, appearanceRow, themeRow, customBox, editorRow, recentRow, overwriteToggle, queueToggle, confirmToggle, updateToggle, toolsButton, version])
         column.orientation = .vertical
         column.alignment = .leading
         column.spacing = 10
@@ -229,6 +248,19 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
                                   folder: wells[2].color.hexString, secondary: wells[5].color.hexString,
                                   selection: wells[3].color.hexString, selectionText: wells[4].color.hexString,
                                   monospaced: monospaced.state == .on, header: base.header, classic: base.classic)
+    }
+
+    @objc private func recentLimitChosen() {
+        let index = max(0, recentPopup.indexOfSelectedItem)
+        Preferences.recentLimit = Preferences.recentLimitChoices[min(index, Preferences.recentLimitChoices.count - 1)]
+        // Vypnuté = nepamätať si: doterajšie sa zmažú, aby neostali uložené potichu.
+        if Preferences.recentLimit == 0 { Preferences.clearRecentDestinations() }
+        recentClear.isEnabled = !Preferences.recentDestinations.isEmpty
+    }
+
+    @objc private func recentClearTapped() {
+        Preferences.clearRecentDestinations()
+        recentClear.isEnabled = false
     }
 
     @objc private func overwriteToggled() {

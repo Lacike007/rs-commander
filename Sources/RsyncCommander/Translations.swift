@@ -1295,6 +1295,16 @@ enum Translations {
             "Cannot load the folder on the server %@",
         "Skúsiť znova":
             "Try Again",
+        "Nezobrazovať":
+            "Don't Show",
+        "Vymazať":
+            "Clear",
+        "Ciele posledných prenosov v ponuke s obľúbenými nad panelom. Nezobrazovať: appka si ich ani nepamätá.":
+            "Destinations of recent transfers in the favorites menu above the pane. Don't Show: the app does not remember them at all.",
+        "Zabudne všetky naposledy použité ciele.":
+            "Forgets all recently used destinations.",
+        "Naposledy použité ciele:":
+            "Recent destinations:",
         "%@ (predvolená)":
             "%@ (default)",
         "Nedá sa otvoriť: %@":

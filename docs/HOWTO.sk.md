@@ -341,7 +341,9 @@ Ak nie je označený žiadny, týka sa priečinka, v ktorom práve ste. Názov j
 v texte položky.
 
 V tej istej ponuke sú aj **Disky** (pripojené disky, automaticky) a **Naposledy použité
-ciele**.
+ciele**. Koľko ich ukazovať (predvolene 5, najviac 20), sa nastaví v **Nastaveniach** v riadku
+*Naposledy použité ciele*; *Nezobrazovať* ich vypne a appka si ich ani nepamätá. Tlačidlo
+**Vymazať** vedľa zoznam vyprázdni.
 
 ## Otvoriť súbor alebo si pozrieť náhľad
 

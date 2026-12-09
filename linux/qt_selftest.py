@@ -617,6 +617,25 @@ check(pw.kind == "info" and "Priečinok" in pw.info.text(), "náhľad: priečino
 window.toggle_preview()
 check(not pw.isVisible(), "náhľad: druhý medzerník ho zavrie")
 
+# Naposledy použité ciele: počet podľa Nastavení, vypnutie, vymazanie
+rc.Recents.clear()
+rc.Recents.set_limit(5)
+for i in range(8):
+    rc.Recents.record(f"/cieľ {i}")
+rc.Recents.record("/cieľ 3")
+check(rc.Recents.items() == ["/cieľ 3", "/cieľ 7", "/cieľ 6", "/cieľ 5", "/cieľ 4"], f"posledné ciele: najviac 5, posledný navrchu ({rc.Recents.items()})")
+rc.Recents.set_limit(10)
+check(len(rc.Recents.items()) == 8, "posledné ciele: zväčšenie počtu ukáže aj staršie")
+window.left._fill_favorites()
+check(any(a.text() == "/cieľ 3" for a in window.left.favorites_menu.actions()), "posledné ciele v ponuke nad panelom")
+rc.Recents.set_limit(0)
+rc.Recents.record("/nový")
+check(rc.Recents.items() == [] and rc.Recents.stored() == [], "posledné ciele: vypnuté sa nepamätajú a staré sa zmažú")
+rc.Recents.set_limit(5)
+rc.Recents.record("/a")
+rc.Recents.clear()
+check(rc.Recents.items() == [], "posledné ciele: vymazanie")
+
 # Otváranie súborov: predvolená aplikácia bez pýtania (xdg-open, nie portál), „Otvoriť pomocou“
 if not WIN:
     launched = []
@@ -683,7 +702,9 @@ b = rc.Job("copy", str(fast_dst), [str(big)], ["--bw", "0.1", "--no-verify"], "d
 window.transfers.add(a)
 window.transfers.add(b)
 check(len(window.transfers.active) == 2 and not window.transfers.queue, "bez fronty bežia prenosy naraz")
-c = rc.Job("copy", str(work), [str(big)], ["--bw", "0.1", "--no-verify"], "tretí")
+third_dst = work / "tretí"
+third_dst.mkdir(exist_ok=True)
+c = rc.Job("copy", str(third_dst), [str(big)], ["--bw", "0.1", "--no-verify"], "tretí")
 window.transfers.add(c)
 check(window.transfers.cancellable() == [a, b, c] and window.transfers.cancel_button.text().endswith("▾"),
       "viac prenosov: tlačidlo Zrušiť ponúkne výber v poradí spustenia")

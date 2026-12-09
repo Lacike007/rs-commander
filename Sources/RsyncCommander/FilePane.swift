@@ -755,7 +755,7 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
 
     @objc private func openWithChosen(_ sender: NSMenuItem) {
         guard let (app, files) = sender.representedObject as? (URL, [URL]) else { return }
-        NSWorkspace.shared.open(files, withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+        NSWorkspace.shared.open(files, withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration()) { [weak self] _, error in
             if let error {
                 DispatchQueue.main.async { [weak self] in self?.flashFooter(L("Nedá sa otvoriť: \(error.localizedDescription)")) }
             }

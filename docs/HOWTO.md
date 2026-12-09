@@ -352,6 +352,9 @@ pane**. If none is selected, it acts on the folder you are currently in. The nam
 spelled out in the item.
 
 The same menu also has **Volumes** (mounted drives, automatic) and **Recent destinations**.
+How many to show (5 by default, at most 20) is set in **Settings** in the *Recent destinations*
+row; *Don't Show* turns them off and the app stops remembering them. **Clear** next to it empties
+the list.
 
 ## Open a file or preview it
 

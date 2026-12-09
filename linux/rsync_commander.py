@@ -491,6 +491,10 @@ EN = {
     "Zbaliť do %s": "Compress to %s", "Zbaliť do %s (%d)": "Compress to %s (%d)", "Archív": "Archive",
     "Archív %s sa nepodarilo vytvoriť.": "The %s archive could not be created.",
     "balenie do 7z": "packing into 7z",
+    "Naposledy použité ciele": "Recent Destinations", "Naposledy použité ciele:": "Recent destinations:",
+    "Nezobrazovať": "Don't show", "Vymazať": "Clear", "Zabudne všetky naposledy použité ciele.": "Forgets all recently used destinations.",
+    "Ciele posledných prenosov v ponuke s obľúbenými nad panelom. Nezobrazovať: appka si ich ani nepamätá.":
+        "Destinations of recent transfers in the favorites menu above the pane. Don't show: the app does not remember them at all.",
     "Otvoriť pomocou": "Open With", "Otvoriť pomocou…": "Open With…", "%s (predvolená)": "%s (default)",
     "Vyberte aplikáciu, v ktorej sa majú súbory otvoriť": "Choose the application to open the files with",
     "Nedá sa otvoriť: %s": "Cannot open: %s",
@@ -1698,6 +1702,46 @@ class Prefs:
     @staticmethod
     def set(key: str, value) -> None:
         Favorites.settings().setValue(key, value)
+
+
+class Recents:
+    """Naposledy použité ciele prenosov (ten istý kľúč ako na macOS). Uchováva sa najviac 20, v ponuke miest
+    nad panelom sa ukazuje toľko, koľko je v Nastaveniach; 0 = nezobrazovať a nepamätať si ich."""
+    KEY = "recentDestinations"
+    CHOICES = (0, 3, 5, 10, 15, 20)
+
+    @staticmethod
+    def limit() -> int:
+        try:
+            return int(Favorites.settings().value("recentLimit", 5))
+        except (TypeError, ValueError):
+            return 5
+
+    @staticmethod
+    def stored() -> list[str]:
+        value = Favorites.settings().value(Recents.KEY) or []
+        return [value] if isinstance(value, str) else [str(v) for v in value]
+
+    @staticmethod
+    def items() -> list[str]:
+        return Recents.stored()[:Recents.limit()]
+
+    @staticmethod
+    def record(destination: str) -> None:
+        if Recents.limit() <= 0 or not destination:
+            return
+        recents = [destination] + [d for d in Recents.stored() if d != destination]
+        Favorites.settings().setValue(Recents.KEY, recents[:Recents.CHOICES[-1]])
+
+    @staticmethod
+    def set_limit(count: int) -> None:
+        Favorites.settings().setValue("recentLimit", count)
+        if count <= 0:  # vypnuté = nepamätať si: doterajšie sa zmažú, aby neostali uložené potichu
+            Recents.clear()
+
+    @staticmethod
+    def clear() -> None:
+        Favorites.settings().remove(Recents.KEY)
 
 
 def apply_language() -> None:
@@ -3446,6 +3490,13 @@ class Pane(QWidget):
             for title, root in disks:
                 action = menu.addAction(themed("drive-harddisk"), title, lambda p=root: self.navigate(p))
                 action.setToolTip(root)
+        recents = Recents.items()
+        if recents:
+            menu.addSection(T("Naposledy použité ciele"))
+            for recent in recents:
+                icon = themed("network-server" if is_remote(recent) else "folder")
+                action = menu.addAction(icon, recent, lambda p=recent: self.navigate(p))  # celá cesta ako na macOS
+                action.setToolTip(recent)
         menu.addSeparator()
         add = menu.addAction(T("Pridať tento priečinok do obľúbených"), lambda: Favorites.add(self.path))
         add.setEnabled(self.archive is None)
@@ -4535,6 +4586,7 @@ class Transfers(QWidget):
         self.progress.show()
 
     def add(self, job: Job) -> None:
+        Recents.record(job.destination)
         job.state, job.text = "queued", T("čaká vo fronte")
         self.jobs.append(job)
         if self.active and Prefs.flag("queueTransfers"):
@@ -4705,10 +4757,21 @@ class Transfers(QWidget):
             self.changed.emit()
         elif job.process and job.process.processId():
             job.cancelling = True
+            self._send_cancel(job)
+
+    def _send_cancel(self, job: Job, tries: int = 0) -> None:
+        """Pošle jadru zrušenie a kým prenos beží, zopakuje ho: signál, ktorý príde v prvých milisekundách
+        po štarte jadra (skôr, než ho začne počúvať), by sa inak stratil a prenos by bežal ďalej."""
+        if job.process is None or not job.process.processId() or tries > 20:
+            return
+        try:
             if ON_WINDOWS:
                 job.process.write(b"cancel\n")
             else:
                 os.kill(job.process.processId(), signal.SIGTERM)
+        except OSError:
+            return
+        QTimer.singleShot(1500, lambda: self._send_cancel(job, tries + 1))
 
     def cancellable(self) -> list[Job]:
         """Bežiace, pozastavené aj čakajúce prenosy v poradí, v akom boli spustené."""
@@ -6222,6 +6285,26 @@ class SettingsDialog(QDialog):
                             "Nový prenos počká, kým dobehne ten, čo práve beží. Čakajúci sa dá spustiť hneď z okna Prenosy.")
         self.updates = toggle("Raz denne skontrolovať, či vyšla nová verzia", "checkForUpdates",
                               "Pri štarte, najviac raz za deň, sa appka spýta GitHubu na číslo posledného vydania. Neposiela pri tom nič o vás ani o vašich súboroch (GitHub vidí len vašu IP adresu, ako pri návšteve stránky) a nič sama nesťahuje. Je to jej jediné spojenie mimo vašich serverov.")
+        self.recent_limit = QComboBox()
+        for count in Recents.CHOICES:
+            self.recent_limit.addItem(T("Nezobrazovať") if count == 0 else str(count), count)
+        self.recent_limit.setCurrentIndex(max(0, self.recent_limit.findData(Recents.limit())))
+        self.recent_limit.setToolTip(T("Ciele posledných prenosov v ponuke s obľúbenými nad panelom. Nezobrazovať: appka si ich ani nepamätá."))
+        self.recent_clear = QPushButton(T("Vymazať"))
+        self.recent_clear.setAutoDefault(False)
+        self.recent_clear.setToolTip(T("Zabudne všetky naposledy použité ciele."))
+        self.recent_clear.setEnabled(bool(Recents.items()))
+
+        def limit_chosen(_index: int) -> None:
+            Recents.set_limit(int(self.recent_limit.currentData()))
+            self.recent_clear.setEnabled(bool(Recents.items()))
+        self.recent_limit.activated.connect(limit_chosen)
+        self.recent_clear.clicked.connect(lambda: (Recents.clear(), self.recent_clear.setEnabled(False)))
+        recent_row = QHBoxLayout()
+        recent_row.addWidget(self.recent_limit)
+        recent_row.addWidget(self.recent_clear)
+        recent_row.addStretch(1)
+
         tools = QPushButton(T("Pomocné nástroje…"))
         tools.setAutoDefault(False)
         tools.clicked.connect(lambda: DependenciesDialog(self).exec())
@@ -6242,6 +6325,7 @@ class SettingsDialog(QDialog):
         form.addRow("", grid)
         form.addRow("", self.monospaced)
         form.addRow("Editor (F4):", self.editor)
+        form.addRow(T("Naposledy použité ciele:"), recent_row)
         close = QPushButton(T("Zavrieť"))
         close.setDefault(True)
         close.clicked.connect(self.reject)

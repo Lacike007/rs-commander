@@ -144,9 +144,11 @@ enum Preferences {
         if let data = try? JSONEncoder().encode(options) {
             UserDefaults.standard.set(data, forKey: optionsKey)
         }
-        var recents = recentDestinations.filter { $0 != options.destination }
+        // Vypnuté: nič sa nepamätá. Uchováva sa najviac 20, ukazuje sa toľko, koľko je v Nastaveniach.
+        guard recentLimit > 0 else { return }
+        var recents = (UserDefaults.standard.stringArray(forKey: recentsKey) ?? []).filter { $0 != options.destination }
         recents.insert(options.destination, at: 0)
-        UserDefaults.standard.set(Array(recents.prefix(8)), forKey: recentsKey)
+        UserDefaults.standard.set(Array(recents.prefix(recentLimitChoices.last ?? 20)), forKey: recentsKey)
     }
 
     /// Ikona v menu lište. Keď je vypnutá, appka ostáva v Docku ako bežná aplikácia.
@@ -292,8 +294,20 @@ enum Preferences {
     }
     #endif
 
+    /// Naposledy použité ciele v ponuke miest nad panelom, najviac toľko, koľko je v Nastaveniach.
     static var recentDestinations: [String] {
-        UserDefaults.standard.stringArray(forKey: recentsKey) ?? []
+        Array((UserDefaults.standard.stringArray(forKey: recentsKey) ?? []).prefix(recentLimit))
+    }
+
+    /// Koľko naposledy použitých cieľov ukazovať (0 = nezobrazovať a nepamätať si ich).
+    static let recentLimitChoices = [0, 3, 5, 10, 15, 20]
+    static var recentLimit: Int {
+        get { UserDefaults.standard.object(forKey: "recentLimit") as? Int ?? 5 }
+        set { UserDefaults.standard.set(newValue, forKey: "recentLimit") }
+    }
+
+    static func clearRecentDestinations() {
+        UserDefaults.standard.removeObject(forKey: recentsKey)
     }
 }
 
