@@ -21,7 +21,7 @@ import Quartz
 import UniformTypeIdentifiers
 
 enum PaneCommand {
-    case switchPane, copy, move, newFolder, delete, rename, connect, edit, checksums, askAI, aiAgent
+    case switchPane, copy, move, newFolder, delete, rename, connect, edit, checksums, askAI, aiAgent, diffFiles
 }
 
 final class PaneTableView: NSTableView {
@@ -1889,6 +1889,10 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
             item.submenu = quick
             menu.addItem(item)
         }
+        let fileRows = rows.filter { !entries[$0].isDirectory }
+        if isPlainFolder, (1...2).contains(fileRows.count), fileRows.count == rows.count {
+            entry(fileRows.count == 2 ? L("Porovnať tieto dva súbory") : L("Porovnať s druhým panelom"), #selector(contextDiff))
+        }
         let listFile = rows.count == 1 && !entries[rows.first!].isDirectory && Checksum.isListFile(entries[rows.first!].name)
         entry(listFile ? L("Overiť kontrolné súčty…") : L("Kontrolné súčty…"), #selector(contextChecksums),
               enabled: !rows.isEmpty && (!isRemote || rows.contains { !entries[$0].isDirectory }))
@@ -1943,6 +1947,7 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
 
     @objc private func contextChecksums() { onCommand?(.checksums) }
     @objc private func contextAskAI() { onCommand?(.askAI) }
+    @objc private func contextDiff() { onCommand?(.diffFiles) }
     @objc private func contextAIAgent() { onCommand?(.aiAgent) }
     @objc private func contextAISettings() { NotificationCenter.default.post(name: AI.showSettings, object: nil) }
 

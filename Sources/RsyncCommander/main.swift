@@ -374,6 +374,25 @@ if CommandLine.arguments.contains("--tools-selftest") {
           ["--- \(textFile.lastPathComponent) ---\nobsah súboru", "nil", "Zhrň\n\nX", ""], "AI: obsah textových súborov")
     try? FileManager.default.removeItem(at: textFile)
     try? FileManager.default.removeItem(at: binFile)
+    let diffDir = FileManager.default.temporaryDirectory.appendingPathComponent("rsc-selftest-\(Platform.pid)-diff")
+    try? FileManager.default.createDirectory(at: diffDir, withIntermediateDirectories: true)
+    let (da, db, dc) = (diffDir.appendingPathComponent("a.txt"), diffDir.appendingPathComponent("b.txt"), diffDir.appendingPathComponent("c.bin"))
+    try? Data("jeden\ndva\ntri\n".utf8).write(to: da)
+    try? Data("jeden\nDVA\ntri\n".utf8).write(to: db)
+    try? Data([0, 1, 2, 3]).write(to: dc)
+    let textDiff: String
+    if case .text(let output) = FileDiff.compare(da.path, db.path) { textDiff = output } else { textDiff = "" }
+    let binaryDiff: Bool
+    if case .binary = FileDiff.compare(da.path, dc.path) { binaryDiff = true } else { binaryDiff = false }
+    check([FileDiff.compare(da.path, da.path) == .same ? "rovnaké" : "-", textDiff.contains("-dva\n+DVA") ? "text" : textDiff,
+           binaryDiff ? "binárne" : "-"], ["rovnaké", "text", "binárne"], "porovnanie súborov")
+    let paneA = FileEntry(url: da, path: da.path, name: "a.txt", isDirectory: false, size: nil, modified: nil)
+    let paneB = FileEntry(url: db, path: db.path, name: "b.txt", isDirectory: false, size: nil, modified: nil)
+    check([FileDiff.pair(active: [paneA, paneB], passive: [], passiveFolder: "").map { $0.1 } ?? "-",
+           FileDiff.pair(active: [paneA], passive: [paneB], passiveFolder: "/neexistuje").map { $0.1 } ?? "-",
+           FileDiff.pair(active: [paneA], passive: [], passiveFolder: diffDir.path).map { $0.1 } ?? "nič"],
+          [db.path, db.path, "nič"], "porovnanie súborov: ktoré dva")
+    try? FileManager.default.removeItem(at: diffDir)
     // Skript pre Terminál: priečinok s apostrofom prejde dvojitým obalením v úvodzovkách celý (overí sh).
     let script = AI.agentScript(.claude, folder: "/tmp/a'b")
     let quotedInner = script.components(separatedBy: "-l -c ").last?.trimmingCharacters(in: .newlines) ?? ""

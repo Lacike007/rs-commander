@@ -904,6 +904,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let toolsItem = NSMenuItem()
         let toolsMenu = NSMenu(title: L("Nástroje"))
         toolsMenu.addItem(command(L("Porovnať priečinky…"), .compare, "d"))
+        toolsMenu.addItem(command(L("Porovnať súbory…"), .diffFiles, "d", [.command, .option]))
         toolsMenu.addItem(command(L("Hľadať súbory…"), .search, "f", [.command, .shift]))
         toolsMenu.addItem(command(L("Hromadne premenovať…"), .multiRename, "r", [.command, .shift]))
         toolsMenu.addItem(command(L("Kontrolné súčty…"), .checksums, "k", [.command, .option]))

@@ -50,7 +50,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QBoxLayout, QChe
                                QDialogButtonBox, QGridLayout,
                                QDoubleSpinBox, QFileDialog, QFileIconProvider, QFormLayout, QHBoxLayout, QHeaderView,
                                QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu,
-                               QMessageBox, QPlainTextEdit, QProgressBar, QProgressDialog, QPushButton, QSplitter, QStyle, QTableView,
+                               QMessageBox, QPlainTextEdit, QProgressBar, QTextEdit, QProgressDialog, QPushButton, QSplitter, QStyle, QTableView,
                                QSystemTrayIcon, QTableWidget, QTableWidgetItem, QTabBar, QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
 VERSION = "2.7.6"
@@ -588,6 +588,23 @@ EN = {
     "Rsync Commander %s je nainštalovaný": "Rsync Commander %s Is Installed",
     "Nová verzia sa použije po opätovnom spustení.": "The new version is used after a restart.",
     "Spustiť znova": "Restart",
+    "(výpis je skrátený)": "(output truncated)",
+    "Jeden súbor je začiatkom druhého, druhý je dlhší.": "One file is the beginning of the other; the other one is longer.",
+    "Ktoré súbory porovnať?": "Which Files to Compare?",
+    "Otvoriť v…": "Open In…",
+    "Označte dva súbory v jednom paneli, alebo súbor v každom paneli (prípadne rovnomenný súbor v druhom paneli).": "Select two files in one pane, or a file in each pane (or a file with the same name in the other pane).",
+    "Porovnať s druhým panelom": "Compare with the Other Pane",
+    "Porovnať sa dajú súbory na tomto počítači": "Only Files on This Computer Can Be Compared",
+    "Porovnať súbory": "Compare Files",
+    "Porovnať súbory…": "Compare Files…",
+    "Porovnať tieto dva súbory": "Compare These Two Files",
+    "Riadky navyše: %d, chýbajúce: %d": "Lines added: %d, removed: %d",
+    "Súbor „%s“ je na porovnanie priveľký (viac ako 50 MB).": "“%s” is too large to compare (over 50 MB).",
+    "Súbor „%s“ sa nedá prečítať.": "“%s” cannot be read.",
+    "Súbory sa líšia: %s": "The files differ: %s",
+    "Súbory zo servera alebo z archívu najprv skopírujte na disk.": "Copy files from a server or an archive to your disk first.",
+    "prvý rozdiel je na bajte %s": "the first difference is at byte %s",
+    "✓ Súbory sú rovnaké.": "✓ The files are identical.",
     "%d súborov: %s%s": "%d files: %s%s",
     "%s nevie prevziať otázku z odkazu.": "%s cannot take a question from a link.",
     "%s nie je nainštalovaný. Návod: %s": "%s is not installed. How to install: %s",
@@ -3840,6 +3857,9 @@ class Pane(QWidget):
                 quick.addSeparator()
                 quick.addAction(T("Otočiť doľava")).triggered.connect(lambda _=False: self.quick_rotate(images, -90))
                 quick.addAction(T("Otočiť doprava")).triggered.connect(lambda _=False: self.quick_rotate(images, 90))
+        if self.plain and 1 <= len(files) <= 2 and len(files) == len(rows):
+            entry(T("Porovnať tieto dva súbory") if len(files) == 2 else T("Porovnať s druhým panelom"),
+                  lambda: self.command.emit("diff_files"))
         list_file = len(rows) == 1 and not rows[0].is_dir and Checksum.is_list_file(rows[0].name)
         entry(T("Overiť kontrolné súčty…") if list_file else T("Kontrolné súčty…"), lambda: self.command.emit("checksums"),
               enabled=bool(rows) and (not self.remote or any(not e.is_dir for e in rows)))
@@ -6652,15 +6672,30 @@ class AI:
         zohnať; potom ostane shell v priečinku. Na Windowse cmd v priečinku."""
         missing = T("%s nie je nainštalovaný. Návod: %s") % (AI.AGENT_TITLES[agent], AI.AGENT_GUIDES[agent])
         if ON_WINDOWS:
-            return ["cmd.exe", "/k", f"where {agent} >nul 2>nul && {agent} || echo {missing}"]
+            # Celá cesta nájdená mimo otvoreného priečinka: cmd by inak spustil podstrčený claude.exe z neho.
+            found = AI.windows_agent(agent)
+            return ["cmd.exe", "/k", subprocess.list2cmdline([found]) if found else "echo " + re.sub(r'[&|<>^%"]', "", missing)]
         inner = (f"cd -- {shlex.quote(folder)} || exit 1; if command -v {agent} >/dev/null 2>&1; then {agent}; "
                  f"else printf '%s\\n' {shlex.quote(missing)}; fi; exec \"${{SHELL:-sh}}\" -l")
         return [os.environ.get("SHELL") or "/bin/sh", "-l", "-c", inner]
 
     @staticmethod
+    def windows_agent(agent: str) -> str | None:
+        """Agent na Windowse: len absolútne priečinky z PATH a ~/.local/bin, nikdy aktuálny priečinok."""
+        folders = [Path.home() / ".local" / "bin"] + [Path(p) for p in os.environ.get("PATH", "").split(os.pathsep)
+                                                       if p.strip() and os.path.isabs(p.strip())]
+        extensions = [e for e in os.environ.get("PATHEXT", ".COM;.EXE;.BAT;.CMD").lower().split(";") if e]
+        for folder in folders:
+            for extension in extensions:
+                candidate = folder / f"{agent}{extension}"
+                if candidate.is_file():
+                    return str(candidate)
+        return None
+
+    @staticmethod
     def locate(agent: str) -> str | None:
         if ON_WINDOWS:
-            return shutil.which(agent) or next((str(p) for p in (Path.home() / ".local" / "bin" / f"{agent}.exe",) if p.is_file()), None)
+            return AI.windows_agent(agent)
         try:
             done = subprocess.run([os.environ.get("SHELL") or "/bin/sh", "-l", "-c", f"command -v {agent}"],
                                   capture_output=True, text=True, timeout=8, stdin=subprocess.DEVNULL)
@@ -6914,6 +6949,178 @@ class AISettingsTab(QWidget):
         else:
             self.agent_status.setText(T("Nie je nainštalovaný."))
             self.agent_status.setStyleSheet("color: #c77700")
+
+
+class FileDiff:
+    """Porovnanie dvoch súborov podľa obsahu: textové riadok po riadku (unified diff, farebne), binárne bajt po bajte.
+    To isté ako FileDiff.swift na macOS."""
+    SIZE_LIMIT = 50 * 1024 * 1024
+    OUTPUT_LIMIT = 2 * 1024 * 1024
+
+    @staticmethod
+    def pair(active: list, passive: list, passive_folder: str) -> tuple[str, str] | None:
+        """Dva označené v aktívnom paneli, alebo súbor v aktívnom a rovnomenný (inak ten pod kurzorom) v druhom."""
+        files = [e for e in active if not e.is_dir and not e.is_parent]
+        if len(files) == 2:
+            return files[0].path, files[1].path
+        if len(files) != 1:
+            return None
+        if passive_folder:
+            twin = os.path.join(passive_folder, files[0].name)
+            if os.path.normcase(twin) != os.path.normcase(files[0].path) and os.path.isfile(twin):
+                return files[0].path, twin
+        others = [e for e in passive if not e.is_dir and not e.is_parent]
+        return (files[0].path, others[0].path) if len(others) == 1 and others[0].path != files[0].path else None
+
+    @staticmethod
+    def is_text(path: str) -> bool:
+        try:
+            with open(path, "rb") as handle:
+                return b"\0" not in handle.read(8192)
+        except OSError:
+            return False
+
+    @staticmethod
+    def compare(left: str, right: str) -> tuple[str, str]:
+        """("same" | "text" | "binary" | "failed", text)."""
+        for path in (left, right):
+            try:
+                size = os.path.getsize(path)
+            except OSError:
+                return "failed", T("Súbor „%s“ sa nedá prečítať.") % os.path.basename(path)
+            if size > FileDiff.SIZE_LIMIT:
+                return "failed", T("Súbor „%s“ je na porovnanie priveľký (viac ako 50 MB).") % os.path.basename(path)
+        if FileDiff.is_text(left) and FileDiff.is_text(right):
+            try:
+                with open(left, encoding="utf-8", errors="replace", newline="") as a, \
+                        open(right, encoding="utf-8", errors="replace", newline="") as b:
+                    first, second = a.read().splitlines(keepends=True), b.read().splitlines(keepends=True)
+            except OSError as error:
+                return "failed", str(error)
+            if first == second:
+                return "same", ""
+            import difflib
+            lines, size = [], 0
+            for line in difflib.unified_diff(first, second, os.path.basename(left), os.path.basename(right)):
+                line = line if line.endswith(("\n", "\r")) else line + "\n"
+                size += len(line)
+                if size > FileDiff.OUTPUT_LIMIT:
+                    break
+                lines.append(line.rstrip("\r\n") + "\n")
+            return "text", "".join(lines)
+        try:
+            with open(left, "rb") as a, open(right, "rb") as b:
+                offset = 0
+                while True:
+                    x, y = a.read(1 << 20), b.read(1 << 20)
+                    if x != y:
+                        common = min(len(x), len(y))
+                        index = next((i for i in range(common) if x[i] != y[i]), common)
+                        if index == common and len(x) != len(y):
+                            return "binary", T("Jeden súbor je začiatkom druhého, druhý je dlhší.")
+                        return "binary", T("Súbory sa líšia: %s") % (T("prvý rozdiel je na bajte %s") % (offset + index + 1))
+                    if not x:
+                        return "same", ""
+                    offset += len(x)
+        except OSError as error:
+            return "failed", str(error)
+
+    @staticmethod
+    def tools() -> list[tuple[str, list[str]]]:
+        """Nainštalované nástroje na porovnávanie: (názov, príkaz bez súborov)."""
+        found = []
+        candidates = [("Meld", "meld", []), ("KDiff3", "kdiff3", []), ("Kompare", "kompare", []),
+                      ("Visual Studio Code", "code", ["--diff"])]
+        for name, command, extra in candidates:
+            path = shutil.which(command)
+            if path:
+                found.append((name, [path] + extra))
+        if ON_WINDOWS:
+            for root in (os.environ.get("ProgramFiles", r"C:\Program Files"), os.environ.get("LOCALAPPDATA", "")):
+                for relative in (r"WinMerge\WinMergeU.exe", r"Programs\WinMerge\WinMergeU.exe"):
+                    path = os.path.join(root, relative) if root else ""
+                    if path and os.path.isfile(path) and not any(n == "WinMerge" for n, _c in found):
+                        found.append(("WinMerge", [path]))
+        return found
+
+
+class FileDiffDialog(QDialog):
+    compared = Signal(str, str)
+
+    def __init__(self, parent: QWidget, left: str, right: str) -> None:
+        super().__init__(parent)
+        self.left, self.right = left, right
+        self.result: tuple[str, str] | None = None
+        self.setWindowTitle(T("Porovnať súbory"))
+        self.resize(900, 600)
+        title = QLabel(T("Porovnať súbory"))
+        font = title.font()
+        font.setBold(True)
+        title.setFont(font)
+        first, second = QLabel("− " + left), QLabel("+ " + right)
+        first.setStyleSheet("color: #d0342c")
+        second.setStyleSheet("color: #2e9d4a")
+        self.view = QTextEdit()
+        self.view.setReadOnly(True)
+        self.view.setLineWrapMode(QTextEdit.LineWrapMode.NoWrap)
+        self.view.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
+        self.status = QLabel(T("Porovnávam…"))
+        bottom = QHBoxLayout()
+        bottom.addWidget(self.status, 1)
+        tools = FileDiff.tools()
+        if tools:
+            button = QToolButton()
+            button.setText(T("Otvoriť v…"))
+            button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+            menu = QMenu(button)
+            for name, command in tools:
+                menu.addAction(name).triggered.connect(lambda _=False, c=command: self.open_in(c))
+            button.setMenu(menu)
+            bottom.addWidget(button)
+        close = QPushButton(T("Zavrieť"))
+        close.clicked.connect(self.reject)
+        bottom.addWidget(close)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(18, 18, 18, 18)
+        layout.addWidget(title)
+        layout.addWidget(first)
+        layout.addWidget(second)
+        layout.addWidget(self.view, 1)
+        layout.addLayout(bottom)
+        self.compared.connect(self.show_result)
+        threading.Thread(target=lambda: self.compared.emit(*FileDiff.compare(left, right)), daemon=True).start()
+
+    def show_result(self, kind: str, text: str) -> None:
+        self.result = (kind, text)
+        if kind == "same":
+            self.status.setText(T("✓ Súbory sú rovnaké."))
+            self.status.setStyleSheet("color: #2e9d4a")
+        elif kind == "text":
+            lines = text.splitlines()
+            added = sum(1 for line in lines if line.startswith("+") and not line.startswith("+++"))
+            removed = sum(1 for line in lines if line.startswith("-") and not line.startswith("---"))
+            self.status.setText(T("Riadky navyše: %d, chýbajúce: %d") % (added, removed)
+                                + (" " + T("(výpis je skrátený)") if len(text) >= FileDiff.OUTPUT_LIMIT - 1000 else ""))
+            parts = []
+            for line in lines:
+                escaped = html.escape(line) or "&nbsp;"
+                if line.startswith(("+++", "---")):
+                    parts.append(f'<span style="color: gray">{escaped}</span>')
+                elif line.startswith("@@"):
+                    parts.append(f'<span style="color: #2f6fd6">{escaped}</span>')
+                elif line.startswith("+"):
+                    parts.append(f'<span style="color: #2e9d4a; background: rgba(46,157,74,0.12)">{escaped}</span>')
+                elif line.startswith("-"):
+                    parts.append(f'<span style="color: #d0342c; background: rgba(208,52,44,0.12)">{escaped}</span>')
+                else:
+                    parts.append(escaped)
+            self.view.setHtml('<pre style="margin: 0">' + "\n".join(parts) + "</pre>")
+        else:
+            self.status.setText(("✗ " if kind == "binary" else "") + text)
+            self.status.setStyleSheet("color: #d0342c")
+
+    def open_in(self, command: list[str]) -> None:
+        subprocess.Popen(command + [self.left, self.right], start_new_session=not ON_WINDOWS)  # noqa: S603
 
 
 class Options(QWidget):
@@ -8125,6 +8332,7 @@ class MainWindow(QMainWindow):
         add(tools, "Hľadať súbory…", self.search_files, "Ctrl+Shift+F")
         add(tools, "Hromadne premenovať…", self.multi_rename, "Ctrl+Shift+R")
         add(tools, "Kontrolné súčty…", self.checksums, "Ctrl+Alt+K")
+        add(tools, "Porovnať súbory…", self.diff_files, "Ctrl+Alt+D")
         add(tools, "Spočítať veľkosť priečinkov", lambda: self.active.compute_sizes(), "Ctrl+Alt+I")
         tools.addSeparator()
         add(tools, "Otvoriť Terminál v tomto priečinku", self.open_terminal, "Ctrl+Alt+T")
@@ -8370,6 +8578,26 @@ class MainWindow(QMainWindow):
     def open_settings(self, tab: str = "general") -> None:
         SettingsDialog(self, tab).exec()
 
+    def diff_files(self) -> None:
+        """Dva súbory podľa obsahu: dva označené v aktívnom paneli, alebo súbor v aktívnom a v druhom paneli."""
+        active, passive = self.active, self.passive
+        if active.remote or active.archive or passive.archive:
+            self.warn(T("Porovnať sa dajú súbory na tomto počítači"), T("Súbory zo servera alebo z archívu najprv skopírujte na disk."))
+            return
+        chosen = active.selected_entries()
+        if not chosen:
+            entry = active.current_entry()
+            chosen = [entry] if entry and not entry.is_parent else []
+        others = [] if passive.remote else (passive.selected_entries() or [e for e in [passive.current_entry()] if e])
+        pair = FileDiff.pair(chosen, others, "" if passive.remote else passive.path)
+        if pair is None:
+            self.warn(T("Ktoré súbory porovnať?"),
+                      T("Označte dva súbory v jednom paneli, alebo súbor v každom paneli (prípadne rovnomenný súbor v druhom paneli)."))
+            return
+        dialog = FileDiffDialog(self, *pair)
+        self.diff_dialog = dialog
+        dialog.exec()
+
     # AI
 
     def ask_ai(self) -> None:
@@ -8400,8 +8628,10 @@ class MainWindow(QMainWindow):
             return
         command = AI.agent_command(AI.agent(), pane.path)
         if ON_WINDOWS:
-            arguments = (["wt", "-d", "."] + command) if shutil.which("wt") else command
-            subprocess.Popen(arguments, cwd=pane.path, creationflags=0 if shutil.which("wt") else 0x00000010)  # noqa: S603
+            terminal = AI.windows_agent("wt")
+            arguments = ([terminal, "-d", "."] + command) if terminal else command
+            env = dict(os.environ, NoDefaultCurrentDirectoryInExePath="1")
+            subprocess.Popen(arguments, cwd=pane.path, env=env, creationflags=0 if terminal else 0x00000010)  # noqa: S603
             return
         for name, here, run in (("konsole", ["--workdir"], ["-e"]), ("gnome-terminal", ["--working-directory"], ["--"]),
                                 ("xfce4-terminal", ["--working-directory"], ["-x"]), ("x-terminal-emulator", [], ["-e"]),
@@ -9036,7 +9266,7 @@ class MainWindow(QMainWindow):
                     "mirror": lambda: self.transfer("mirror"), "verify": lambda: self.transfer("verify"),
                     "mkdir": self.new_folder, "delete": self.delete, "rename": self.rename, "edit": self.edit,
                     "connect": self.connect_dialog, "compare": self.compare_folders, "preview": self.toggle_preview,
-                    "checksums": self.checksums, "ask_ai": self.ask_ai, "ai_agent": self.open_ai_agent,
+                    "checksums": self.checksums, "diff_files": self.diff_files, "ask_ai": self.ask_ai, "ai_agent": self.open_ai_agent,
                     "ai_settings": lambda: self.open_settings("ai")}
         handlers[name]()
 

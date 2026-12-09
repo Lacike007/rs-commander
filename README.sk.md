@@ -190,6 +190,7 @@ pozastaviť, zrušiť, zmeniť jej limit rýchlosti alebo otvoriť okno Terminá
 - **Hľadať súbory** (`⇧⌘F`) hľadá podľa názvu a voliteľne aj text vnútri súborov.
 - **AI** (`⌥⌘J`): označené súbory do Claude, ChatGPT alebo Gemini s hotovou či vlastnou otázkou (bez kľúča,
   appka nič neodosiela sama) a AI agent (Claude Code, Gemini CLI, Codex) v Termináli v priečinku; Nastavenia → AI.
+- **Porovnať súbory** (`⌥⌘D`): dva textové súbory riadok po riadku farebne, binárne bajt po bajte.
 - **Kontrolné súčty** (`⌥⌘K`): SHA-256, SHA-1, MD5, SHA-512, CRC32, porovnanie so súčtom zo schránky,
   overenie podľa `SHA256SUMS`, aj na serveri; vyhľadanie súboru na VirusTotal podľa súčtu (súbor sa neodosiela).
 - **Presun** zmaže v zdroji aj súbory `.DS_Store` (ak je zapnuté ich vynechávanie), aby

@@ -195,6 +195,7 @@ or cancel each job, change its speed limit, or open a Terminal window with the p
 - **Find Files** (`⇧⌘F`) searches by name and, optionally, for text inside files.
 - **AI** (`⌥⌘J`): selected files to Claude, ChatGPT or Gemini with a ready-made or your own question (no key,
   the app sends nothing by itself) and an AI agent (Claude Code, Gemini CLI, Codex) in Terminal in the folder; Settings → AI.
+- **Compare Files** (`⌥⌘D`): two text files line by line in colour, binary files byte by byte.
 - **Checksums** (`⌥⌘K`): SHA-256, SHA-1, MD5, SHA-512, CRC32, comparison with a checksum on the clipboard,
   verification from `SHA256SUMS`, on servers too; look a file up on VirusTotal by its checksum (the file is not uploaded).
 - **Move** also deletes `.DS_Store` files in the source (when excluding them is on), so no

@@ -22,6 +22,7 @@ Postupy pre bežné úlohy, krok za krokom.
 - [Upraviť súbor v editore](#upraviť-súbor-v-editore)
 - [Nový priečinok, premenovanie, mazanie](#nový-priečinok-premenovanie-mazanie)
 - [Porovnať dva priečinky a preniesť len rozdiely](#porovnať-dva-priečinky-a-preniesť-len-rozdiely)
+- [Porovnať dva súbory podľa obsahu](#porovnať-dva-súbory-podľa-obsahu)
 - [Uložiť si prenos ako úlohu](#uložiť-si-prenos-ako-úlohu)
 - [Schránka a ťahanie myšou](#schránka-a-ťahanie-myšou)
 - [Karty, história, filter a veľkosť priečinkov](#karty-história-filter-a-veľkosť-priečinkov)
@@ -448,6 +449,15 @@ Porovnanie nič nemení a pri synchronizácii sa **nič nemaže**; na mazanie v 
 Zrkadliť. Bežne sa porovnáva veľkosť a čas zmeny. Voľba **Porovnať aj obsah súborov**
 počíta kontrolné súčty – je pomalšia, ale odhalí aj súbory s rovnakou veľkosťou a časom.
 Vzory z poľa *Vynechať* platia aj tu.
+
+## Porovnať dva súbory podľa obsahu
+
+Označte dva súbory v jednom paneli, alebo súbor v aktívnom paneli a druhý v druhom paneli (stačí,
+keď má rovnaký názov), a zvoľte pravý klik → **Porovnať tieto dva súbory** / **Porovnať s druhým
+panelom** (alebo **Nástroje → Porovnať súbory…**, `⌥⌘D`, na Linuxe a Windowse `Ctrl+Alt+D`).
+Pri textových súboroch okno ukáže rozdielne riadky farebne (zelené pribudli, červené chýbajú),
+pri binárnych povie, či sú rovnaké a kde je prvý rozdiel. Ak máte nástroj na porovnávanie
+(VS Code, BBEdit, Kaleidoscope, Meld, KDiff3, WinMerge …), tlačidlo **Otvoriť v…** otvorí súbory v ňom.
 
 ## Uložiť si prenos ako úlohu
 

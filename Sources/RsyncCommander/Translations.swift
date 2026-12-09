@@ -3,6 +3,38 @@
 // Súbor generuje scripts/l10n/wrap.py z scripts/l10n/en.py – needitovať ručne.
 enum Translations {
     static let en: [String: String] = [
+        "Porovnať súbory…":
+            "Compare Files…",
+        "Porovnať sa dajú súbory na tomto počítači":
+            "Only Files on This Computer Can Be Compared",
+        "Ktoré súbory porovnať?":
+            "Which Files to Compare?",
+        "Označte dva súbory v jednom paneli, alebo súbor v každom paneli (prípadne rovnomenný súbor v druhom paneli).":
+            "Select two files in one pane, or a file in each pane (or a file with the same name in the other pane).",
+        "Súbor „%@“ sa nedá prečítať.":
+            "“%@” cannot be read.",
+        "Súbor „%@“ je na porovnanie priveľký (viac ako 50 MB).":
+            "“%@” is too large to compare (over 50 MB).",
+        "Jeden súbor je začiatkom druhého, druhý je dlhší.":
+            "One file is the beginning of the other; the other one is longer.",
+        "Súbory sa líšia: %@":
+            "The files differ: %@",
+        "prvý rozdiel je na bajte %@":
+            "the first difference is at byte %@",
+        "Porovnať súbory":
+            "Compare Files",
+        "Otvoriť v…":
+            "Open In…",
+        "✓ Súbory sú rovnaké.":
+            "✓ The files are identical.",
+        "Riadky navyše: %@, chýbajúce: %@":
+            "Lines added: %@, removed: %@",
+        "(výpis je skrátený)":
+            "(output truncated)",
+        "Porovnať tieto dva súbory":
+            "Compare These Two Files",
+        "Porovnať s druhým panelom":
+            "Compare with the Other Pane",
         "Vlastná adresa":
             "Custom Address",
         "Zhrň obsah v niekoľkých bodoch.":

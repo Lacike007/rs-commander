@@ -9,7 +9,7 @@ enum WindowCommand: Int {
     case back, forward, newTab, nextTab, previousTab
     case multiRename, search, terminal, toggleHidden
     case pauseJob, cancelJob
-    case connect, preview, checksums, askAI, aiAgent
+    case connect, preview, checksums, askAI, aiAgent, diffFiles
 }
 
 /// Dvojpanelové okno: aktívny panel je zdroj, druhý panel je cieľ.
@@ -45,6 +45,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
     private var searcher: SearchController?
     private var checksummer: ChecksumController?
     private var aiAsker: AskAIController?
+    private var differ: FileDiffController?
 
     var onClose: (() -> Void)?
     var onShowTransfers: (() -> Void)?
@@ -256,6 +257,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
                 case .delete: self.deleteSelection()
                 case .rename: self.renameSelection()
                 case .checksums: self.perform(.checksums)
+                case .diffFiles: self.perform(.diffFiles)
                 case .askAI: self.perform(.askAI)
                 case .aiAgent: self.perform(.aiAgent)
                 case .connect: self.connectDialog()
@@ -595,6 +597,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         case .multiRename: multiRename()
         case .search: searchFiles()
         case .checksums: checksums()
+        case .diffFiles: diffFiles()
         case .askAI: askAI()
         case .aiAgent: openAIAgent()
         case .terminal: openTerminalHere()
@@ -854,6 +857,23 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         let controller = ChecksumController(folder: pane.path, names: chosen.map(\.name),
                                             directories: Set(chosen.filter(\.isDirectory).map(\.name)))
         checksummer = controller
+        controller.begin(on: window)
+    }
+
+    /// Dva súbory podľa obsahu: dva označené v aktívnom paneli, alebo súbor v aktívnom a v druhom paneli.
+    private func diffFiles() {
+        guard !active.isRemote, !active.isArchive, !passive.isArchive else {
+            warn(L("Porovnať sa dajú súbory na tomto počítači"), L("Súbory zo servera alebo z archívu najprv skopírujte na disk."))
+            return
+        }
+        let others = passive.isRemote ? [] : passive.selectedEntries
+        guard let pair = FileDiff.pair(active: active.selectedEntries, passive: others,
+                                       passiveFolder: passive.isRemote ? "" : passive.path) else {
+            warn(L("Ktoré súbory porovnať?"), L("Označte dva súbory v jednom paneli, alebo súbor v každom paneli (prípadne rovnomenný súbor v druhom paneli)."))
+            return
+        }
+        let controller = FileDiffController(left: pair.0, right: pair.1)
+        differ = controller
         controller.begin(on: window)
     }
 

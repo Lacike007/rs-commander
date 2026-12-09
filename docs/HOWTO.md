@@ -22,6 +22,7 @@ Step-by-step recipes for common tasks.
 - [Edit a file in an editor](#edit-a-file-in-an-editor)
 - [New folder, rename, delete](#new-folder-rename-delete)
 - [Compare two folders and transfer only the differences](#compare-two-folders-and-transfer-only-the-differences)
+- [Compare two files by content](#compare-two-files-by-content)
 - [Save a transfer as a job](#save-a-transfer-as-a-job)
 - [Clipboard and drag and drop](#clipboard-and-drag-and-drop)
 - [Tabs, history, filter and folder sizes](#tabs-history-filter-and-folder-sizes)
@@ -460,6 +461,16 @@ Comparing changes nothing and synchronizing **never deletes**; use Mirror to del
 destination. By default size and modification time are compared. **Also compare file
 contents** computes checksums – slower, but it also catches files with the same size and
 time. The patterns from the *Exclude* field apply here too.
+
+## Compare two files by content
+
+Select two files in one pane, or a file in the active pane and another in the other pane (a
+file with the same name is enough), and choose right-click → **Compare These Two Files** /
+**Compare with the Other Pane** (or **Tools → Compare Files…**, `⌥⌘D`, `Ctrl+Alt+D` on Linux and
+Windows). For text files the window shows the differing lines in colour (green added, red
+removed); for binary files it says whether they are identical and where the first difference
+is. If you have a diff tool (VS Code, BBEdit, Kaleidoscope, Meld, KDiff3, WinMerge …),
+**Open In…** opens the files in it.
 
 ## Save a transfer as a job
 

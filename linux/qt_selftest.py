@@ -1478,6 +1478,27 @@ check(not rc.AI.show_in_menu(), "AI: skrytie z menu")
 settings_dialog.ai_tab.show_box.click()
 settings_dialog.done(0)
 
+# Porovnanie súborov podľa obsahu
+diff_dir = base / "diff"
+diff_dir.mkdir()
+(diff_dir / "a.txt").write_text("jeden\ndva\ntri\n", encoding="utf-8")
+(diff_dir / "b.txt").write_text("jeden\nDVA\ntri\n", encoding="utf-8")
+(diff_dir / "c.bin").write_bytes(b"\x00\x01\x02\x03")
+(diff_dir / "d.bin").write_bytes(b"\x00\x01\x09\x03")
+da, db, dc, dd = (str(diff_dir / n) for n in ("a.txt", "b.txt", "c.bin", "d.bin"))
+kind, text = rc.FileDiff.compare(da, db)
+check(rc.FileDiff.compare(da, da)[0] == "same" and kind == "text" and "-dva\n+DVA\n" in text, f"porovnanie súborov: text {text!r}")
+check(rc.FileDiff.compare(dc, dd) == ("binary", rc.T("Súbory sa líšia: %s") % (rc.T("prvý rozdiel je na bajte %s") % 3)),
+      f"porovnanie súborov: binárne {rc.FileDiff.compare(dc, dd)}")
+ea, eb = rc.Entry("a.txt", da, False), rc.Entry("b.txt", db, False)
+check(rc.FileDiff.pair([ea, eb], [], "") == (da, db) and rc.FileDiff.pair([ea], [eb], str(base / "nie")) == (da, db)
+      and rc.FileDiff.pair([ea], [], str(diff_dir)) is None, "porovnanie súborov: ktoré dva")
+dialog = rc.FileDiffDialog(window, da, db)
+wait(lambda: dialog.result is not None, 10)
+check(dialog.result and dialog.result[0] == "text" and "DVA" in dialog.view.toPlainText() and "1" in dialog.status.text(),
+      f"porovnanie súborov: okno ({dialog.status.text()})")
+dialog.done(0)
+
 # Jedna bežiaca appka
 if WIN:
     listening = rc.single_instance()
