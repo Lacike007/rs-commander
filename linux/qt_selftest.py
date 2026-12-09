@@ -640,9 +640,27 @@ b = rc.Job("copy", str(fast_dst), [str(big)], ["--bw", "0.1", "--no-verify"], "d
 window.transfers.add(a)
 window.transfers.add(b)
 check(len(window.transfers.active) == 2 and not window.transfers.queue, "bez fronty bežia prenosy naraz")
+c = rc.Job("copy", str(work), [str(big)], ["--bw", "0.1", "--no-verify"], "tretí")
+window.transfers.add(c)
+check(window.transfers.cancellable() == [a, b, c] and window.transfers.cancel_button.text().endswith("▾"),
+      "viac prenosov: tlačidlo Zrušiť ponúkne výber v poradí spustenia")
+window.transfers.cancel(b)  # ako výber druhého zo zoznamu
+check(wait(lambda: b.state in ("cancelled", "failed"), 30) and a.state == "running" and c.state == "running",
+      f"zrušenie len druhého prenosu, ostatné bežia ({a.state}, {b.state}, {c.state})")
 window.transfers.cancel_all()
 check(wait(lambda: idle(window), 30), "zrušenie všetkých prenosov")
+check(window.transfers.cancel_button.text() == rc.T("Zrušiť prenos"), "jeden alebo žiadny prenos: tlačidlo bez výberu")
 window.transfers.clear_finished()
+
+# Server sa neozval: dôvod po ľudsky
+H = rc.connection_hint
+check("vypršal čas" in H("ssh: connect to host 192.168.0.100 port 822: Operation timed out") or "timed out" in H("ssh: connect to host x port 22: Operation timed out"),
+      "server: vypršaný čas")
+check(H("ssh: connect to host x port 22: Connection refused") != "" and H("Permission denied (publickey,password).") != ""
+      and H("Host key verification failed.") != "" and H("ssh: Could not resolve hostname x: Name or service not known") != "",
+      "server: odmietnuté spojenie, prihlásenie, kľúč, názov")
+check(H("rsync: change_dir \"/x\" failed: No such file or directory (2)") == "" and H("opendir failed: Permission denied (13)") == ""
+      and H("ls: cannot open directory: Permission denied") == "", "server: chýbajúci priečinok nie je chyba spojenia")
 
 # Heslá k serverom: výzvy ssh a peňaženka (tu náhradný secret-tool, ktorý píše do súboru)
 A = rc.askpass_account

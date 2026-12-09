@@ -392,10 +392,17 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
 
     var hasControllableJob: Bool { controllableJob != nil }
 
+    /// Všetky prenosy, ktoré sa dajú zrušiť (bežiace, pozastavené, čakajúce), v poradí, v akom boli spustené.
+    private var cancellableJobs: [RsyncJob] {
+        (jobs?() ?? []).filter { $0.state.isActive }.reversed()
+    }
+
     private func updateJobButtons() {
         let job = controllableJob
         pauseButton.isHidden = job == nil || job?.state == .queued
         cancelButton.isHidden = job == nil
+        // Pri viacerých prenosoch tlačidlo otvára zoznam – šípka napovie, že sa vyberá.
+        cancelButton.title = cancellableJobs.count > 1 ? L("Zrušiť prenos") + " ▾" : L("Zrušiť prenos")
         pauseButton.title = job?.state == .paused ? L("Pokračovať") : L("Pozastaviť")
     }
 
@@ -405,6 +412,25 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
     }
 
     @objc private func cancelTapped() {
+        let all = cancellableJobs
+        // Viac prenosov naraz (každé F5/F6 je samostatný prenos): vyberie sa, ktorý zrušiť, ostatné bežia ďalej.
+        if all.count > 1 {
+            let menu = NSMenu()
+            menu.autoenablesItems = false
+            for (i, job) in all.enumerated() {
+                let item = NSMenuItem(title: "\(i + 1). \(job.options.shortTitle)   —   \(job.statusText)",
+                                      action: #selector(cancelChosen(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = job
+                menu.addItem(item)
+            }
+            menu.addItem(.separator())
+            let every = NSMenuItem(title: L("Zrušiť všetky (\(all.count))…"), action: #selector(cancelEverything), keyEquivalent: "")
+            every.target = self
+            menu.addItem(every)
+            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: cancelButton.bounds.height + 4), in: cancelButton)
+            return
+        }
         guard let job = controllableJob else { return }
         let alert = NSAlert()
         alert.messageText = L("Zrušiť prenos?")
@@ -413,6 +439,28 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         alert.addButton(withTitle: L("Nechať bežať"))
         alert.beginKeyedSheet(for: window) { response in
             if response == .alertFirstButtonReturn { job.cancel() }
+        }
+    }
+
+    /// Prenos vybraný zo zoznamu sa zruší hneď – výber v ponuke je už sám potvrdením.
+    @objc private func cancelChosen(_ sender: NSMenuItem) {
+        guard let job = sender.representedObject as? RsyncJob, job.state.isActive else { return }
+        job.cancel()
+        updateJobButtons()
+    }
+
+    @objc private func cancelEverything() {
+        let all = cancellableJobs
+        guard !all.isEmpty else { return }
+        let alert = NSAlert()
+        alert.messageText = L("Zrušiť všetky prenosy (\(all.count))?")
+        alert.informativeText = L("Už prenesené súbory ostanú na mieste. Keď ten istý prenos spustíte znova, rsync preskočí hotové súbory a naviaže tam, kde skončil.")
+        alert.addButton(withTitle: L("Zrušiť všetky"))
+        alert.addButton(withTitle: L("Nechať bežať"))
+        alert.beginKeyedSheet(for: window) { [weak self] response in
+            guard response == .alertFirstButtonReturn else { return }
+            all.filter { $0.state.isActive }.forEach { $0.cancel() }
+            self?.updateJobButtons()
         }
     }
 

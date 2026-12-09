@@ -176,6 +176,11 @@ tlačidlá **Pozastaviť** (počas pauzy **Pokračovať**) a **Zrušiť prenos**
 skratky `⌘P` a `⌘.` a menu **Úlohy**. Zrušenie si pýta potvrdenie; už prenesené súbory
 ostanú a pri ďalšom spustení rsync naviaže tam, kde skončil.
 
+**Viac prenosov naraz:** každé kopírovanie či presun (F5, F6) je samostatný prenos, aj keď ho
+spustíte počas iného. Keď ich beží viac, tlačidlo **Zrušiť prenos ▾** ukáže zoznam v poradí,
+v akom ste ich spustili – vyberte ten, ktorý chcete zrušiť (prvý, druhý, tretí…), ostatné bežia
+ďalej. Na konci zoznamu je **Zrušiť všetky**. Každý prenos sa dá zrušiť aj v okne **Prenosy…**.
+
 Výpis rsyncu pod panelmi sa dá zväčšiť: **chyťte čiaru** medzi lištou tlačidiel a voľbami
 a ťahajte ju nahor (panely sa zmenšia) alebo nadol. Ťahanie nahor výpis aj otvorí, keď je
 skrytý; stiahnutie úplne nadol ho skryje. Výška sa pamätá.
@@ -233,6 +238,11 @@ v klientoch SFTP.
 
 Potom sa v paneli pohybujete ako v lokálnom priečinku: `Enter` vojde do priečinka, `⌫` ide
 o úroveň vyššie.
+
+**Keď sa server neozve** (je vypnutý, mimo siete, zlý port, odmietne heslo), vyskočí okno,
+ktoré po ľudsky povie, čo sa stalo, a ukáže aj presnú správu ssh. **Skúsiť znova** sa pokúsi
+pripojiť ešte raz. Ak okno hlási, že sa kľúč servera nezhoduje, a server ste nemenili,
+nepripájajte sa, kým to neoveríte – môže ísť o podvrhnutý server.
 
 - **Nahrať na server:** v druhom paneli označte lokálne súbory a kliknite **Kopírovať →**.
 - **Stiahnuť zo servera:** označte súbory v paneli so serverom a kliknite **Kopírovať →**

@@ -383,6 +383,14 @@ if CommandLine.arguments.contains("--shell-list-selftest") {
     let missing = ["bash: line 1: rsync: command not found", "sh: rsync: not found", "rsync: connection unexpectedly closed"]
         .map { RemoteLister.isMissingRsync($0) }
     if missing != [true, true, false] { failed += 1; print("FAIL rozpoznanie chýbajúceho rsyncu", missing) }
+    #if canImport(AppKit)
+    // Okno pri chybe servera: dôvod po ľudsky len pri chybách spojenia a prihlásenia.
+    let hints = ["ssh: connect to host 192.168.0.100 port 822: Operation timed out", "ssh: connect to host x port 22: Connection refused",
+                 "user@x: Permission denied (publickey,password).", "Host key verification failed.",
+                 "opendir failed: Permission denied (13)", "rsync: change_dir \"/x\" failed: No such file or directory (2)"]
+        .map { FilePane.connectionHint($0) != nil }
+    if hints != [true, true, true, true, false, false] { failed += 1; print("FAIL rozpoznanie chyby spojenia", hints) }
+    #endif
     print(failed == 0 ? "all passed" : "\(failed) failed")
     exit(failed == 0 ? 0 : 1)
 }

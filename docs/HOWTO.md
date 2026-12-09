@@ -182,6 +182,12 @@ row shows **Pause** (**Resume** while paused) and **Cancel Transfer** next to th
 The shortcuts `⌘P` and `⌘.` and the **Jobs** menu do the same. Cancelling asks for
 confirmation; files already transferred stay, and the next run picks up where it left off.
 
+**Several transfers at once:** every copy or move (F5, F6) is a transfer of its own, even when
+you start it while another one runs. When more than one runs, **Cancel Transfer ▾** shows a list
+in the order you started them – pick the one to cancel (first, second, third…) and the others
+keep going. **Cancel All** is at the end of the list. Each transfer can also be cancelled in the
+**Transfers…** window.
+
 The rsync output under the panes can be made taller: **drag the line** between the button
 bar and the options up (the panes shrink) or down. Dragging up also opens the output when
 it is hidden; dragging it all the way down hides it. The height is remembered.
@@ -241,6 +247,11 @@ SFTP client.
 
 After that you move around the pane as in a local folder: `Enter` goes into a folder, `⌫`
 goes up one level.
+
+**When the server does not answer** (switched off, off the network, wrong port, password
+refused), a window says in plain words what happened and also shows the exact ssh message.
+**Try Again** connects once more. If it says the server's key does not match and you have not
+changed the server, do not connect until you have checked – it may be an impostor.
 
 - **Upload:** select local files in the other pane and click **Copy →**.
 - **Download:** select files in the server pane and click **Copy →** towards the local pane.

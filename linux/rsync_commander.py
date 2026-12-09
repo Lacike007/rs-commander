@@ -38,7 +38,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from xml.etree import ElementTree
 
-from PySide6.QtCore import (QAbstractTableModel, QDateTime, QFile, QFileInfo, QFileSystemWatcher, QLocale, QMimeData, QMimeDatabase,
+from PySide6.QtCore import (QAbstractTableModel, QPoint, QDateTime, QFile, QFileInfo, QFileSystemWatcher, QLocale, QMimeData, QMimeDatabase,
                             QModelIndex, QObject, QProcess, QProcessEnvironment, QSettings, QSize, QSocketNotifier, QStandardPaths, QStorageInfo,
                             Qt, QTimer,
                             QUrl, Signal)
@@ -491,6 +491,20 @@ EN = {
     "Zbaliť do %s": "Compress to %s", "Zbaliť do %s (%d)": "Compress to %s (%d)", "Archív": "Archive",
     "Archív %s sa nepodarilo vytvoriť.": "The %s archive could not be created.",
     "balenie do 7z": "packing into 7z",
+    "Kľúč servera sa nezhoduje s tým, ktorý si ssh zapamätalo. Ak ste server nepreinštalovali ani nemenili, môže ísť o podvrhnutý server – nepripájajte sa, kým to neoveríte.":
+        "The server's key does not match the one ssh remembered. If you have not reinstalled or changed the server, it may be an impostor – do not connect until you have checked.",
+    "Server neodpovedá – vypršal čas na spojenie. Skontrolujte, či je zapnutý a dostupný v tejto sieti (alebo cez VPN) a či sedí adresa a port.":
+        "The server does not answer – the connection timed out. Check that it is switched on and reachable from this network (or over VPN) and that the address and port are right.",
+    "Server odmietol spojenie – na tomto porte nebeží SSH alebo ho blokuje firewall.":
+        "The server refused the connection – SSH is not running on this port, or a firewall blocks it.",
+    "Server nie je v sieti dosiahnuteľný – skontrolujte pripojenie k sieti alebo VPN.": "The server cannot be reached – check the network connection or VPN.",
+    "Názov servera sa nedá nájsť – skontrolujte, či je napísaný správne.": "The server name cannot be found – check that it is spelled correctly.",
+    "Server odmietol prihlásenie – skontrolujte meno, heslo alebo kľúč.": "The server refused the login – check the user name, password or key.",
+    "Server spojenie nečakane ukončil.": "The server closed the connection unexpectedly.",
+    "Priečinok na serveri %s sa nedá načítať": "Cannot load the folder on the server %s", "Skúsiť znova": "Try Again",
+    "Zrušiť všetky (%d)…": "Cancel All (%d)…", "Zrušiť všetky prenosy (%d)?": "Cancel all transfers (%d)?", "Zrušiť všetky": "Cancel All", "Nechať bežať": "Keep Running",
+    "Už prenesené súbory ostanú na mieste. Keď ten istý prenos spustíte znova, rsync preskočí hotové súbory a naviaže tam, kde skončil.":
+        "Files already transferred stay in place. When you start the same transfer again, rsync skips the finished files and picks up where it left off.",
     "Súbor sa nepodarilo uložiť do „%s“.": "The file could not be saved to “%s”.",
     "Konvertovať obrázok…": "Convert Image…", "Konvertovať obrázok": "Convert Image",
     "Konvertovať %d obrázkov": "Convert %d Images", "Vytvoriť PDF z %d súborov": "Create PDF from %d Files",
@@ -1394,6 +1408,28 @@ def rotate_images(paths: list[str], degrees: int) -> list[str]:
         elif not image.save(path):
             raise RuntimeError(T("„%s“ sa nepodarilo previesť.") % os.path.basename(path))
     return paths
+
+
+def connection_hint(message: str) -> str:
+    """Bežné chyby ssh po ľudsky; prázdne, keď správa nie je o spojení ani prihlásení (napr. chýbajúci priečinok)."""
+    m = message.lower()
+    if "host key verification failed" in m or "remote host identification has changed" in m:
+        return T("Kľúč servera sa nezhoduje s tým, ktorý si ssh zapamätalo. Ak ste server nepreinštalovali ani nemenili, môže ísť o podvrhnutý server – nepripájajte sa, kým to neoveríte.")
+    if "timed out" in m:
+        return T("Server neodpovedá – vypršal čas na spojenie. Skontrolujte, či je zapnutý a dostupný v tejto sieti (alebo cez VPN) a či sedí adresa a port.")
+    if "connection refused" in m:
+        return T("Server odmietol spojenie – na tomto porte nebeží SSH alebo ho blokuje firewall.")
+    if "no route to host" in m or "network is unreachable" in m:
+        return T("Server nie je v sieti dosiahnuteľný – skontrolujte pripojenie k sieti alebo VPN.")
+    if any(k in m for k in ("could not resolve hostname", "name or service not known", "nodename nor servname")):
+        return T("Názov servera sa nedá nájsť – skontrolujte, či je napísaný správne.")
+    # ssh pri zlom prihlásení vypíše spôsoby v zátvorke; „Permission denied (13)“ je zákaz na priečinok, nie prihlásenie.
+    if re.search(r"permission denied \((publickey|password|keyboard-interactive|gssapi|hostbased)", m) \
+            or "permission denied, please" in m or "too many authentication failures" in m:
+        return T("Server odmietol prihlásenie – skontrolujte meno, heslo alebo kľúč.")
+    if any(k in m for k in ("connection closed", "connection reset", "broken pipe")):
+        return T("Server spojenie nečakane ukončil.")
+    return ""
 
 
 PACK_FORMATS = ("zip", "7z", "tar.gz")  # ZIP prvý: rozbalí ho každý systém bez ďalších programov
@@ -4294,7 +4330,7 @@ class Transfers(QWidget):
         self.pause_button = QPushButton(T("Pozastaviť"))
         self.pause_button.clicked.connect(lambda: self.toggle_pause())
         self.cancel_button = QPushButton(T("Zrušiť prenos"))
-        self.cancel_button.clicked.connect(lambda: self.cancel())
+        self.cancel_button.clicked.connect(lambda: self.cancel_clicked())
         self.window_button = QPushButton(T("Prenosy…"))
         self.window_button.setToolTip(T("Okno so zoznamom prenosov"))
         for button in (self.pause_button, self.cancel_button, self.window_button):
@@ -4342,6 +4378,8 @@ class Transfers(QWidget):
         job = self.current
         self.pause_button.setVisible(self.busy)
         self.cancel_button.setVisible(self.busy)
+        # Pri viacerých prenosoch tlačidlo otvára zoznam – šípka napovie, že sa vyberá.
+        self.cancel_button.setText(T("Zrušiť prenos") + (" ▾" if len(self.cancellable()) > 1 else ""))
         self.pause_button.setText(T("Pokračovať") if job and job.state == "paused" else T("Pozastaviť"))
 
     def _summary(self) -> None:
@@ -4369,6 +4407,7 @@ class Transfers(QWidget):
         if self.active and Prefs.flag("queueTransfers"):
             self.queue.append(job)
             self._summary()
+            self.update_buttons()
         else:
             self.start(job)
         self.changed.emit()
@@ -4529,6 +4568,7 @@ class Transfers(QWidget):
             self.queue.remove(job)
             job.state, job.text = "cancelled", T("zrušené")
             self._summary()
+            self.update_buttons()
             self.changed.emit()
         elif job.process and job.process.processId():
             job.cancelling = True
@@ -4536,6 +4576,37 @@ class Transfers(QWidget):
                 job.process.write(b"cancel\n")
             else:
                 os.kill(job.process.processId(), signal.SIGTERM)
+
+    def cancellable(self) -> list[Job]:
+        """Bežiace, pozastavené aj čakajúce prenosy v poradí, v akom boli spustené."""
+        return [j for j in self.jobs if j in self.active or j in self.queue]
+
+    def cancel_clicked(self) -> None:
+        """Viac prenosov naraz (každé F5/F6 je samostatný prenos): vyberie sa, ktorý zrušiť, ostatné bežia ďalej."""
+        jobs = self.cancellable()
+        if len(jobs) <= 1:
+            self.cancel()
+            return
+        menu = QMenu(self)
+        for i, job in enumerate(jobs, 1):
+            text = job.text or (T("čaká vo fronte") if job in self.queue else "")
+            menu.addAction(f"{i}. {job.title}" + (f"   —   {text}" if text else "")).triggered.connect(
+                lambda _=False, j=job: self.cancel(j))
+        menu.addSeparator()
+        menu.addAction(T("Zrušiť všetky (%d)…") % len(jobs)).triggered.connect(lambda _=False: self.confirm_cancel_all())
+        menu.exec(self.cancel_button.mapToGlobal(self.cancel_button.rect().topLeft()) - QPoint(0, menu.sizeHint().height()))
+
+    def confirm_cancel_all(self) -> None:
+        jobs = self.cancellable()
+        if not jobs:
+            return
+        box = QMessageBox(QMessageBox.Icon.Question, "Rsync Commander", T("Zrušiť všetky prenosy (%d)?") % len(jobs), parent=self)
+        box.setInformativeText(T("Už prenesené súbory ostanú na mieste. Keď ten istý prenos spustíte znova, rsync preskočí hotové súbory a naviaže tam, kde skončil."))
+        stop = box.addButton(T("Zrušiť všetky"), QMessageBox.ButtonRole.DestructiveRole)
+        box.addButton(T("Nechať bežať"), QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() is stop:
+            self.cancel_all()
 
     def remove(self, job: Job) -> None:
         if job.state in ("succeeded", "failed", "cancelled") and job in self.jobs:
@@ -6333,8 +6404,7 @@ class MainWindow(QMainWindow):
             pane.loadFinished.connect(lambda p=pane: self._connecting(p, done=True))
             pane.transferRequested.connect(lambda sources, destination, move: self.transfer(
                 "move" if move else "copy", sources=sources, destination=destination))
-            pane.connectFailed.connect(lambda path, message: self.warn(
-                T("Nepodarilo sa pripojiť k serveru %s") % split_remote(path)[0], message))
+            pane.connectFailed.connect(lambda path, message, p=pane: self.server_problem(p, path, message))
 
         panes = QSplitter(Qt.Orientation.Horizontal)
         panes.addWidget(self.left)
@@ -7220,6 +7290,21 @@ class MainWindow(QMainWindow):
     def open_help(self) -> None:
         QDesktopServices.openUrl(QUrl("https://github.com/Lacike007/rsync-commander/blob/main/docs/HOWTO"
                                       + (".sk" if SLOVAK else "") + ".md"))
+
+    def server_problem(self, pane: "Pane", path: str, message: str) -> None:
+        """Server sa neozval alebo výpis zlyhal: okno s dôvodom po ľudsky a „Skúsiť znova“."""
+        host = split_remote(path)[0]
+        hint = connection_hint(message)
+        box = QMessageBox(QMessageBox.Icon.Warning, "Rsync Commander",
+                          T("Nepodarilo sa pripojiť k serveru %s") % host if hint else T("Priečinok na serveri %s sa nedá načítať") % host,
+                          parent=self)
+        box.setInformativeText((hint + "\n\n" if hint else "") + message)
+        retry = box.addButton(T("Skúsiť znova"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(T("Zavrieť"), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(retry)
+        box.exec()
+        if box.clickedButton() is retry:
+            pane.navigate(path)
 
     def warn(self, title: str, text: str = "") -> None:
         QMessageBox.warning(self, title, text)

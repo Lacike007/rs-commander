@@ -898,6 +898,7 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
                 self.loading = false
                 self.allEntries = list ?? []
                 self.loadError = failure
+                if list == nil, let failure { self.showServerProblem(location, failure) }
                 self.sortEntries()
                 self.table.reloadData()
                 self.select(names: self.pendingSelection)
@@ -1153,6 +1154,55 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
                     self.refreshSizes()
                 }
             }
+        }
+    }
+
+    /// Bežné chyby ssh po ľudsky; nil, keď správa nie je o spojení ani prihlásení (napr. chýbajúci priečinok).
+    static func connectionHint(_ message: String) -> String? {
+        let m = message.lowercased()
+        if m.contains("host key verification failed") || m.contains("remote host identification has changed") {
+            return L("Kľúč servera sa nezhoduje s tým, ktorý si ssh zapamätalo. Ak ste server nepreinštalovali ani nemenili, môže ísť o podvrhnutý server – nepripájajte sa, kým to neoveríte.")
+        }
+        if m.contains("timed out") {
+            return L("Server neodpovedá – vypršal čas na spojenie. Skontrolujte, či je zapnutý a dostupný v tejto sieti (alebo cez VPN) a či sedí adresa a port.")
+        }
+        if m.contains("connection refused") {
+            return L("Server odmietol spojenie – na tomto porte nebeží SSH alebo ho blokuje firewall.")
+        }
+        if m.contains("no route to host") || m.contains("network is unreachable") {
+            return L("Server nie je v sieti dosiahnuteľný – skontrolujte pripojenie k sieti alebo VPN.")
+        }
+        if m.contains("could not resolve hostname") || m.contains("name or service not known") || m.contains("nodename nor servname") {
+            return L("Názov servera sa nedá nájsť – skontrolujte, či je napísaný správne.")
+        }
+        // ssh pri zlom prihlásení vypíše spôsoby v zátvorke; „Permission denied (13)“ je zákaz na priečinok, nie prihlásenie.
+        let logins = ["publickey", "password", "keyboard-interactive", "gssapi", "hostbased"]
+        if logins.contains(where: { m.contains("permission denied (" + $0) })
+            || m.contains("permission denied, please") || m.contains("too many authentication failures") {
+            return L("Server odmietol prihlásenie – skontrolujte meno, heslo alebo kľúč.")
+        }
+        if m.contains("connection closed") || m.contains("connection reset") || m.contains("broken pipe") {
+            return L("Server spojenie nečakane ukončil.")
+        }
+        return nil
+    }
+
+    /// Server sa neozval alebo výpis zlyhal: okno s dôvodom a „Skúsiť znova“, nie len riadok pod panelom.
+    /// Keď už nad oknom visí iné hlásenie, ďalšie sa nepridáva (riadok pod panelom chybu ukazuje aj tak).
+    private func showServerProblem(_ location: RemoteLocation, _ failure: String) {
+        guard let window, window.attachedSheet == nil else { return }
+        let hint = Self.connectionHint(failure)
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = hint != nil ? L("Nepodarilo sa pripojiť k serveru \(location.host)")
+            : L("Priečinok na serveri \(location.host) sa nedá načítať")
+        alert.informativeText = (hint.map { $0 + "\n\n" } ?? "") + failure
+        alert.addButton(withTitle: L("Skúsiť znova"))
+        alert.addButton(withTitle: L("Zavrieť"))
+        let shown = path
+        alert.beginKeyedSheet(for: window) { [weak self] response in
+            guard let self, response == .alertFirstButtonReturn, self.path == shown else { return }
+            self.reload()
         }
     }
 
