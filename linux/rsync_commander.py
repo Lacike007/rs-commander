@@ -937,6 +937,9 @@ EN = {
     "Presunúť %s položiek do koša?": "Move %s items to the Trash?",
     "Uvoľní sa približne %s, keď kôš vyprázdnite. Z koša ich ešte môžete vrátiť.": "About %s is freed once you empty the Trash. You can still restore them from the Trash.",
     "Do koša sa nepodarilo presunúť: %s": "Could not move to the Trash: %s",
+    "odkaz na iný súbor": "a link to another file",
+    "Odoslať obsah %s položiek do %s?": "Send the content of %s items to %s?",
+    "AI prečíta textové súbory (do 200 kB), obrázky (zmenšené) a PDF a navrhne názvy. Priečinky, odkazy a iné súbory sa neodošlú. Nič sa nepremenuje, kým to nepotvrdíte.": "The AI reads text files (up to 200 kB), images (scaled down) and PDFs and suggests names. Folders, links and other files are not sent. Nothing is renamed until you confirm.",
 }
 
 
@@ -1945,7 +1948,7 @@ def ocr_images(pngs: list[str]) -> list[str]:
             script = os.path.join(folder, "ocr.ps1")
             Path(listing).write_text("\n".join(pngs) + "\n", encoding="utf-8-sig")
             Path(script).write_text(WINDOWS_OCR_SCRIPT, encoding="utf-8-sig")
-            done = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, listing],
+            done = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, listing],
                                   capture_output=True, timeout=600, **NO_WINDOW)
         output = done.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
         if done.returncode == 3:
@@ -6125,6 +6128,7 @@ class MultiRenameDialog(QDialog):
         self.ai_names: dict[int, str] = {}
         self.ai_running = False
         self.ai_cancelled = False
+        self.ai_confirmed = False
         self.wants_api_settings = False
         self.setWindowTitle(T("Hromadné premenovanie (%d)") % len(names))
         self.ai_batch.connect(self._ai_batch_done)
@@ -6212,6 +6216,7 @@ class MultiRenameDialog(QDialog):
             self.table.setItem(row, 1, QTableWidgetItem())
 
         self.status = QLabel()
+        self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setStyleSheet("color: palette(placeholder-text)")
         cancel = QPushButton(T("Zrušiť"))
         cancel.setAutoDefault(False)
@@ -6337,6 +6342,16 @@ class MultiRenameDialog(QDialog):
         if self.ai_running:
             self.ai_cancelled = True
             return
+        if not self.ai_confirmed:
+            box = QMessageBox(QMessageBox.Icon.Question, "Rsync Commander",
+                              T("Odoslať obsah %s položiek do %s?") % (len(self.names), AIAPI.endpoint_host(AIAPI.provider())), parent=self)
+            box.setInformativeText(T("AI prečíta textové súbory (do 200 kB), obrázky (zmenšené) a PDF a navrhne názvy. Priečinky, odkazy a iné súbory sa neodošlú. Nič sa nepremenuje, kým to nepotvrdíte."))
+            go = box.addButton(T("Odoslať"), QMessageBox.ButtonRole.AcceptRole)
+            box.addButton(T("Zrušiť"), QMessageBox.ButtonRole.RejectRole)
+            box.exec()
+            if box.clickedButton() is not go:
+                return
+            self.ai_confirmed = True
         self.ai_running, self.ai_cancelled = True, False
         self.ai_button.setText(T("Zastaviť"))
         provider, hint = AIAPI.provider(), self.ai_hint.text().strip()
@@ -6364,6 +6379,9 @@ class MultiRenameDialog(QDialog):
                     return
                 except RuntimeError:
                     return  # okno je zavreté
+                except Exception as error:  # noqa: BLE001 – tlačidlo nesmie ostať na „Zastaviť“
+                    self.ai_batch.emit(number, False, str(error))
+                    return
             try:
                 self.ai_batch.emit(len(batches), True, None)
             except RuntimeError:
@@ -7320,6 +7338,7 @@ class AskAIDialog(QDialog):
         self.inline_box.setVisible(self.inline is not None)
         self.inline_box.toggled.connect(self.update_hint)
         self.hint = QLabel("")
+        self.hint.setTextFormat(Qt.TextFormat.PlainText)
         self.hint.setWordWrap(True)
         self.hint.setStyleSheet("color: palette(placeholder-text)")
         settings = QPushButton(T("Nastavenia AI…"))
@@ -7624,13 +7643,24 @@ class AIAPI:
             return True
         if scheme != "http":
             return False
-        if host in ("localhost", "::1") or host.endswith(".local") or host.startswith("127."):
-            return True
-        numbers = host.split(".")
-        if len(numbers) != 4 or not all(n.isdigit() for n in numbers):
+        # Meno počítača v miestnej sieti (jedno slovo + .local) alebo IP adresa zapísaná číslami – nie meno,
+        # ktoré sa len začína ako IP (127.evil.com, 10.0.0.1.nip.io). Spätná lomka: urllib by vzal iný server.
+        if "\\" in text or "@" in parts.netloc:
             return False
-        a, b = int(numbers[0]), int(numbers[1])
-        return a == 10 or (a == 192 and b == 168) or (a == 172 and 16 <= b <= 31)
+        if host in ("localhost", "::1"):
+            return True
+        labels = host.split(".")
+        if len(labels) == 2 and labels[1] == "local" and labels[0]:
+            return True
+        if len(labels) != 4 or not all(n.isdigit() and n.isascii() for n in labels):
+            return False
+        import ipaddress
+        try:
+            address = ipaddress.IPv4Address(host)
+        except ValueError:
+            return False
+        a, b = address.packed[0], address.packed[1]
+        return a == 127 or a == 10 or (a == 192 and b == 168) or (a == 172 and 16 <= b <= 31)
 
     @staticmethod
     def endpoint_host(provider: str) -> str:
@@ -7661,7 +7691,10 @@ class AIAPI:
         result, total = [], 0
         for path in paths:
             ext = os.path.splitext(path)[1].lower()
-            if not os.path.isfile(path):
+            # Odkaz sa nenasleduje: v cudzom priečinku by „poznámka.txt“ mohla mieriť na kľúč či heslá.
+            if os.path.islink(path):
+                item = (path, "skipped", T("odkaz na iný súbor"))
+            elif not os.path.isfile(path):
                 item = (path, "skipped", T("nie je súbor"))
             elif is_image(path):
                 data = AIAPI.image_data(path)
@@ -7801,6 +7834,13 @@ class AIAPI:
             raise AIAPI.Failure(f"HTTP {status}: {message}")
         if not isinstance(answer, dict):
             raise AIAPI.Failure(T("Odpoveď servera sa nedá prečítať."))
+        try:
+            return AIAPI._answer_text(provider, answer)
+        except (AttributeError, TypeError, IndexError, KeyError):
+            raise AIAPI.Failure(T("Odpoveď servera sa nedá prečítať.")) from None
+
+    @staticmethod
+    def _answer_text(provider: str, answer: dict) -> str:
         truncated = False
         if provider == "anthropic":
             if answer.get("stop_reason") == "refusal":
@@ -7967,12 +8007,14 @@ class AIAnswerDialog(QDialog):
         provider = AIAPI.provider()
         heading = QLabel(question or T("(bez otázky)"))
         heading.setWordWrap(True)
+        heading.setTextFormat(Qt.TextFormat.PlainText)
         font = heading.font()
         font.setBold(True)
         heading.setFont(font)
         info = QLabel(f"{AIAPI.short(provider)} · {AIAPI.model(provider)} · " + (
             AIAPI.summary(items, provider) if sent is None else T("Odošle sa len text chyby do %s.") % AIAPI.endpoint_host(provider)))
         info.setWordWrap(True)
+        info.setTextFormat(Qt.TextFormat.PlainText)
         info.setStyleSheet("color: palette(placeholder-text)")
         self.answer = QPlainTextEdit()
         self.answer.setReadOnly(True)
@@ -7980,6 +8022,7 @@ class AIAnswerDialog(QDialog):
             self.answer.setPlainText(T("Odoslané:") + "\n\n" + sent)
             self.answer.setStyleSheet("color: palette(placeholder-text)")
         self.status = QLabel()
+        self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setStyleSheet("color: palette(placeholder-text)")
         self.stop_button = QPushButton(T("Zastaviť"))
         self.stop_button.clicked.connect(self._stop)
@@ -8115,6 +8158,7 @@ class AIAPISettingsTab(QWidget):
         test_row.addStretch(1)
         self.status = QLabel()
         self.status.setWordWrap(True)
+        self.status.setTextFormat(Qt.TextFormat.PlainText)
         form = QFormLayout()
         form.addRow(T("Služba:"), self.provider_box)
         form.addRow(self.base_label, self.base)
@@ -8507,7 +8551,7 @@ class SpaceUsage:
         """Príkaz pre shell (Linux, macOS, server): pre každú položku riadok „kB<TAB>D|F<TAB>názov“. Názvy s novým
         riadkom sa vynechajú – inak by sa nimi dal podvrhnúť riadok (napr. s názvom „..“) a Do koša by mierilo inam."""
         quoted = shlex.quote(folder or ".")
-        return (f"cd -- {quoted} || exit 1; nl='\n'; for f in * .[!.]* ..?*; do "
+        return (f"cd -- {quoted} || exit 1; nl=$(printf '\\n_'); nl=${{nl%_}}; for f in * .[!.]* ..?*; do "
                 'case $f in *"$nl"*) continue;; esac; { [ -e "$f" ] || [ -L "$f" ]; } || continue; '
                 't=F; [ -d "$f" ] && [ ! -L "$f" ] && t=D; s=$(du -sk -x -- "$f" 2>/dev/null | cut -f1); '
                 "printf '%s\\t%s\\t%s\\n' \"${s:-0}\" \"$t\" \"$f\"; done")
@@ -8596,6 +8640,7 @@ class SpaceDialog(QDialog):
         font.setBold(True)
         title.setFont(font)
         self.place = QLabel()
+        self.place.setTextFormat(Qt.TextFormat.PlainText)
         self.place.setStyleSheet("color: palette(placeholder-text)")
         self.table = QTableWidget(0, 3)
         self.table.setHorizontalHeaderLabels([T("Názov"), T("Veľkosť"), ""])
@@ -8611,6 +8656,7 @@ class SpaceDialog(QDialog):
         self.table.itemSelectionChanged.connect(self.update_buttons)
         self.table.itemDoubleClicked.connect(lambda _item: self.open_item())
         self.status = QLabel()
+        self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.up_button = QPushButton(T("Hore"))
         self.up_button.clicked.connect(self.go_up)
         self.show_button = QPushButton(T("Ukázať v paneli"))

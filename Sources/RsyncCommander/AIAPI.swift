@@ -95,10 +95,16 @@ enum AIAPI {
         guard let url = URL(string: text), let scheme = url.scheme?.lowercased(), let host = url.host?.lowercased() else { return false }
         if scheme == "https" { return true }
         guard scheme == "http" else { return false }
-        if host == "localhost" || host == "::1" || host.hasSuffix(".local") || host.hasPrefix("127.") { return true }
-        let parts = host.split(separator: ".").compactMap { Int($0) }
-        guard parts.count == 4 else { return false }
-        return parts[0] == 10 || (parts[0] == 192 && parts[1] == 168) || (parts[0] == 172 && (16...31).contains(parts[1]))
+        // Meno počítača v miestnej sieti (jedno slovo + .local) alebo IP adresa zapísaná číslami – nie meno,
+        // ktoré sa len začína ako IP (127.evil.com, 10.0.0.1.nip.io).
+        if host == "localhost" || host == "::1" { return true }
+        let labels = host.split(separator: ".", omittingEmptySubsequences: false)
+        if labels.count == 2, labels[1] == "local", !labels[0].isEmpty { return true }
+        var address = in_addr()
+        guard labels.count == 4, labels.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isNumber) }),
+              inet_pton(AF_INET, host, &address) == 1 else { return false }
+        let parts = labels.compactMap { Int($0) }
+        return parts[0] == 127 || parts[0] == 10 || (parts[0] == 192 && parts[1] == 168) || (parts[0] == 172 && (16...31).contains(parts[1]))
     }
 
     /// Kam sa odosiela (len server, do okien).
@@ -160,7 +166,10 @@ enum AIAPI {
             let type = UTType(filenameExtension: (path as NSString).pathExtension.lowercased())
             let content: Content
             var isDirectory: ObjCBool = false
-            if !FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) || isDirectory.boolValue {
+            // Odkaz sa nenasleduje: v cudzom priečinku by „poznámka.txt“ mohla mieriť na kľúč či heslá.
+            if (try? FileManager.default.attributesOfItem(atPath: path)[.type] as? FileAttributeType) == .typeSymbolicLink {
+                content = .skipped(L("odkaz na iný súbor"))
+            } else if !FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) || isDirectory.boolValue {
                 content = .skipped(L("nie je súbor"))
             } else if let type, type.conforms(to: .image) {
                 content = imageData(path).map { .image($0) } ?? .skipped(L("obrázok sa nedá prečítať"))

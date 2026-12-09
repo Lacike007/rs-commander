@@ -1025,4 +1025,7 @@ EN = {
 "Presunúť „%@“ do koša?": "Move “%@” to the Trash?",
 "Presunúť %@ položiek do koša?": "Move %@ items to the Trash?",
 "Uvoľní sa približne %@, keď kôš vyprázdnite. Z koša ich ešte môžete vrátiť.": "About %@ is freed once you empty the Trash. You can still restore them from the Trash.",
+"odkaz na iný súbor": "a link to another file",
+"Odoslať obsah %@ položiek do %@?": "Send the content of %@ items to %@?",
+"AI prečíta textové súbory (do 200 kB), obrázky (zmenšené) a PDF a navrhne názvy. Priečinky, odkazy a iné súbory sa neodošlú. Nič sa nepremenuje, kým to nepotvrdíte.": "The AI reads text files (up to 200 kB), images (scaled down) and PDFs and suggests names. Folders, links and other files are not sent. Nothing is renamed until you confirm.",
 }

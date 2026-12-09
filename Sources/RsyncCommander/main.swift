@@ -423,8 +423,15 @@ if CommandLine.arguments.contains("--tools-selftest") {
           ["https://api.openai.com/v1/chat/completions", "Bearer k",
            "https://generativelanguage.googleapis.com/v1beta/models/gemini-x:generateContent", "g"], "AI API: OpenAI a Gemini")
     check(["https://x.example/v1", "http://localhost:11434/v1", "http://192.168.1.5:11434", "http://10.0.0.2", "http://example.com/v1",
-           "http://172.40.0.1", "ftp://localhost"].map { AIAPI.baseAllowed($0) ? "ano" : "nie" },
-          ["ano", "ano", "ano", "ano", "nie", "nie", "nie"], "AI API: adresa vlastného servera")
+           "http://172.40.0.1", "ftp://localhost", "http://127.0.0.1:8080", "http://mac-mini.local:11434", "http://127.evil.com",
+           "http://127.0.0.1.nip.io", "http://10.0.0.1.evil.com", "http://10.evil.0.0.1.com", "http://a.b.local",
+           "http://127.0.0.1@evil.com", "http://[::1]:11434"].map { AIAPI.baseAllowed($0) ? "ano" : "nie" },
+          ["ano", "ano", "ano", "ano", "nie", "nie", "nie", "ano", "ano", "nie", "nie", "nie", "nie", "nie", "nie", "ano"],
+          "AI API: adresa vlastného servera")
+    let linkFile = textFile.deletingLastPathComponent().appendingPathComponent("rsc-selftest-\(Platform.pid)-odkaz.txt")
+    try? FileManager.default.createSymbolicLink(at: linkFile, withDestinationURL: textFile)
+    check(AIAPI.attachments([linkFile.path], provider: .anthropic).map { $0.sent ? "ano" : "nie" }, ["nie"], "AI API: odkaz sa nenasleduje")
+    try? FileManager.default.removeItem(at: linkFile)
     func parsed(_ provider: AIAPI.Provider, _ status: Int, _ json: String) -> String {
         do { return try AIAPI.parse(provider: provider, status: status, data: Data(json.utf8)) } catch { return "chyba" }
     }
@@ -627,7 +634,9 @@ if CommandLine.arguments.contains("--shell-list-selftest") {
 #if canImport(AppKit)
 if let flag = CommandLine.arguments.firstIndex(of: "--ai-api-selftest"), flag + 1 < CommandLine.arguments.count {
     let base = CommandLine.arguments[flag + 1]
+    // Skutočné nastavenia AI sa po teste vrátia (test beží aj na počítači, kde ich niekto používa).
     let keys = ["aiApiBaseURL", "aiApiProvider", "aiApiModel.custom", "aiApiEnabled"]
+    let saved = keys.map { UserDefaults.standard.object(forKey: $0) }
     AIAPI.customBase = base + "/v1"
     AIAPI.provider = .custom
     AIAPI.setModel("a-model", for: .custom)
@@ -671,7 +680,9 @@ if let flag = CommandLine.arguments.firstIndex(of: "--ai-api-selftest"), flag + 
         }
     }
     try? FileManager.default.removeItem(at: file)
-    keys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
+    for (key, value) in zip(keys, saved) {
+        if let value { UserDefaults.standard.set(value, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
+    }
     print(failed == 0 ? "all passed" : "\(failed) failed")
     exit(failed == 0 ? 0 : 1)
 }

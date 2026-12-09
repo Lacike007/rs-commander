@@ -1562,8 +1562,15 @@ check(openai_url == "https://api.openai.com/v1/chat/completions" and openai_head
       and gemini_url == "https://generativelanguage.googleapis.com/v1beta/models/gemini-x:generateContent" and gemini_headers["x-goog-api-key"] == "g",
       "AI API: OpenAI a Gemini")
 check([rc.AIAPI.base_allowed(u) for u in ("https://x.example/v1", "http://localhost:11434/v1", "http://192.168.1.5:11434", "http://10.0.0.2",
-                                           "http://example.com/v1", "http://172.40.0.1", "ftp://localhost")]
-      == [True, True, True, True, False, False, False], "AI API: adresa vlastného servera")
+                                           "http://example.com/v1", "http://172.40.0.1", "ftp://localhost", "http://127.0.0.1:8080",
+                                           "http://mac-mini.local:11434", "http://127.evil.com", "http://127.0.0.1.nip.io",
+                                           "http://10.0.0.1.evil.com", "http://a.b.local", "http://127.0.0.1@evil.com",
+                                           "http://evil.com\\@127.0.0.1", "http://[::1]:11434")]
+      == [True, True, True, True, False, False, False, True, True, False, False, False, False, False, False, True],
+      f"AI API: adresa vlastného servera")
+if not WIN:
+    os.symlink(note_path, str(ai_dir / "odkaz.txt"))
+    check([i[1] for i in rc.AIAPI.attachments([str(ai_dir / "odkaz.txt")], "anthropic")] == ["skipped"], "AI API: odkaz sa nenasleduje")
 
 
 def parsed(provider, status, data):
@@ -1653,6 +1660,7 @@ check(explained.answer.toPlainText() == "Odpoveď zo servera" and "code 23" in a
       and len(api_requests[-1]["messages"][-1]["content"]) == 1, "AI API: vysvetlenie chyby (len text chyby)")
 explained.close()
 rename_dialog = rc.MultiRenameDialog(window, str(ai_dir), ["poznamka.txt", "obr.bin"], ["poznamka.txt", "obr.bin"])
+rename_dialog.ai_confirmed = True  # potvrdenie „Odoslať obsah … do …?“ test preskočí
 rename_dialog.ai_suggest()
 wait(lambda: not rename_dialog.ai_running, 15)
 check(rename_dialog.results == ["Poznámka o obsahu.txt", "obr.bin"] and rename_dialog.rename_button.isEnabled(),

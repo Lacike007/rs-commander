@@ -71,6 +71,7 @@ final class MultiRenameController: NSObject, NSTableViewDataSource, NSTableViewD
     private let aiSpinner = NSProgressIndicator()
     private var aiTask: URLSessionDataTask?
     private var aiCancelled = false
+    private var aiConfirmed = false
 
     /// Volá sa po premenovaní s novými názvami (na označenie v paneli) a prípadnou chybou.
     var onDone: ((Set<String>, String?) -> Void)?
@@ -414,6 +415,20 @@ final class MultiRenameController: NSObject, NSTableViewDataSource, NSTableViewD
         if !aiSpinner.isHidden {
             aiCancelled = true
             aiTask?.cancel()
+            return
+        }
+        // Pred prvým odoslaním v tomto okne povedať, čo a kam pôjde.
+        if !aiConfirmed {
+            let alert = NSAlert()
+            alert.messageText = L("Odoslať obsah \(names.count) položiek do \(AIAPI.endpointHost(AIAPI.provider))?")
+            alert.informativeText = L("AI prečíta textové súbory (do 200 kB), obrázky (zmenšené) a PDF a navrhne názvy. Priečinky, odkazy a iné súbory sa neodošlú. Nič sa nepremenuje, kým to nepotvrdíte.")
+            alert.addButton(withTitle: L("Odoslať"))
+            alert.addButton(withTitle: L("Zrušiť"))
+            alert.beginSheetModal(for: panel) { [weak self] response in
+                guard let self, response == .alertFirstButtonReturn else { return }
+                self.aiConfirmed = true
+                self.aiTapped()
+            }
             return
         }
         aiCancelled = false

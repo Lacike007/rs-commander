@@ -15,10 +15,10 @@ enum SpaceUsage {
     /// (napr. s názvom „..“) a Presunúť do koša by mierilo inam. -x: nejde do iných diskov pripojených vnútri.
     static func command(_ folder: String) -> String {
         let quoted = SSH.quote(folder.isEmpty ? "." : folder)
-        return L("cd -- \(quoted) || exit 1; nl='\n'; for f in * .[!.]* ..?*; do ")
-            + L("case $f in *\"$nl\"*) continue;; esac; { [ -e \"$f\" ] || [ -L \"$f\" ]; } || continue; ")
-            + L("t=F; [ -d \"$f\" ] && [ ! -L \"$f\" ] && t=D; s=$(du -sk -x -- \"$f\" 2>/dev/null | cut -f1); ")
-            + L("printf '%s\\t%s\\t%s\\n' \"${s:-0}\" \"$t\" \"$f\"; done")
+        return "cd -- \(quoted) || exit 1; nl=$(printf '\\n_'); nl=${nl%_}; for f in * .[!.]* ..?*; do "
+            + "case $f in *\"$nl\"*) continue;; esac; { [ -e \"$f\" ] || [ -L \"$f\" ]; } || continue; "
+            + "t=F; [ -d \"$f\" ] && [ ! -L \"$f\" ] && t=D; s=$(du -sk -x -- \"$f\" 2>/dev/null | cut -f1); "
+            + "printf '%s\\t%s\\t%s\\n' \"${s:-0}\" \"$t\" \"$f\"; done"
     }
 
     /// Položky z výstupu príkazu `command`: (celkom, položky od najväčšej). Názov musí byť obyčajná položka priečinka.
