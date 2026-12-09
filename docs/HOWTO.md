@@ -27,6 +27,7 @@ Step-by-step recipes for common tasks.
 - [Tabs, history, filter and folder sizes](#tabs-history-filter-and-folder-sizes)
 - [Find files](#find-files)
 - [Checksums (SHA-256, MD5 …) and VirusTotal](#checksums-sha-256-md5--and-virustotal)
+- [AI: Claude, ChatGPT, Gemini and an AI agent](#ai-claude-chatgpt-gemini-and-an-ai-agent)
 - [Open an archive like a folder](#open-an-archive-like-a-folder)
 - [Helper tools](#helper-tools)
 - [Rename several items at once](#rename-several-items-at-once)
@@ -524,6 +525,33 @@ and choose **Checksums…** from the right-click menu (or **Tools → Checksums�
 - **Look Up on VirusTotal** opens the scan result for the file's checksum in the browser. The
   file itself is not uploaded – if VirusTotal does not know it yet, the page says so.
 - On a server the checksums are computed there over SSH (`sha256sum`, `md5sum` …); nothing is downloaded.
+
+## AI: Claude, ChatGPT, Gemini and an AI agent
+
+You can hand files to the AI you already use. No key and no setup – the app opens the service
+in your browser and you decide what gets sent. The app itself sends nothing anywhere.
+
+1. Select files → right-click → **AI → Ask AI…** (or **Tools → Ask AI…**, `⌥⌘J`, `Ctrl+Alt+J`
+   on Linux and Windows).
+2. Pick the service (Claude, ChatGPT, Gemini) and a **ready-made question** – summary,
+   translation, proofreading, describe a picture, explain code, data into a table, better file
+   names – or write your own.
+3. **Open Claude** opens the service with the question filled in. The files are on the clipboard:
+   paste them in the AI window (`⌘V` / `Ctrl+V`) or drag them there from the pane. Short text
+   files (up to 6,000 characters together) can go right into the question.
+
+Gemini cannot take a question from a link, so the app puts it on the clipboard and you drag the
+files. On the Mac (and Windows) Claude can open in the Claude app instead of the browser.
+
+An **AI agent** (Claude Code, Gemini CLI or Codex) works with the files in the folder directly –
+it can read, edit, rename or sort them and asks before doing anything. Right-click → **AI → Open
+AI Agent in This Folder** starts it in Terminal in the pane's folder. Install it once, e.g.
+[Claude Code](https://code.claude.com/docs/en/quickstart).
+
+Everything is set in **Settings → AI**: the default service, a custom address (e.g. a company
+ChatGPT), which agent to start (the tab shows whether it is installed and links to its guide) and
+whether AI appears in the right-click menu. Whatever you put into an AI is processed by that
+service under its terms – send sensitive and company files only where you are allowed to.
 
 ## Open an archive like a folder
 

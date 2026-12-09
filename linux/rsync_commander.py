@@ -51,7 +51,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QBoxLayout, QChe
                                QDoubleSpinBox, QFileDialog, QFileIconProvider, QFormLayout, QHBoxLayout, QHeaderView,
                                QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu,
                                QMessageBox, QPlainTextEdit, QProgressBar, QProgressDialog, QPushButton, QSplitter, QStyle, QTableView,
-                               QSystemTrayIcon, QTableWidget, QTableWidgetItem, QTabBar, QToolButton, QVBoxLayout, QWidget)
+                               QSystemTrayIcon, QTableWidget, QTableWidgetItem, QTabBar, QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
 VERSION = "2.7.6"
 ON_WINDOWS = sys.platform == "win32"
@@ -588,6 +588,52 @@ EN = {
     "Rsync Commander %s je nainštalovaný": "Rsync Commander %s Is Installed",
     "Nová verzia sa použije po opätovnom spustení.": "The new version is used after a restart.",
     "Spustiť znova": "Restart",
+    "%d súborov: %s%s": "%d files: %s%s",
+    "%s nevie prevziať otázku z odkazu.": "%s cannot take a question from a link.",
+    "%s nie je nainštalovaný. Návod: %s": "%s is not installed. How to install: %s",
+    "AI agent pracuje priamo so súbormi v priečinku: vie ich čítať, upravovať, premenovať či triediť – na všetko sa najprv opýta. Spustí sa v Termináli cez pravý klik → AI → Otvoriť AI agenta v tomto priečinku (alebo Nástroje → Otvoriť AI agenta v tomto priečinku). Inštaluje sa raz podľa návodu na odkaze; Claude Code vyžaduje predplatné Claude alebo účet API.": "An AI agent works with the files in the folder directly: it can read, edit, rename or sort them – and asks before doing anything. It starts in Terminal via right-click → AI → Open AI Agent in This Folder (or Tools → Open AI Agent in This Folder). Install it once following the link; Claude Code needs a Claude subscription or an API account.",
+    "AI agent v Termináli": "AI Agent in Terminal",
+    "AI v prehliadači": "AI in the Browser",
+    "Agent:": "Agent:",
+    "Ako na to: označte súbory → pravý klik → AI → Spýtať sa AI… Vyberte hotovú otázku (zhrnutie, preklad, kontrola chýb, popis obrázka …) alebo napíšte vlastnú. Prihlásiť sa treba v prehliadači, ako pri bežnom používaní služby.": "How: select files → right-click → AI → Ask AI… Pick a ready-made question (summary, translation, proofreading, describe a picture …) or write your own. Sign in to the service in your browser as usual.",
+    "Appka Claude": "Claude App",
+    "Claude otvárať v appke Claude (ak je nainštalovaná)": "Open Claude in the Claude app (when installed)",
+    "Dokumentácia": "Documentation",
+    "Hotová otázka…": "Ready-made question…",
+    "Napríklad firemný ChatGPT alebo iná služba na vlastnej adrese (len https). {prompt} sa nahradí otázkou; bez neho sa otázka dá do schránky.": "For example a company ChatGPT or another service at its own address (https only). {prompt} is replaced with the question; without it the question goes to the clipboard.",
+    "Nastavenia AI…": "AI Settings…",
+    "Navrhni výstižnejšie názvy týchto súborov.": "Suggest more fitting names for these files.",
+    "Nie je nainštalovaný.": "Not installed.",
+    "Návod na inštaláciu": "Installation Guide",
+    "Otvoriť %s": "Open %s",
+    "Otvoriť AI agenta v tomto priečinku": "Open AI Agent in This Folder",
+    "Otvoriť v appke Claude": "Open in the Claude App",
+    "Otvorí sa %s s vašou otázkou aj obsahom súborov. Pred odoslaním ju ešte uvidíte a môžete upraviť.": "%s opens with your question and the contents of the files. You will see it and can edit it before sending.",
+    "Otvorí sa %s s vašou otázkou. Súbory budú v schránke – v okne AI ich vložte (⌘V) alebo ich tam pretiahnite z panela. Odošlete až vy.": "%s opens with your question. The files will be on the clipboard – paste them in the AI window (⌘V) or drag them there from the pane. You send it yourself.",
+    "Otvorí sa %s. Súbory budú v schránke – vložte ich (⌘V) alebo ich tam pretiahnite z panela.": "%s opens. The files will be on the clipboard – paste them (⌘V) or drag them there from the pane.",
+    "Otázka aj obsah súborov budú v schránke – v okne AI ich vložte (⌘V).": "The question and the contents of the files will be on the clipboard – paste them in the AI window (⌘V).",
+    "Otázka bude v schránke – vložte ju (⌘V) a súbory tam pretiahnite z panela.": "The question will be on the clipboard – paste it (⌘V) and drag the files there from the pane.",
+    "Otázka je na odkaz pridlhá.": "The question is too long for a link.",
+    "Popíš, čo je na obrázku.": "Describe what is in the picture.",
+    "Predvolená služba:": "Default service:",
+    "Prelož do slovenčiny.": "Translate into English.",
+    "Rsync Commander vie poslať súbory do AI, ktorú už používate – Claude, ChatGPT alebo Gemini. Netreba žiadny kľúč ani nastavovanie: appka otvorí okno služby v prehliadači (alebo v appke Claude) s vašou otázkou a súbory dá do schránky, odkiaľ ich vložíte (⌘V) alebo ich pretiahnete z panela. Sama nič neodosiela – o odoslaní rozhodnete vy v okne AI.": "Rsync Commander can hand files to the AI you already use – Claude, ChatGPT or Gemini. No key and no setup needed: the app opens the service in your browser (or in the Claude app) with your question and puts the files on the clipboard, so you paste them (⌘V) or drag them from the pane. It sends nothing by itself – you decide in the AI window.",
+    "Skontroluj gramatiku a chyby a navrhni opravy.": "Check the grammar and mistakes and suggest fixes.",
+    "Služba:": "Service:",
+    "Spýtať sa AI": "Ask AI",
+    "Spýtať sa AI na %d súborov…": "Ask AI About %d Files…",
+    "Spýtať sa AI…": "Ask AI…",
+    "Vlastná adresa": "Custom Address",
+    "Vlastná adresa:": "Custom address:",
+    "Vložiť obsah textových súborov priamo do otázky": "Put the contents of the text files right into the question",
+    "Vysvetli, čo robí tento kód alebo skript.": "Explain what this code or script does.",
+    "Vytiahni dôležité údaje (dátumy, sumy, mená) do tabuľky.": "Extract the important data (dates, amounts, names) into a table.",
+    "Všeobecné": "General",
+    "Zhrň obsah v niekoľkých bodoch.": "Summarize the content in a few bullet points.",
+    "Zobrazovať AI v menu po pravom kliku": "Show AI in the right-click menu",
+    "Čo do AI vložíte, spracuje daná služba podľa svojich podmienok. Citlivé a firemné súbory posielajte len tam, kde to smiete (napr. do firemného ChatGPT).": "Whatever you put into an AI is processed by that service under its terms. Send sensitive and company files only where you are allowed to (e.g. your company ChatGPT).",
+    "Čo má AI so súbormi urobiť?": "What should the AI do with the files?",
+    "✓ Nainštalovaný: %s": "✓ Installed: %s",
     "%s sa na serveri počítať nedá – zvoľte SHA-256, SHA-1, MD5 alebo SHA-512.": "%s cannot be computed on a server – choose SHA-256, SHA-1, MD5 or SHA-512.",
     "Algoritmus:": "Algorithm:",
     "Hotovo. Na porovnanie vložte očakávaný súčet.": "Done. Paste the expected checksum to compare.",
@@ -3797,6 +3843,19 @@ class Pane(QWidget):
         list_file = len(rows) == 1 and not rows[0].is_dir and Checksum.is_list_file(rows[0].name)
         entry(T("Overiť kontrolné súčty…") if list_file else T("Kontrolné súčty…"), lambda: self.command.emit("checksums"),
               enabled=bool(rows) and (not self.remote or any(not e.is_dir for e in rows)))
+        if AI.show_in_menu():
+            ai = menu.addMenu("AI")
+            file_count = len(files)
+            for title, name, enabled in ((T("Spýtať sa AI na %d súborov…") % file_count if file_count > 1 else T("Spýtať sa AI…"),
+                                          "ask_ai", self.plain and file_count > 0),
+                                         (T("Otvoriť AI agenta v tomto priečinku"), "ai_agent", self.plain), ("-", "", True),
+                                         (T("Nastavenia AI…"), "ai_settings", True)):
+                if title == "-":
+                    ai.addSeparator()
+                    continue
+                action = ai.addAction(title)
+                action.setEnabled(enabled)
+                action.triggered.connect(lambda _=False, name=name: self.command.emit(name))
         servers = [i for i in Favorites.ordered()[1] if split_remote(i["path"])[0]]
         if self.plain and rows and servers:
             send = menu.addMenu(T("Odoslať na server"))
@@ -6462,6 +6521,401 @@ class ChecksumDialog(QDialog):
         super().done(result)
 
 
+class AI:
+    """Spolupráca s AI, ktorú už používate (Claude, ChatGPT, Gemini), bez API kľúčov: appka otvorí okno služby
+    s vašou otázkou a súbory dá do schránky. Sama nič neodosiela. Plus AI agent (Claude Code, Gemini CLI, Codex)
+    v termináli. To isté ako AI.swift na macOS; tie isté kľúče nastavení."""
+    SERVICES = ["claude", "chatgpt", "gemini", "custom"]
+    SERVICE_TITLES = {"claude": "Claude", "chatgpt": "ChatGPT", "gemini": "Gemini"}
+    HOMES = {"claude": "https://claude.ai", "chatgpt": "https://chatgpt.com", "gemini": "https://gemini.google.com/app"}
+    AGENTS = ["claude", "gemini", "codex"]
+    AGENT_TITLES = {"claude": "Claude Code", "gemini": "Gemini CLI", "codex": "Codex CLI"}
+    AGENT_GUIDES = {"claude": "https://code.claude.com/docs/en/quickstart", "gemini": "https://github.com/google-gemini/gemini-cli",
+                    "codex": "https://github.com/openai/codex"}
+    PROMPT_LIMIT = 6000
+    TEXT_FILE_LIMIT = 200_000
+    PRESETS = ["Zhrň obsah v niekoľkých bodoch.", "Prelož do slovenčiny.", "Skontroluj gramatiku a chyby a navrhni opravy.",
+               "Popíš, čo je na obrázku.", "Vysvetli, čo robí tento kód alebo skript.",
+               "Vytiahni dôležité údaje (dátumy, sumy, mená) do tabuľky.", "Navrhni výstižnejšie názvy týchto súborov."]
+
+    @staticmethod
+    def show_in_menu() -> bool:
+        value = Favorites.settings().value("aiShowInMenu")
+        return True if value is None else (value if isinstance(value, bool) else str(value).lower() in ("true", "1"))
+
+    @staticmethod
+    def service() -> str:
+        value = Prefs.text("aiService", "claude")
+        return value if value in AI.SERVICES else "claude"
+
+    @staticmethod
+    def agent() -> str:
+        value = Prefs.text("aiAgent", "claude")
+        return value if value in AI.AGENTS else "claude"
+
+    @staticmethod
+    def custom_url() -> str:
+        return Prefs.text("aiCustomURL", "").strip()
+
+    @staticmethod
+    def use_claude_app() -> bool:
+        value = Favorites.settings().value("aiClaudeApp")
+        return True if value is None else (value if isinstance(value, bool) else str(value).lower() in ("true", "1"))
+
+    @staticmethod
+    def title(service: str) -> str:
+        if service == "custom":
+            return urllib.parse.urlsplit(AI.custom_url()).hostname or T("Vlastná adresa")
+        return AI.SERVICE_TITLES[service]
+
+    @staticmethod
+    def prefills(service: str) -> bool:
+        return service in ("claude", "chatgpt") or (service == "custom" and "{prompt}" in AI.custom_url())
+
+    @staticmethod
+    def claude_app_installed() -> bool:
+        """Appka Claude (Windows) zaregistruje odkazy claude://; na Linuxe oficiálna appka nie je."""
+        if not ON_WINDOWS:
+            return False
+        try:
+            import winreg
+            winreg.CloseKey(winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, "claude"))
+            return True
+        except OSError:
+            return False
+
+    @staticmethod
+    def url(service: str, prompt: str, desktop_app: bool) -> str | None:
+        """Odkaz s otázkou; None pri nezabezpečenej vlastnej adrese alebo pridlhej otázke."""
+        encoded = urllib.parse.quote(prompt, safe="")
+        if len(encoded) > AI.PROMPT_LIMIT * 3:
+            return None
+        if service == "claude":
+            return ("claude://claude.ai/new" if desktop_app else "https://claude.ai/new") + (f"?q={encoded}" if prompt else "")
+        if service == "chatgpt":
+            return "https://chatgpt.com/" + (f"?prompt={encoded}" if prompt else "")
+        if service == "gemini":
+            return "https://gemini.google.com/app"
+        custom = AI.custom_url()
+        return custom.replace("{prompt}", encoded) if custom.lower().startswith("https://") else None
+
+    @staticmethod
+    def text_of(path: str) -> str | None:
+        try:
+            info = os.stat(path)
+            if not stat.S_ISREG(info.st_mode) or info.st_size > AI.TEXT_FILE_LIMIT:
+                return None
+            with open(path, "rb") as handle:
+                data = handle.read()
+            if b"\0" in data[:8192]:
+                return None
+            return data.decode("utf-8")
+        except (OSError, UnicodeDecodeError):
+            return None
+
+    @staticmethod
+    def inline_text(paths: list[str]) -> str | None:
+        """Obsah všetkých súborov ako text pre otázku, ak sú všetky textové a spolu sa zmestia; inak None."""
+        parts, total = [], 0
+        for path in paths:
+            text = AI.text_of(path)
+            if text is None:
+                return None
+            total += len(text)
+            if total > AI.PROMPT_LIMIT:
+                return None
+            parts.append(f"--- {os.path.basename(path)} ---\n{text}")
+        return "\n\n".join(parts) if parts else None
+
+    @staticmethod
+    def compose(prompt: str, inline: str | None) -> str:
+        if not inline:
+            return prompt
+        return f"{prompt}\n\n{inline}" if prompt else inline
+
+    @staticmethod
+    def copy_files(paths: list[str]) -> None:
+        """Súbory do schránky ako v správcovi súborov; jeden obrázok aj ako obrázok – ten vloží každý prehliadač."""
+        from PySide6.QtGui import QImage
+        data = QMimeData()
+        data.setUrls([QUrl.fromLocalFile(p) for p in paths])
+        data.setData("x-special/gnome-copied-files", ("copy\n" + "\n".join(QUrl.fromLocalFile(p).toString() for p in paths)).encode())
+        if len(paths) == 1 and is_image(paths[0]):
+            image = QImage(paths[0])
+            if not image.isNull():
+                data.setImageData(image)
+        QApplication.clipboard().setMimeData(data)
+
+    @staticmethod
+    def agent_command(agent: str, folder: str) -> list[str]:
+        """Príkaz pre terminál: agent cez prihlasovací shell (aby ho našiel v PATH), keď chýba, napíše kde ho
+        zohnať; potom ostane shell v priečinku. Na Windowse cmd v priečinku."""
+        missing = T("%s nie je nainštalovaný. Návod: %s") % (AI.AGENT_TITLES[agent], AI.AGENT_GUIDES[agent])
+        if ON_WINDOWS:
+            return ["cmd.exe", "/k", f"where {agent} >nul 2>nul && {agent} || echo {missing}"]
+        inner = (f"cd -- {shlex.quote(folder)} || exit 1; if command -v {agent} >/dev/null 2>&1; then {agent}; "
+                 f"else printf '%s\\n' {shlex.quote(missing)}; fi; exec \"${{SHELL:-sh}}\" -l")
+        return [os.environ.get("SHELL") or "/bin/sh", "-l", "-c", inner]
+
+    @staticmethod
+    def locate(agent: str) -> str | None:
+        if ON_WINDOWS:
+            return shutil.which(agent) or next((str(p) for p in (Path.home() / ".local" / "bin" / f"{agent}.exe",) if p.is_file()), None)
+        try:
+            done = subprocess.run([os.environ.get("SHELL") or "/bin/sh", "-l", "-c", f"command -v {agent}"],
+                                  capture_output=True, text=True, timeout=8, stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        line = (done.stdout.strip().splitlines() or [""])[-1]
+        return line if done.returncode == 0 and line.startswith("/") else None
+
+
+class AskAIDialog(QDialog):
+    """Okno „Spýtať sa AI“: služba, hotová alebo vlastná otázka, obsah textových súborov priamo v otázke."""
+
+    def __init__(self, parent: QWidget, paths: list[str]) -> None:
+        super().__init__(parent)
+        self.paths = paths
+        self.inline = AI.inline_text(paths)
+        self.wants_settings = False
+        self.setWindowTitle(T("Spýtať sa AI"))
+        self.resize(580, 440)
+        title = QLabel(T("Spýtať sa AI"))
+        font = title.font()
+        font.setBold(True)
+        title.setFont(font)
+        names = [os.path.basename(p) for p in paths]
+        summary = QLabel(names[0] if len(names) == 1 else
+                         T("%d súborov: %s%s") % (len(names), ", ".join(names[:4]), " …" if len(names) > 4 else ""))
+        summary.setStyleSheet("color: palette(placeholder-text)")
+        self.service = QComboBox()
+        for name in AI.SERVICES:
+            if name != "custom" or AI.custom_url():
+                self.service.addItem(AI.title(name), name)
+        self.service.setCurrentIndex(max(0, self.service.findData(AI.service())))
+        self.service.currentIndexChanged.connect(self.update_hint)
+        self.app_box = QCheckBox(T("Otvoriť v appke Claude"))
+        self.app_box.setChecked(AI.use_claude_app())
+        self.app_box.toggled.connect(self.update_hint)
+        service_row = QHBoxLayout()
+        service_row.addWidget(QLabel(T("Služba:")))
+        service_row.addWidget(self.service)
+        service_row.addWidget(self.app_box)
+        service_row.addStretch(1)
+        self.preset = QComboBox()
+        self.preset.addItem(T("Hotová otázka…"))
+        self.preset.addItems([T(p) for p in AI.PRESETS])
+        self.preset.activated.connect(self._preset_chosen)
+        self.prompt = QPlainTextEdit()
+        self.prompt.textChanged.connect(self.update_hint)
+        self.inline_box = QCheckBox(T("Vložiť obsah textových súborov priamo do otázky"))
+        self.inline_box.setChecked(self.inline is not None)
+        self.inline_box.setVisible(self.inline is not None)
+        self.inline_box.toggled.connect(self.update_hint)
+        self.hint = QLabel("")
+        self.hint.setWordWrap(True)
+        self.hint.setStyleSheet("color: palette(placeholder-text)")
+        settings = QPushButton(T("Nastavenia AI…"))
+        settings.setAutoDefault(False)
+        settings.clicked.connect(self._settings)
+        cancel = QPushButton(T("Zrušiť"))
+        cancel.setAutoDefault(False)
+        cancel.clicked.connect(self.reject)
+        self.go_button = QPushButton()
+        self.go_button.setDefault(True)
+        self.go_button.clicked.connect(self.go)
+        bottom = QHBoxLayout()
+        bottom.addWidget(settings)
+        bottom.addStretch(1)
+        bottom.addWidget(cancel)
+        bottom.addWidget(self.go_button)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(18, 18, 18, 18)
+        layout.addWidget(title)
+        layout.addWidget(summary)
+        layout.addLayout(service_row)
+        layout.addSpacing(6)
+        layout.addWidget(QLabel(T("Čo má AI so súbormi urobiť?")))
+        layout.addWidget(self.preset)
+        layout.addWidget(self.prompt, 1)
+        layout.addWidget(self.inline_box)
+        layout.addWidget(self.hint)
+        layout.addLayout(bottom)
+        QShortcut(QKeySequence("Ctrl+Return"), self, activated=self.go)
+        self.prompt.setFocus()
+        self.update_hint()
+
+    def chosen(self) -> str:
+        return self.service.currentData() or "claude"
+
+    def uses_app(self) -> bool:
+        return self.chosen() == "claude" and AI.claude_app_installed() and self.app_box.isChecked()
+
+    def full_prompt(self) -> str:
+        return AI.compose(self.prompt.toPlainText().strip(), self.inline if self.inline_box.isChecked() else None)
+
+    def via_link(self) -> bool:
+        return AI.prefills(self.chosen()) and AI.url(self.chosen(), self.full_prompt(), self.uses_app()) is not None
+
+    def _preset_chosen(self, index: int) -> None:
+        if index > 0:
+            self.prompt.setPlainText(T(AI.PRESETS[index - 1]))
+            self.preset.setCurrentIndex(0)
+
+    def _settings(self) -> None:
+        self.wants_settings = True
+        self.reject()
+
+    def update_hint(self, *_args) -> None:
+        service = self.chosen()
+        self.app_box.setVisible(service == "claude" and AI.claude_app_installed())
+        name = self.service.currentText()
+        self.go_button.setText(T("Otvoriť %s") % name)
+        inlined = self.inline_box.isChecked() and self.inline is not None
+        if self.via_link():
+            text = (T("Otvorí sa %s s vašou otázkou aj obsahom súborov. Pred odoslaním ju ešte uvidíte a môžete upraviť.") if inlined
+                    else T("Otvorí sa %s s vašou otázkou. Súbory budú v schránke – v okne AI ich vložte (⌘V) alebo ich tam pretiahnite z panela. Odošlete až vy.")) % name
+        elif not self.full_prompt():
+            text = T("Otvorí sa %s. Súbory budú v schránke – vložte ich (⌘V) alebo ich tam pretiahnite z panela.") % name
+        else:
+            text = (T("Otázka je na odkaz pridlhá.") if AI.prefills(service) else T("%s nevie prevziať otázku z odkazu.") % name) + " " + \
+                (T("Otázka aj obsah súborov budú v schránke – v okne AI ich vložte (⌘V).") if inlined
+                 else T("Otázka bude v schránke – vložte ju (⌘V) a súbory tam pretiahnite z panela."))
+        self.hint.setText(text.replace("⌘V", "Ctrl+V") if sys.platform != "darwin" else text)
+
+    def go(self) -> None:
+        service = self.chosen()
+        Prefs.set("aiService", service)
+        if service == "claude" and AI.claude_app_installed():
+            Prefs.set("aiClaudeApp", self.app_box.isChecked())
+        text = self.full_prompt()
+        inlined = self.inline_box.isChecked() and self.inline is not None
+        if self.via_link():
+            target = AI.url(service, text, self.uses_app())
+            if not inlined:
+                AI.copy_files(self.paths)
+        else:
+            if service == "custom":
+                target = AI.custom_url().replace("{prompt}", "") if AI.custom_url().lower().startswith("https://") else None
+            else:
+                target = "claude://claude.ai/new" if self.uses_app() else AI.HOMES[service]
+            if text:
+                QApplication.clipboard().setText(text)
+            else:
+                AI.copy_files(self.paths)
+        self.accept()
+        if target:
+            open_external(target)
+
+
+class AISettingsTab(QWidget):
+    """Karta AI v Nastaveniach: čo AI v appke robí, ako na to, odkazy a AI agent v termináli."""
+    located = Signal(str, object)
+
+    def __init__(self) -> None:
+        super().__init__()
+        paste = "Ctrl+V" if sys.platform != "darwin" else "⌘V"
+
+        def note(text: str) -> QLabel:
+            label = QLabel(text.replace("⌘V", paste))
+            label.setWordWrap(True)
+            label.setStyleSheet("color: palette(placeholder-text)")
+            return label
+
+        def heading(text: str) -> QLabel:
+            label = QLabel(text)
+            font = label.font()
+            font.setBold(True)
+            label.setFont(font)
+            return label
+
+        def links(items: list[tuple[str, str]]) -> QLabel:
+            label = QLabel("  ·  ".join(f'<a href="{html.escape(url)}">{html.escape(title)}</a>' for title, url in items))
+            label.setTextFormat(Qt.TextFormat.RichText)
+            label.setTextInteractionFlags(Qt.TextInteractionFlag.LinksAccessibleByMouse)
+            label.linkActivated.connect(open_external)
+            return label
+
+        self.show_box = QCheckBox(T("Zobrazovať AI v menu po pravom kliku"))
+        self.show_box.setChecked(AI.show_in_menu())
+        self.show_box.clicked.connect(lambda on: Prefs.set("aiShowInMenu", bool(on)))
+        self.service = QComboBox()
+        for name in AI.SERVICES:
+            self.service.addItem(T("Vlastná adresa") if name == "custom" else AI.SERVICE_TITLES[name], name)
+        self.service.setCurrentIndex(max(0, self.service.findData(AI.service())))
+        self.service.activated.connect(lambda _i: Prefs.set("aiService", self.service.currentData()))
+        self.custom = QLineEdit(AI.custom_url())
+        self.custom.setPlaceholderText("https://…/?q={prompt}")
+        self.custom.textChanged.connect(lambda text: Prefs.set("aiCustomURL", text.strip()))
+        self.app_box = QCheckBox(T("Claude otvárať v appke Claude (ak je nainštalovaná)"))
+        self.app_box.setChecked(AI.use_claude_app())
+        self.app_box.setVisible(ON_WINDOWS)
+        self.app_box.setEnabled(AI.claude_app_installed())
+        self.app_box.clicked.connect(lambda on: Prefs.set("aiClaudeApp", bool(on)))
+        self.agent = QComboBox()
+        for name in AI.AGENTS:
+            self.agent.addItem(AI.AGENT_TITLES[name], name)
+        self.agent.setCurrentIndex(max(0, self.agent.findData(AI.agent())))
+        self.agent.activated.connect(self._agent_chosen)
+        self.agent_status = QLabel("")
+        self.agent_link = QLabel("")
+        self.agent_link.setTextFormat(Qt.TextFormat.RichText)
+        self.agent_link.setTextInteractionFlags(Qt.TextInteractionFlag.LinksAccessibleByMouse)
+        self.agent_link.linkActivated.connect(open_external)
+        self.located.connect(self._located)
+
+        form = QFormLayout()
+        form.addRow(T("Predvolená služba:"), self.service)
+        form.addRow(T("Vlastná adresa:"), self.custom)
+        agent_form = QFormLayout()
+        agent_form.addRow(T("Agent:"), self.agent)
+        status_row = QHBoxLayout()
+        status_row.addWidget(self.agent_status)
+        status_row.addWidget(self.agent_link)
+        status_row.addStretch(1)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(18, 16, 18, 16)
+        layout.setSpacing(9)
+        layout.addWidget(heading(T("AI v prehliadači")))
+        layout.addWidget(note(T("Rsync Commander vie poslať súbory do AI, ktorú už používate – Claude, ChatGPT alebo Gemini. Netreba žiadny kľúč ani nastavovanie: appka otvorí okno služby v prehliadači (alebo v appke Claude) s vašou otázkou a súbory dá do schránky, odkiaľ ich vložíte (⌘V) alebo ich pretiahnete z panela. Sama nič neodosiela – o odoslaní rozhodnete vy v okne AI.")))
+        layout.addWidget(note(T("Ako na to: označte súbory → pravý klik → AI → Spýtať sa AI… Vyberte hotovú otázku (zhrnutie, preklad, kontrola chýb, popis obrázka …) alebo napíšte vlastnú. Prihlásiť sa treba v prehliadači, ako pri bežnom používaní služby.")))
+        layout.addWidget(self.show_box)
+        layout.addLayout(form)
+        layout.addWidget(note(T("Napríklad firemný ChatGPT alebo iná služba na vlastnej adrese (len https). {prompt} sa nahradí otázkou; bez neho sa otázka dá do schránky.")))
+        layout.addWidget(self.app_box)
+        layout.addWidget(links([("claude.ai", "https://claude.ai"), ("chatgpt.com", "https://chatgpt.com"),
+                                ("gemini.google.com", "https://gemini.google.com")]
+                               + ([(T("Appka Claude"), "https://claude.ai/download")] if ON_WINDOWS else [])))
+        layout.addSpacing(10)
+        layout.addWidget(heading(T("AI agent v Termináli")))
+        layout.addLayout(agent_form)
+        layout.addLayout(status_row)
+        layout.addWidget(note(T("AI agent pracuje priamo so súbormi v priečinku: vie ich čítať, upravovať, premenovať či triediť – na všetko sa najprv opýta. Spustí sa v Termináli cez pravý klik → AI → Otvoriť AI agenta v tomto priečinku (alebo Nástroje → Otvoriť AI agenta v tomto priečinku). Inštaluje sa raz podľa návodu na odkaze; Claude Code vyžaduje predplatné Claude alebo účet API.")))
+        layout.addSpacing(10)
+        layout.addWidget(note(T("Čo do AI vložíte, spracuje daná služba podľa svojich podmienok. Citlivé a firemné súbory posielajte len tam, kde to smiete (napr. do firemného ChatGPT).")))
+        layout.addStretch(1)
+        self._agent_chosen()
+
+    def _agent_chosen(self, _index: int = 0) -> None:
+        agent = self.agent.currentData()
+        Prefs.set("aiAgent", agent)
+        self.agent_status.setText(T("Hľadám…"))
+        self.agent_status.setStyleSheet("color: palette(placeholder-text)")
+        self.agent_link.setText(f'<a href="{AI.AGENT_GUIDES[agent]}">{html.escape(T("Návod na inštaláciu"))}</a>')
+        threading.Thread(target=lambda: self.located.emit(agent, AI.locate(agent)), daemon=True).start()
+
+    def _located(self, agent: str, path) -> None:
+        if agent != self.agent.currentData():
+            return
+        if path:
+            self.agent_status.setText(T("✓ Nainštalovaný: %s") % path)
+            self.agent_status.setStyleSheet("color: #2e9d4a")
+            self.agent_link.setText(f'<a href="{AI.AGENT_GUIDES[agent]}">{html.escape(T("Dokumentácia"))}</a>')
+        else:
+            self.agent_status.setText(T("Nie je nainštalovaný."))
+            self.agent_status.setStyleSheet("color: #c77700")
+
+
 class Options(QWidget):
     """Voľby prenosu pod panelmi, tie isté ako na macOS; pamätajú sa medzi spusteniami."""
 
@@ -7050,7 +7504,7 @@ class PreviewWindow(QDialog):
 class SettingsDialog(QDialog):
     """Okno Nastavenia: jazyk, vzhľad, téma panelov, editor a správanie prenosov (ako na macOS)."""
 
-    def __init__(self, window: "MainWindow") -> None:
+    def __init__(self, window: "MainWindow", tab: str = "general") -> None:
         super().__init__(window)
         self.window_ = window
         self.setWindowTitle(T("Nastavenia"))
@@ -7160,7 +7614,8 @@ class SettingsDialog(QDialog):
         row.addWidget(tools)
         row.addStretch(1)
         row.addWidget(close)
-        layout = QVBoxLayout(self)
+        general = QWidget()
+        layout = QVBoxLayout(general)
         layout.setContentsMargins(24, 20, 24, 20)
         layout.setSpacing(10)
         layout.addWidget(self.tray_box)
@@ -7178,6 +7633,16 @@ class SettingsDialog(QDialog):
         version.setFont(small)
         version.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         layout.addWidget(version)
+        # Karta AI: ako poslať súbory do Claude, ChatGPT či Gemini a AI agent v termináli, s návodom a odkazmi.
+        self.tabs = QTabWidget()
+        self.tabs.addTab(general, T("Všeobecné"))
+        self.ai_tab = AISettingsTab()
+        self.tabs.addTab(self.ai_tab, "AI")
+        if tab == "ai":
+            self.tabs.setCurrentWidget(self.ai_tab)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(10, 10, 10, 10)
+        outer.addWidget(self.tabs)
         self._load_custom()
 
     def _tray_toggled(self, on: bool) -> None:
@@ -7663,6 +8128,10 @@ class MainWindow(QMainWindow):
         add(tools, "Spočítať veľkosť priečinkov", lambda: self.active.compute_sizes(), "Ctrl+Alt+I")
         tools.addSeparator()
         add(tools, "Otvoriť Terminál v tomto priečinku", self.open_terminal, "Ctrl+Alt+T")
+        tools.addSeparator()
+        add(tools, "Spýtať sa AI…", self.ask_ai, "Ctrl+Alt+J")
+        add(tools, "Otvoriť AI agenta v tomto priečinku", self.open_ai_agent, "Ctrl+Alt+Shift+J")
+        add(tools, "Nastavenia AI…", lambda: self.open_settings("ai"))
         self.tools_menu = tools
 
         self.jobs_menu = bar.addMenu(T("Úlohy"))
@@ -7898,8 +8367,50 @@ class MainWindow(QMainWindow):
 
     # Nastavenia, téma, náhľad
 
-    def open_settings(self) -> None:
-        SettingsDialog(self).exec()
+    def open_settings(self, tab: str = "general") -> None:
+        SettingsDialog(self, tab).exec()
+
+    # AI
+
+    def ask_ai(self) -> None:
+        """Označené súbory do Claude, ChatGPT či Gemini s otázkou (okno služby v prehliadači, súbory v schránke)."""
+        pane = self.active
+        if pane.remote or pane.archive:
+            self.warn(T("AI funguje so súbormi na tomto počítači"), T("Súbory zo servera alebo z archívu najprv skopírujte na disk."))
+            return
+        files = [e.path for e in pane.selected_entries() if not e.is_dir]
+        if not files:
+            entry = pane.current_entry()
+            files = [entry.path] if entry and not entry.is_parent and not entry.is_dir else []
+        if not files:
+            self.warn(T("Nie sú označené žiadne súbory"), T("Označte súbory, s ktorými má AI pracovať. Priečinky sa do AI vložiť nedajú – na prácu s celým priečinkom je AI agent (Nástroje → Otvoriť AI agenta v tomto priečinku)."))
+            return
+        dialog = AskAIDialog(self, files)
+        self.ai_dialog = dialog
+        dialog.exec()
+        if dialog.wants_settings:
+            self.open_settings("ai")
+
+    def open_ai_agent(self) -> None:
+        """Claude Code (alebo Gemini CLI, Codex) v termináli v priečinku aktívneho panela."""
+        pane = self.active
+        if pane.remote or pane.archive or not pane.path:
+            self.warn(T("AI agent sa spúšťa v priečinku na tomto počítači"),
+                      T("Na serveri ho spustíte sami v Termináli (Nástroje → Otvoriť Terminál v tomto priečinku), ak je tam nainštalovaný."))
+            return
+        command = AI.agent_command(AI.agent(), pane.path)
+        if ON_WINDOWS:
+            arguments = (["wt", "-d", "."] + command) if shutil.which("wt") else command
+            subprocess.Popen(arguments, cwd=pane.path, creationflags=0 if shutil.which("wt") else 0x00000010)  # noqa: S603
+            return
+        for name, here, run in (("konsole", ["--workdir"], ["-e"]), ("gnome-terminal", ["--working-directory"], ["--"]),
+                                ("xfce4-terminal", ["--working-directory"], ["-x"]), ("x-terminal-emulator", [], ["-e"]),
+                                ("xterm", [], ["-e"])):
+            if shutil.which(name):
+                subprocess.Popen([name] + (here + [pane.path] if here else []) + run + command, cwd=pane.path,
+                                 start_new_session=True)
+                return
+        self.warn(T("Terminál sa nenašiel"))
 
     def apply_theme(self) -> None:
         for pane in (self.left, self.right):
@@ -8525,7 +9036,8 @@ class MainWindow(QMainWindow):
                     "mirror": lambda: self.transfer("mirror"), "verify": lambda: self.transfer("verify"),
                     "mkdir": self.new_folder, "delete": self.delete, "rename": self.rename, "edit": self.edit,
                     "connect": self.connect_dialog, "compare": self.compare_folders, "preview": self.toggle_preview,
-                    "checksums": self.checksums}
+                    "checksums": self.checksums, "ask_ai": self.ask_ai, "ai_agent": self.open_ai_agent,
+                    "ai_settings": lambda: self.open_settings("ai")}
         handlers[name]()
 
     def transfer(self, mode: str, sources: list[str] | None = None, destination: str | None = None,

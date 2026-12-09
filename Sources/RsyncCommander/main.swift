@@ -358,6 +358,35 @@ if CommandLine.arguments.contains("--tools-selftest") {
     check(Checksum.parseList("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\n", defaultName: Checksum.defaultName(forList: "x.iso.sha256"))
             .map(\.name) + [Checksum.isListFile("SHA256SUMS") ? "ano" : "nie", Checksum.isListFile("a.txt") ? "ano" : "nie"],
           ["x.iso", "ano", "nie"], "holý súčet v súbor.iso.sha256")
+    check([AI.url(.claude, prompt: "Zhrň & prelož?", desktopApp: false)?.absoluteString ?? "-",
+           AI.url(.claude, prompt: "a", desktopApp: true)?.absoluteString ?? "-",
+           AI.url(.chatgpt, prompt: "x y", desktopApp: false)?.absoluteString ?? "-",
+           AI.url(.gemini, prompt: "x", desktopApp: false)?.absoluteString ?? "-",
+           AI.url(.claude, prompt: String(repeating: "č", count: AI.promptLimit + 1), desktopApp: false)?.absoluteString ?? "pridlhé"],
+          ["https://claude.ai/new?q=Zhr%C5%88%20%26%20prelo%C5%BE%3F", "claude://claude.ai/new?q=a",
+           "https://chatgpt.com/?prompt=x%20y", "https://gemini.google.com/app", "pridlhé"], "AI: odkazy s otázkou")
+    let textFile = FileManager.default.temporaryDirectory.appendingPathComponent("rsc-selftest-\(Platform.pid)-ai.txt")
+    try? Data("obsah súboru".utf8).write(to: textFile)
+    let binFile = textFile.appendingPathExtension("bin")
+    try? Data([1, 0, 2]).write(to: binFile)
+    check([AI.inlineText([textFile.path]) ?? "nil", AI.inlineText([textFile.path, binFile.path]) ?? "nil",
+           AI.compose("Zhrň", inline: "X"), AI.compose("", inline: nil)],
+          ["--- \(textFile.lastPathComponent) ---\nobsah súboru", "nil", "Zhrň\n\nX", ""], "AI: obsah textových súborov")
+    try? FileManager.default.removeItem(at: textFile)
+    try? FileManager.default.removeItem(at: binFile)
+    // Skript pre Terminál: priečinok s apostrofom prejde dvojitým obalením v úvodzovkách celý (overí sh).
+    let script = AI.agentScript(.claude, folder: "/tmp/a'b")
+    let quotedInner = script.components(separatedBy: "-l -c ").last?.trimmingCharacters(in: .newlines) ?? ""
+    let unwrap = Process()
+    unwrap.executableURL = URL(fileURLWithPath: "/bin/sh")
+    unwrap.arguments = ["-c", "printf %s " + quotedInner]
+    let unwrapped = Pipe()
+    unwrap.standardOutput = unwrapped
+    try? unwrap.run()
+    unwrap.waitUntilExit()
+    let inner = String(decoding: unwrapped.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+    check([inner.hasPrefix("cd -- '/tmp/a'\\''b' || exit 1;") ? "ok" : inner, inner.contains("then claude; else printf") ? "ok" : inner],
+          ["ok", "ok"], "AI: agent v Termináli")
     check([ArchiveReader.unescapeTar("a\\\\b.txt"), ArchiveReader.unescapeTar("tab\\tx"), ArchiveReader.unescapeTar("o\\303\\241"),
            ArchiveReader.unescapeTar("bez zmeny"), ArchiveReader.unescapeTar("koniec\\")],
           ["a\\b.txt", "tab\tx", "oá", "bez zmeny", "koniec\\"], "názvy z výpisu tar")

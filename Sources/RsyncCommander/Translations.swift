@@ -3,6 +3,110 @@
 // Súbor generuje scripts/l10n/wrap.py z scripts/l10n/en.py – needitovať ručne.
 enum Translations {
     static let en: [String: String] = [
+        "Vlastná adresa":
+            "Custom Address",
+        "Zhrň obsah v niekoľkých bodoch.":
+            "Summarize the content in a few bullet points.",
+        "Prelož do slovenčiny.":
+            "Translate into English.",
+        "Skontroluj gramatiku a chyby a navrhni opravy.":
+            "Check the grammar and mistakes and suggest fixes.",
+        "Popíš, čo je na obrázku.":
+            "Describe what is in the picture.",
+        "Vysvetli, čo robí tento kód alebo skript.":
+            "Explain what this code or script does.",
+        "Vytiahni dôležité údaje (dátumy, sumy, mená) do tabuľky.":
+            "Extract the important data (dates, amounts, names) into a table.",
+        "Navrhni výstižnejšie názvy týchto súborov.":
+            "Suggest more fitting names for these files.",
+        "%@ nie je nainštalovaný. Návod: %@":
+            "%@ is not installed. How to install: %@",
+        "Vložiť obsah textových súborov priamo do otázky":
+            "Put the contents of the text files right into the question",
+        "Otvoriť v appke Claude":
+            "Open in the Claude App",
+        "Spýtať sa AI":
+            "Ask AI",
+        "%@ súborov: %@%@":
+            "%@ files: %@%@",
+        "Služba:":
+            "Service:",
+        "Hotová otázka…":
+            "Ready-made question…",
+        "Čo má AI so súbormi urobiť?":
+            "What should the AI do with the files?",
+        "Nastavenia AI…":
+            "AI Settings…",
+        "Otvoriť %@":
+            "Open %@",
+        "Otvorí sa %@ s vašou otázkou aj obsahom súborov. Pred odoslaním ju ešte uvidíte a môžete upraviť.":
+            "%@ opens with your question and the contents of the files. You will see it and can edit it before sending.",
+        "Otvorí sa %@ s vašou otázkou. Súbory budú v schránke – v okne AI ich vložte (⌘V) alebo ich tam pretiahnite z panela. Odošlete až vy.":
+            "%@ opens with your question. The files will be on the clipboard – paste them in the AI window (⌘V) or drag them there from the pane. You send it yourself.",
+        "Otvorí sa %@. Súbory budú v schránke – vložte ich (⌘V) alebo ich tam pretiahnite z panela.":
+            "%@ opens. The files will be on the clipboard – paste them (⌘V) or drag them there from the pane.",
+        "Otázka je na odkaz pridlhá.":
+            "The question is too long for a link.",
+        "%@ nevie prevziať otázku z odkazu.":
+            "%@ cannot take a question from a link.",
+        "Otázka aj obsah súborov budú v schránke – v okne AI ich vložte (⌘V).":
+            "The question and the contents of the files will be on the clipboard – paste them in the AI window (⌘V).",
+        "Otázka bude v schránke – vložte ju (⌘V) a súbory tam pretiahnite z panela.":
+            "The question will be on the clipboard – paste it (⌘V) and drag the files there from the pane.",
+        "Zobrazovať AI v menu po pravom kliku":
+            "Show AI in the right-click menu",
+        "Claude otvárať v appke Claude (ak je nainštalovaná)":
+            "Open Claude in the Claude app (when installed)",
+        "Rsync Commander vie poslať súbory do AI, ktorú už používate – Claude, ChatGPT alebo Gemini. Netreba žiadny kľúč ani nastavovanie: appka otvorí okno služby v prehliadači (alebo v appke Claude) s vašou otázkou a súbory dá do schránky, odkiaľ ich vložíte (⌘V) alebo ich pretiahnete z panela. Sama nič neodosiela – o odoslaní rozhodnete vy v okne AI.":
+            "Rsync Commander can hand files to the AI you already use – Claude, ChatGPT or Gemini. No key and no setup needed: the app opens the service in your browser (or in the Claude app) with your question and puts the files on the clipboard, so you paste them (⌘V) or drag them from the pane. It sends nothing by itself – you decide in the AI window.",
+        "Ako na to: označte súbory → pravý klik → AI → Spýtať sa AI… Vyberte hotovú otázku (zhrnutie, preklad, kontrola chýb, popis obrázka …) alebo napíšte vlastnú. Prihlásiť sa treba v prehliadači, ako pri bežnom používaní služby.":
+            "How: select files → right-click → AI → Ask AI… Pick a ready-made question (summary, translation, proofreading, describe a picture …) or write your own. Sign in to the service in your browser as usual.",
+        "Predvolená služba:":
+            "Default service:",
+        "Vlastná adresa:":
+            "Custom address:",
+        "Napríklad firemný ChatGPT alebo iná služba na vlastnej adrese (len https). {prompt} sa nahradí otázkou; bez neho sa otázka dá do schránky.":
+            "For example a company ChatGPT or another service at its own address (https only). {prompt} is replaced with the question; without it the question goes to the clipboard.",
+        "Appka Claude sa nenašla.":
+            "The Claude app was not found.",
+        "Appka Claude":
+            "Claude App",
+        "Agent:":
+            "Agent:",
+        "AI agent pracuje priamo so súbormi v priečinku: vie ich čítať, upravovať, premenovať či triediť – na všetko sa najprv opýta. Spustí sa v Termináli cez pravý klik → AI → Otvoriť AI agenta v tomto priečinku (alebo Nástroje → Otvoriť AI agenta v tomto priečinku). Inštaluje sa raz podľa návodu na odkaze; Claude Code vyžaduje predplatné Claude alebo účet API.":
+            "An AI agent works with the files in the folder directly: it can read, edit, rename or sort them – and asks before doing anything. It starts in Terminal via right-click → AI → Open AI Agent in This Folder (or Tools → Open AI Agent in This Folder). Install it once following the link; Claude Code needs a Claude subscription or an API account.",
+        "Čo do AI vložíte, spracuje daná služba podľa svojich podmienok. Citlivé a firemné súbory posielajte len tam, kde to smiete (napr. do firemného ChatGPT).":
+            "Whatever you put into an AI is processed by that service under its terms. Send sensitive and company files only where you are allowed to (e.g. your company ChatGPT).",
+        "AI v prehliadači":
+            "AI in the Browser",
+        "AI agent v Termináli":
+            "AI Agent in Terminal",
+        "Návod na inštaláciu":
+            "Installation Guide",
+        "✓ Nainštalovaný: %@":
+            "✓ Installed: %@",
+        "Dokumentácia":
+            "Documentation",
+        "Nie je nainštalovaný.":
+            "Not installed.",
+        "Spýtať sa AI…":
+            "Ask AI…",
+        "Otvoriť AI agenta v tomto priečinku":
+            "Open AI Agent in This Folder",
+        "AI funguje so súbormi na tomto počítači":
+            "AI Works with Files on This Computer",
+        "Súbory zo servera alebo z archívu najprv skopírujte na disk.":
+            "Copy files from a server or an archive to your disk first.",
+        "Označte súbory, s ktorými má AI pracovať. Priečinky sa do AI vložiť nedajú – na prácu s celým priečinkom je AI agent (Nástroje → Otvoriť AI agenta v tomto priečinku).":
+            "Select the files the AI should work with. Folders cannot be put into an AI – for a whole folder use the AI agent (Tools → Open AI Agent in This Folder).",
+        "AI agent sa spúšťa v priečinku na tomto počítači":
+            "The AI Agent Runs in a Folder on This Computer",
+        "Na serveri ho spustíte sami v Termináli (Nástroje → Otvoriť Terminál v tomto priečinku), ak je tam nainštalovaný.":
+            "On a server start it yourself in Terminal (Tools → Open Terminal in This Folder) if it is installed there.",
+        "Spýtať sa AI na %@ súborov…":
+            "Ask AI About %@ Files…",
+        "Všeobecné":
+            "General",
         "Kontrolné súčty…":
             "Checksums…",
         "Overiť kontrolné súčty…":

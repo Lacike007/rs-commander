@@ -1,0 +1,573 @@
+#if canImport(AppKit)
+import AppKit
+import UniformTypeIdentifiers
+
+/// Spolupráca s AI, ktorú už používate (Claude, ChatGPT, Gemini), bez API kľúčov: appka otvorí okno služby
+/// s vašou otázkou a súbory dá do schránky (vložíte ich ⌘V alebo pretiahnete z panela). Sama nič neodosiela.
+/// Druhá časť: AI agent (Claude Code, Gemini CLI, Codex) v Termináli v priečinku panela.
+/// To isté robí okno pre Linux a Windows (AskAIDialog v linux/rsync_commander.py).
+enum AI {
+    enum Service: String, CaseIterable {
+        case claude, chatgpt, gemini, custom
+
+        var title: String {
+            switch self {
+            case .claude: return "Claude"
+            case .chatgpt: return "ChatGPT"
+            case .gemini: return "Gemini"
+            case .custom: return L("Vlastná adresa")
+            }
+        }
+
+        var home: String {
+            switch self {
+            case .claude: return "https://claude.ai"
+            case .chatgpt: return "https://chatgpt.com"
+            case .gemini: return "https://gemini.google.com/app"
+            case .custom: return AI.customURL
+            }
+        }
+
+        /// Vie služba prevziať otázku z odkazu? (Claude a ChatGPT áno, Gemini nie.)
+        var prefills: Bool {
+            switch self {
+            case .claude, .chatgpt: return true
+            case .gemini: return false
+            case .custom: return AI.customURL.contains("{prompt}")
+            }
+        }
+    }
+
+    enum Agent: String, CaseIterable {
+        case claude, gemini, codex
+
+        var title: String {
+            switch self {
+            case .claude: return "Claude Code"
+            case .gemini: return "Gemini CLI"
+            case .codex: return "Codex CLI"
+            }
+        }
+
+        var command: String { rawValue }
+
+        var installURL: String {
+            switch self {
+            case .claude: return "https://code.claude.com/docs/en/quickstart"
+            case .gemini: return "https://github.com/google-gemini/gemini-cli"
+            case .codex: return "https://github.com/openai/codex"
+            }
+        }
+    }
+
+    // MARK: Nastavenia (rovnaké kľúče ako v okne pre Linux a Windows)
+
+    static var showInMenu: Bool {
+        get { UserDefaults.standard.object(forKey: "aiShowInMenu") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "aiShowInMenu") }
+    }
+
+    static var service: Service {
+        get { Service(rawValue: UserDefaults.standard.string(forKey: "aiService") ?? "") ?? .claude }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "aiService") }
+    }
+
+    static var customURL: String {
+        get { UserDefaults.standard.string(forKey: "aiCustomURL") ?? "" }
+        set { UserDefaults.standard.set(newValue.trimmingCharacters(in: .whitespaces), forKey: "aiCustomURL") }
+    }
+
+    static var useClaudeApp: Bool {
+        get { UserDefaults.standard.object(forKey: "aiClaudeApp") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "aiClaudeApp") }
+    }
+
+    static var agent: Agent {
+        get { Agent(rawValue: UserDefaults.standard.string(forKey: "aiAgent") ?? "") ?? .claude }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "aiAgent") }
+    }
+
+    /// Nastavenia otvorené rovno na karte AI (z menu panela).
+    static let showSettings = Notification.Name("RsyncCommanderShowAISettings")
+
+    static var claudeAppInstalled: Bool {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.anthropic.claudefordesktop") != nil
+    }
+
+    // MARK: Otázka
+
+    /// Najdlhšia otázka, ktorá ide cez odkaz; dlhšia ide cez schránku.
+    static let promptLimit = 6000
+    static let textFileLimit = 200_000
+
+    static var presets: [String] { [
+        L("Zhrň obsah v niekoľkých bodoch."),
+        L("Prelož do slovenčiny."),
+        L("Skontroluj gramatiku a chyby a navrhni opravy."),
+        L("Popíš, čo je na obrázku."),
+        L("Vysvetli, čo robí tento kód alebo skript."),
+        L("Vytiahni dôležité údaje (dátumy, sumy, mená) do tabuľky."),
+        L("Navrhni výstižnejšie názvy týchto súborov."),
+    ] }
+
+    /// Odkaz s otázkou; nil, keď adresa nie je https (vlastná adresa) alebo by bol odkaz pridlhý.
+    static func url(_ service: Service, prompt: String, desktopApp: Bool) -> URL? {
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "&+=?#")
+        let encoded = prompt.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
+        if encoded.count > promptLimit * 3 { return nil }
+        let text: String
+        switch service {
+        case .claude:
+            text = (desktopApp ? "claude://claude.ai/new" : "https://claude.ai/new") + (prompt.isEmpty ? "" : "?q=" + encoded)
+        case .chatgpt:
+            text = "https://chatgpt.com/" + (prompt.isEmpty ? "" : "?prompt=" + encoded)
+        case .gemini:
+            text = "https://gemini.google.com/app"
+        case .custom:
+            guard customURL.lowercased().hasPrefix("https://") else { return nil }
+            text = customURL.replacingOccurrences(of: "{prompt}", with: encoded)
+        }
+        return URL(string: text)
+    }
+
+    /// Textový súbor, ktorého obsah sa zmestí do otázky (UTF-8, bez nulových bajtov, najviac 200 kB).
+    static func text(of path: String) -> String? {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: path),
+              attributes[.type] as? FileAttributeType == .typeRegular,
+              let size = attributes[.size] as? Int, size <= textFileLimit,
+              let data = FileManager.default.contents(atPath: path), !data.prefix(8192).contains(0),
+              let text = String(data: data, encoding: .utf8) else { return nil }
+        return text
+    }
+
+    /// Obsah všetkých súborov ako text pre otázku, ak sú všetky textové a spolu sa zmestia; inak nil.
+    static func inlineText(_ paths: [String]) -> String? {
+        var parts: [String] = []
+        var total = 0
+        for path in paths {
+            guard let text = text(of: path) else { return nil }
+            total += text.count
+            if total > promptLimit { return nil }
+            parts.append("--- \((path as NSString).lastPathComponent) ---\n\(text)")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: "\n\n")
+    }
+
+    static func compose(_ prompt: String, inline: String?) -> String {
+        guard let inline else { return prompt }
+        return prompt.isEmpty ? inline : prompt + "\n\n" + inline
+    }
+
+    /// Súbory do schránky ako vo Finderi (⌘C); jeden obrázok aj ako obrázok – ten vloží každý prehliadač.
+    static func copyFiles(_ paths: [String]) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        let items: [NSPasteboardItem] = paths.map { path in
+            let item = NSPasteboardItem()
+            let url = URL(fileURLWithPath: path)
+            item.setString(url.absoluteString, forType: .fileURL)
+            if paths.count == 1, let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .image),
+               let image = NSImage(contentsOf: url), let tiff = image.tiffRepresentation,
+               let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+                item.setData(png, forType: .png)
+            }
+            return item
+        }
+        pasteboard.writeObjects(items)
+    }
+
+    static func copyText(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    // MARK: Agent v Termináli
+
+    /// Skript pre Terminál: spustí agenta v priečinku cez prihlasovací shell (aby ho našiel v PATH);
+    /// keď nie je nainštalovaný, napíše kde ho zohnať. Potom ostane shell v tom priečinku.
+    static func agentScript(_ agent: Agent, folder: String) -> String {
+        let missing = L("\(agent.title) nie je nainštalovaný. Návod: \(agent.installURL)")
+        let inner = "cd -- \(SSH.quote(folder)) || exit 1; if command -v \(agent.command) >/dev/null 2>&1; then "
+            + "\(agent.command); else printf '%s\\n' \(SSH.quote(missing)); fi; exec \"$SHELL\" -l"
+        return "#!/bin/zsh\nrm -f -- \"$0\"\nclear\nexec \"$SHELL\" -l -c \(SSH.quote(inner))\n"
+    }
+
+    static func openAgent(in folder: String) throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("rsc-ai-\(UUID().uuidString.prefix(8)).command")
+        try agentScript(agent, folder: folder).write(to: url, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
+        let terminal = URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app")
+        NSWorkspace.shared.open([url], withApplicationAt: terminal, configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    /// Cesta k agentovi podľa prihlasovacieho shellu (tam býva ~/.local/bin a pod.); nil = nenájdený.
+    static func locate(_ agent: Agent, completion: @escaping (String?) -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh")
+            process.arguments = ["-l", "-c", "command -v \(agent.command)"]
+            let pipe = Pipe()
+            process.standardOutput = pipe
+            process.standardError = FileHandle.nullDevice
+            process.standardInput = FileHandle.nullDevice
+            var found: String?
+            if (try? process.run()) != nil {
+                let timer = DispatchWorkItem { if process.isRunning { process.terminate() } }
+                DispatchQueue.global().asyncAfter(deadline: .now() + 8, execute: timer)
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                process.waitUntilExit()
+                timer.cancel()
+                let line = String(decoding: data, as: UTF8.self).split(separator: "\n").last.map(String.init) ?? ""
+                if process.terminationStatus == 0, line.hasPrefix("/") { found = line }
+            }
+            DispatchQueue.main.async { completion(found) }
+        }
+    }
+}
+
+// MARK: - Okno „Spýtať sa AI“
+
+final class AskAIController: NSObject, NSTextViewDelegate {
+    private let panel: NSWindow
+    private let paths: [String]
+    private let inline: String?
+    private let servicePopup = NSPopUpButton()
+    private let presetPopup = NSPopUpButton()
+    private let promptView = NSTextView()
+    private let inlineToggle = NSButton(checkboxWithTitle: L("Vložiť obsah textových súborov priamo do otázky"), target: nil, action: nil)
+    private let appToggle = NSButton(checkboxWithTitle: L("Otvoriť v appke Claude"), target: nil, action: nil)
+    private let hint = NSTextField(wrappingLabelWithString: "")
+    private let goButton = NSButton()
+    private weak var parent: NSWindow?
+
+    init(paths: [String]) {
+        self.paths = paths
+        inline = AI.inlineText(paths)
+        panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 420),
+                         styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        super.init()
+        panel.minSize = NSSize(width: 480, height: 380)
+        build()
+        update()
+    }
+
+    private func build() {
+        let title = NSTextField(labelWithString: L("Spýtať sa AI"))
+        title.font = NSFont.boldSystemFont(ofSize: NSFont.systemFontSize)
+        let names = paths.map { ($0 as NSString).lastPathComponent }
+        let summary = NSTextField(labelWithString: names.count == 1 ? names[0]
+            : L("\(names.count) súborov: \(names.prefix(4).joined(separator: ", "))\(names.count > 4 ? " …" : "")"))
+        summary.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        summary.textColor = .secondaryLabelColor
+        summary.lineBreakMode = .byTruncatingMiddle
+        summary.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        for service in AI.Service.allCases where service != .custom || !AI.customURL.isEmpty {
+            servicePopup.addItem(withTitle: service == .custom ? (URL(string: AI.customURL)?.host ?? service.title) : service.title)
+            servicePopup.lastItem?.representedObject = service.rawValue
+        }
+        let current = AI.service
+        servicePopup.selectItem(at: max(0, servicePopup.itemArray.firstIndex { $0.representedObject as? String == current.rawValue } ?? 0))
+        servicePopup.target = self
+        servicePopup.action = #selector(changed)
+        appToggle.state = AI.useClaudeApp ? .on : .off
+        appToggle.target = self
+        appToggle.action = #selector(changed)
+        appToggle.isHidden = !AI.claudeAppInstalled
+        let serviceRow = NSStackView(views: [NSTextField(labelWithString: L("Služba:")), servicePopup, appToggle])
+        serviceRow.orientation = .horizontal
+        serviceRow.spacing = 8
+
+        presetPopup.addItem(withTitle: L("Hotová otázka…"))
+        presetPopup.addItems(withTitles: AI.presets)
+        presetPopup.target = self
+        presetPopup.action = #selector(presetChosen)
+
+        promptView.isRichText = false
+        promptView.font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        promptView.delegate = self
+        promptView.isVerticallyResizable = true
+        promptView.autoresizingMask = [.width]
+        promptView.textContainer?.widthTracksTextView = true
+        let scroll = NSScrollView()
+        scroll.documentView = promptView
+        scroll.hasVerticalScroller = true
+        scroll.borderType = .bezelBorder
+        let promptLabel = NSTextField(labelWithString: L("Čo má AI so súbormi urobiť?"))
+
+        inlineToggle.state = inline != nil ? .on : .off
+        inlineToggle.isHidden = inline == nil
+        inlineToggle.target = self
+        inlineToggle.action = #selector(changed)
+
+        hint.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        hint.textColor = .secondaryLabelColor
+
+        let settings = NSButton(title: L("Nastavenia AI…"), target: self, action: #selector(settingsTapped))
+        settings.bezelStyle = .rounded
+        let cancel = NSButton(title: L("Zrušiť"), target: self, action: #selector(cancelTapped))
+        cancel.bezelStyle = .rounded
+        cancel.keyEquivalent = "\u{1b}"
+        goButton.bezelStyle = .rounded
+        goButton.target = self
+        goButton.action = #selector(goTapped)
+        goButton.keyEquivalent = "\r"
+        goButton.keyEquivalentModifierMask = [.command]
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.init(1), for: .horizontal)
+        let bottom = NSStackView(views: [settings, spacer, cancel, goButton])
+        bottom.orientation = .horizontal
+        bottom.spacing = 8
+
+        let content = NSView()
+        let views: [NSView] = [title, summary, serviceRow, presetPopup, promptLabel, scroll, inlineToggle, hint, bottom]
+        let m: CGFloat = 18
+        var constraints: [NSLayoutConstraint] = []
+        for view in views {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            content.addSubview(view)
+            constraints.append(view.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: m))
+            if view !== presetPopup && view !== serviceRow {
+                constraints.append(view.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -m))
+            }
+        }
+        constraints += [
+            title.topAnchor.constraint(equalTo: content.topAnchor, constant: m),
+            summary.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 4),
+            serviceRow.topAnchor.constraint(equalTo: summary.bottomAnchor, constant: 12),
+            promptLabel.topAnchor.constraint(equalTo: serviceRow.bottomAnchor, constant: 14),
+            presetPopup.topAnchor.constraint(equalTo: promptLabel.bottomAnchor, constant: 6),
+            scroll.topAnchor.constraint(equalTo: presetPopup.bottomAnchor, constant: 6),
+            scroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 90),
+            inlineToggle.topAnchor.constraint(equalTo: scroll.bottomAnchor, constant: 8),
+            hint.topAnchor.constraint(equalTo: inlineToggle.bottomAnchor, constant: 8),
+            bottom.topAnchor.constraint(equalTo: hint.bottomAnchor, constant: 14),
+            bottom.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -m),
+        ]
+        NSLayoutConstraint.activate(constraints)
+        panel.contentView = content
+        panel.initialFirstResponder = promptView
+    }
+
+    func begin(on window: NSWindow) {
+        parent = window
+        window.beginSheet(panel, completionHandler: nil)
+    }
+
+    private var chosen: AI.Service {
+        AI.Service(rawValue: servicePopup.selectedItem?.representedObject as? String ?? "") ?? .claude
+    }
+
+    private var prompt: String {
+        AI.compose(promptView.string.trimmingCharacters(in: .whitespacesAndNewlines),
+                   inline: inlineToggle.state == .on ? inline : nil)
+    }
+
+    private var usesApp: Bool { chosen == .claude && AI.claudeAppInstalled && appToggle.state == .on }
+
+    /// Ide otázka cez odkaz? (Nie pri Gemini a pri príliš dlhej otázke.)
+    private var viaLink: Bool {
+        chosen.prefills && AI.url(chosen, prompt: prompt, desktopApp: usesApp) != nil
+    }
+
+    private func update() {
+        let service = chosen
+        appToggle.isHidden = service != .claude || !AI.claudeAppInstalled
+        goButton.title = L("Otvoriť \(servicePopup.selectedItem?.title ?? service.title)")
+        let inlined = inlineToggle.state == .on && inline != nil
+        let name = servicePopup.selectedItem?.title ?? service.title
+        if viaLink {
+            hint.stringValue = inlined
+                ? L("Otvorí sa \(name) s vašou otázkou aj obsahom súborov. Pred odoslaním ju ešte uvidíte a môžete upraviť.")
+                : L("Otvorí sa \(name) s vašou otázkou. Súbory budú v schránke – v okne AI ich vložte (⌘V) alebo ich tam pretiahnite z panela. Odošlete až vy.")
+        } else if prompt.isEmpty {
+            hint.stringValue = L("Otvorí sa \(name). Súbory budú v schránke – vložte ich (⌘V) alebo ich tam pretiahnite z panela.")
+        } else {
+            hint.stringValue = (service.prefills ? L("Otázka je na odkaz pridlhá.") : L("\(name) nevie prevziať otázku z odkazu."))
+                + " " + (inlined ? L("Otázka aj obsah súborov budú v schránke – v okne AI ich vložte (⌘V).")
+                    : L("Otázka bude v schránke – vložte ju (⌘V) a súbory tam pretiahnite z panela."))
+        }
+    }
+
+    func textDidChange(_ notification: Notification) { update() }
+
+    @objc private func changed() { update() }
+
+    @objc private func presetChosen() {
+        let index = presetPopup.indexOfSelectedItem
+        guard index > 0, index - 1 < AI.presets.count else { return }
+        promptView.string = AI.presets[index - 1]
+        presetPopup.selectItem(at: 0)
+        update()
+    }
+
+    @objc private func settingsTapped() {
+        parent?.endSheet(panel)
+        NotificationCenter.default.post(name: AI.showSettings, object: nil)
+    }
+
+    @objc private func cancelTapped() {
+        parent?.endSheet(panel)
+    }
+
+    @objc private func goTapped() {
+        let service = chosen
+        AI.service = service
+        if service == .claude, AI.claudeAppInstalled { AI.useClaudeApp = appToggle.state == .on }
+        let text = prompt
+        let inlined = inlineToggle.state == .on && inline != nil
+        let target: URL?
+        if viaLink {
+            target = AI.url(service, prompt: text, desktopApp: usesApp)
+            if !inlined { AI.copyFiles(paths) }
+        } else {
+            target = service == .custom ? URL(string: AI.customURL.replacingOccurrences(of: "{prompt}", with: ""))
+                : (usesApp ? URL(string: "claude://claude.ai/new") : URL(string: service.home))
+            if text.isEmpty { AI.copyFiles(paths) } else { AI.copyText(text) }
+        }
+        parent?.endSheet(panel)
+        if let target { NSWorkspace.shared.open(target) }
+    }
+}
+
+// MARK: - Karta AI v Nastaveniach
+
+final class AISettingsPane: NSObject, NSTextFieldDelegate {
+    let view = NSStackView()
+    private let showToggle = NSButton(checkboxWithTitle: L("Zobrazovať AI v menu po pravom kliku"), target: nil, action: nil)
+    private let servicePopup = NSPopUpButton()
+    private let customField = NSTextField()
+    private let appToggle = NSButton(checkboxWithTitle: L("Claude otvárať v appke Claude (ak je nainštalovaná)"), target: nil, action: nil)
+    private let agentPopup = NSPopUpButton()
+    private let agentStatus = NSTextField(labelWithString: "")
+    private let agentLink = NSButton()
+
+    override init() {
+        super.init()
+        func note(_ text: String) -> NSTextField {
+            let label = NSTextField(wrappingLabelWithString: text)
+            label.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+            label.textColor = .secondaryLabelColor
+            label.preferredMaxLayoutWidth = 410
+            return label
+        }
+        func heading(_ text: String) -> NSTextField {
+            let label = NSTextField(labelWithString: text)
+            label.font = NSFont.boldSystemFont(ofSize: NSFont.systemFontSize)
+            return label
+        }
+        func link(_ title: String, _ url: String) -> NSButton {
+            let button = NSButton(title: title, target: self, action: #selector(openLink(_:)))
+            button.isBordered = false
+            button.contentTintColor = .linkColor
+            button.toolTip = url
+            button.identifier = NSUserInterfaceItemIdentifier(url)
+            return button
+        }
+
+        let intro = note(L("Rsync Commander vie poslať súbory do AI, ktorú už používate – Claude, ChatGPT alebo Gemini. Netreba žiadny kľúč ani nastavovanie: appka otvorí okno služby v prehliadači (alebo v appke Claude) s vašou otázkou a súbory dá do schránky, odkiaľ ich vložíte (⌘V) alebo ich pretiahnete z panela. Sama nič neodosiela – o odoslaní rozhodnete vy v okne AI."))
+        let how = note(L("Ako na to: označte súbory → pravý klik → AI → Spýtať sa AI… Vyberte hotovú otázku (zhrnutie, preklad, kontrola chýb, popis obrázka …) alebo napíšte vlastnú. Prihlásiť sa treba v prehliadači, ako pri bežnom používaní služby."))
+
+        showToggle.state = AI.showInMenu ? .on : .off
+        showToggle.target = self
+        showToggle.action = #selector(showToggled)
+
+        for service in AI.Service.allCases {
+            servicePopup.addItem(withTitle: service.title)
+        }
+        servicePopup.selectItem(at: AI.Service.allCases.firstIndex(of: AI.service) ?? 0)
+        servicePopup.target = self
+        servicePopup.action = #selector(serviceChosen)
+        let serviceRow = NSStackView(views: [NSTextField(labelWithString: L("Predvolená služba:")), servicePopup])
+        serviceRow.orientation = .horizontal
+        serviceRow.spacing = 8
+        customField.placeholderString = "https://…/?q={prompt}"
+        customField.stringValue = AI.customURL
+        customField.delegate = self
+        customField.widthAnchor.constraint(equalToConstant: 300).isActive = true
+        let customRow = NSStackView(views: [NSTextField(labelWithString: L("Vlastná adresa:")), customField])
+        customRow.orientation = .horizontal
+        customRow.spacing = 8
+        let customNote = note(L("Napríklad firemný ChatGPT alebo iná služba na vlastnej adrese (len https). {prompt} sa nahradí otázkou; bez neho sa otázka dá do schránky."))
+
+        appToggle.state = AI.useClaudeApp ? .on : .off
+        appToggle.target = self
+        appToggle.action = #selector(appToggled)
+        appToggle.isEnabled = AI.claudeAppInstalled
+        appToggle.toolTip = AI.claudeAppInstalled ? nil : L("Appka Claude sa nenašla.")
+
+        let links = NSStackView(views: [link("claude.ai", "https://claude.ai"), link("chatgpt.com", "https://chatgpt.com"),
+                                        link("gemini.google.com", "https://gemini.google.com"),
+                                        link(L("Appka Claude"), "https://claude.ai/download")])
+        links.orientation = .horizontal
+        links.spacing = 12
+
+        for agent in AI.Agent.allCases { agentPopup.addItem(withTitle: agent.title) }
+        agentPopup.selectItem(at: AI.Agent.allCases.firstIndex(of: AI.agent) ?? 0)
+        agentPopup.target = self
+        agentPopup.action = #selector(agentChosen)
+        let agentRow = NSStackView(views: [NSTextField(labelWithString: L("Agent:")), agentPopup])
+        agentRow.orientation = .horizontal
+        agentRow.spacing = 8
+        agentStatus.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        agentLink.isBordered = false
+        agentLink.contentTintColor = .linkColor
+        agentLink.target = self
+        agentLink.action = #selector(openLink(_:))
+        let agentStatusRow = NSStackView(views: [agentStatus, agentLink])
+        agentStatusRow.orientation = .horizontal
+        agentStatusRow.spacing = 8
+        let agentNote = note(L("AI agent pracuje priamo so súbormi v priečinku: vie ich čítať, upravovať, premenovať či triediť – na všetko sa najprv opýta. Spustí sa v Termináli cez pravý klik → AI → Otvoriť AI agenta v tomto priečinku (alebo Nástroje → Otvoriť AI agenta v tomto priečinku). Inštaluje sa raz podľa návodu na odkaze; Claude Code vyžaduje predplatné Claude alebo účet API."))
+        let privacy = note(L("Čo do AI vložíte, spracuje daná služba podľa svojich podmienok. Citlivé a firemné súbory posielajte len tam, kde to smiete (napr. do firemného ChatGPT)."))
+
+        view.orientation = .vertical
+        view.alignment = .leading
+        view.spacing = 10
+        for item in [heading(L("AI v prehliadači")), intro, how, showToggle, serviceRow, customRow, customNote, appToggle, links,
+                     heading(L("AI agent v Termináli")), agentRow, agentStatusRow, agentNote, privacy] as [NSView] {
+            view.addArrangedSubview(item)
+        }
+        view.setCustomSpacing(18, after: links)
+        view.setCustomSpacing(18, after: agentNote)
+        refreshAgent()
+    }
+
+    @objc private func openLink(_ sender: NSButton) {
+        if let id = sender.identifier?.rawValue, let url = URL(string: id) { NSWorkspace.shared.open(url) }
+    }
+
+    @objc private func showToggled() { AI.showInMenu = showToggle.state == .on }
+    @objc private func appToggled() { AI.useClaudeApp = appToggle.state == .on }
+
+    @objc private func serviceChosen() {
+        AI.service = AI.Service.allCases[max(0, servicePopup.indexOfSelectedItem)]
+    }
+
+    func controlTextDidChange(_ obj: Notification) { AI.customURL = customField.stringValue }
+
+    @objc private func agentChosen() {
+        AI.agent = AI.Agent.allCases[max(0, agentPopup.indexOfSelectedItem)]
+        refreshAgent()
+    }
+
+    private func refreshAgent() {
+        let agent = AI.agent
+        agentStatus.stringValue = L("Hľadám…")
+        agentStatus.textColor = .secondaryLabelColor
+        agentLink.title = L("Návod na inštaláciu")
+        agentLink.identifier = NSUserInterfaceItemIdentifier(agent.installURL)
+        AI.locate(agent) { [weak self] path in
+            guard let self, AI.agent == agent else { return }
+            if let path {
+                self.agentStatus.stringValue = L("✓ Nainštalovaný: \(path)")
+                self.agentStatus.textColor = .systemGreen
+                self.agentLink.title = L("Dokumentácia")
+            } else {
+                self.agentStatus.stringValue = L("Nie je nainštalovaný.")
+                self.agentStatus.textColor = .systemOrange
+            }
+        }
+    }
+}
+#endif

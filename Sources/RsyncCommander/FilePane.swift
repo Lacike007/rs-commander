@@ -21,7 +21,7 @@ import Quartz
 import UniformTypeIdentifiers
 
 enum PaneCommand {
-    case switchPane, copy, move, newFolder, delete, rename, connect, edit, checksums
+    case switchPane, copy, move, newFolder, delete, rename, connect, edit, checksums, askAI, aiAgent
 }
 
 final class PaneTableView: NSTableView {
@@ -1892,6 +1892,23 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
         let listFile = rows.count == 1 && !entries[rows.first!].isDirectory && Checksum.isListFile(entries[rows.first!].name)
         entry(listFile ? L("Overiť kontrolné súčty…") : L("Kontrolné súčty…"), #selector(contextChecksums),
               enabled: !rows.isEmpty && (!isRemote || rows.contains { !entries[$0].isDirectory }))
+        if AI.showInMenu {
+            let item = NSMenuItem(title: "AI", action: nil, keyEquivalent: "")
+            let sub = NSMenu()
+            func add(_ title: String, _ action: Selector, _ enabled: Bool) {
+                let entry = NSMenuItem(title: title, action: enabled ? action : nil, keyEquivalent: "")
+                entry.target = self
+                entry.isEnabled = enabled
+                sub.addItem(entry)
+            }
+            let files = rows.filter { !entries[$0].isDirectory }.count
+            add(files > 1 ? L("Spýtať sa AI na \(files) súborov…") : L("Spýtať sa AI…"), #selector(contextAskAI), isPlainFolder && files > 0)
+            add(L("Otvoriť AI agenta v tomto priečinku"), #selector(contextAIAgent), isPlainFolder)
+            sub.addItem(.separator())
+            add(L("Nastavenia AI…"), #selector(contextAISettings), true)
+            item.submenu = sub
+            menu.addItem(item)
+        }
         if isPlainFolder, !rows.isEmpty, let send = sendMenu() {
             let item = NSMenuItem(title: L("Odoslať na server"), action: nil, keyEquivalent: "")
             item.submenu = send
@@ -1925,6 +1942,9 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
     }
 
     @objc private func contextChecksums() { onCommand?(.checksums) }
+    @objc private func contextAskAI() { onCommand?(.askAI) }
+    @objc private func contextAIAgent() { onCommand?(.aiAgent) }
+    @objc private func contextAISettings() { NotificationCenter.default.post(name: AI.showSettings, object: nil) }
 
     // MARK: - Rýchle akcie (obrázky)
 

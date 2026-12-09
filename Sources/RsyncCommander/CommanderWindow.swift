@@ -9,7 +9,7 @@ enum WindowCommand: Int {
     case back, forward, newTab, nextTab, previousTab
     case multiRename, search, terminal, toggleHidden
     case pauseJob, cancelJob
-    case connect, preview, checksums
+    case connect, preview, checksums, askAI, aiAgent
 }
 
 /// Dvojpanelové okno: aktívny panel je zdroj, druhý panel je cieľ.
@@ -44,6 +44,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
     private var renamer: MultiRenameController?
     private var searcher: SearchController?
     private var checksummer: ChecksumController?
+    private var aiAsker: AskAIController?
 
     var onClose: (() -> Void)?
     var onShowTransfers: (() -> Void)?
@@ -255,6 +256,8 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
                 case .delete: self.deleteSelection()
                 case .rename: self.renameSelection()
                 case .checksums: self.perform(.checksums)
+                case .askAI: self.perform(.askAI)
+                case .aiAgent: self.perform(.aiAgent)
                 case .connect: self.connectDialog()
                 case .edit: self.editSelection()
                 }
@@ -592,6 +595,8 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         case .multiRename: multiRename()
         case .search: searchFiles()
         case .checksums: checksums()
+        case .askAI: askAI()
+        case .aiAgent: openAIAgent()
         case .terminal: openTerminalHere()
         case .saveJob: saveJobDialog()
         case .manageJobs: manageJobs()
@@ -850,6 +855,37 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
                                             directories: Set(chosen.filter(\.isDirectory).map(\.name)))
         checksummer = controller
         controller.begin(on: window)
+    }
+
+    /// Označené súbory do Claude, ChatGPT či Gemini s otázkou (okno služby v prehliadači, súbory v schránke).
+    private func askAI() {
+        let pane = active
+        let files = pane.selectedEntries.filter { !$0.isDirectory }.map(\.path)
+        guard !pane.isRemote, !pane.isArchive else {
+            warn(L("AI funguje so súbormi na tomto počítači"), L("Súbory zo servera alebo z archívu najprv skopírujte na disk."))
+            return
+        }
+        guard !files.isEmpty else {
+            warn(L("Nie sú označené žiadne súbory"), L("Označte súbory, s ktorými má AI pracovať. Priečinky sa do AI vložiť nedajú – na prácu s celým priečinkom je AI agent (Nástroje → Otvoriť AI agenta v tomto priečinku)."))
+            return
+        }
+        let controller = AskAIController(paths: files)
+        aiAsker = controller
+        controller.begin(on: window)
+    }
+
+    /// Claude Code (alebo Gemini CLI, Codex) v Termináli v priečinku aktívneho panela.
+    private func openAIAgent() {
+        let pane = active
+        guard !pane.isRemote, !pane.isArchive, !pane.path.isEmpty else {
+            warn(L("AI agent sa spúšťa v priečinku na tomto počítači"), L("Na serveri ho spustíte sami v Termináli (Nástroje → Otvoriť Terminál v tomto priečinku), ak je tam nainštalovaný."))
+            return
+        }
+        do {
+            try AI.openAgent(in: pane.path)
+        } catch {
+            warn(L("Terminál sa nepodarilo otvoriť"), error.localizedDescription)
+        }
     }
 
     /// Otvorí Terminál v priečinku aktívneho panela; na serveri sa doň prihlási cez SSH.

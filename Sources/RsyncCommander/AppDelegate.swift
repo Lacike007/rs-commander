@@ -42,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         Preferences.applyAppearance()
         _ = RsyncTool.current // zistíme rsync hneď, skôr než sa začne čokoľvek asynchrónne
         buildMainMenu()
+        NotificationCenter.default.addObserver(self, selector: #selector(showAISettings), name: AI.showSettings, object: nil)
 
         menu.delegate = self
         applyMenuBarIcon()
@@ -121,6 +122,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     @objc private func showSettings() {
+        prepareSettings()
+        settings?.show()
+    }
+
+    @objc private func showAISettings() {
+        prepareSettings()
+        settings?.showAI()
+    }
+
+    private func prepareSettings() {
         if settings == nil {
             let controller = SettingsWindowController()
             controller.onMenuBarIconChange = { [weak self] in self?.applyMenuBarIcon() }
@@ -129,7 +140,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             settings = controller
         }
         if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
-        settings?.show()
     }
 
     private func remove(_ job: RsyncJob) {
@@ -900,6 +910,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         toolsMenu.addItem(command(L("Spočítať veľkosť priečinkov"), .folderSizes, "i", [.command, .option]))
         toolsMenu.addItem(.separator())
         toolsMenu.addItem(command(L("Otvoriť Terminál v tomto priečinku"), .terminal, "t", [.command, .option]))
+        toolsMenu.addItem(.separator())
+        toolsMenu.addItem(command(L("Spýtať sa AI…"), .askAI, "j", [.command, .option]))
+        toolsMenu.addItem(command(L("Otvoriť AI agenta v tomto priečinku"), .aiAgent, "j", [.command, .option, .shift]))
+        let aiSettings = NSMenuItem(title: L("Nastavenia AI…"), action: #selector(showAISettings), keyEquivalent: "")
+        aiSettings.target = self
+        toolsMenu.addItem(aiSettings)
         toolsItem.submenu = toolsMenu
         main.addItem(paneItem)
         main.addItem(toolsItem)

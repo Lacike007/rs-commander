@@ -1425,6 +1425,59 @@ check([dialog.verdict(r) for r in dialog.rows] == ["match", "mismatch", "missing
 dialog.done(0)
 QApplication.clipboard().clear()
 
+# AI: odkazy s otázkou, obsah textových súborov, okno Spýtať sa AI, karta v Nastaveniach
+check([rc.AI.url("claude", "Zhrň & prelož?", False), rc.AI.url("claude", "a", True), rc.AI.url("chatgpt", "x y", False),
+       rc.AI.url("gemini", "x", False), rc.AI.url("claude", "č" * (rc.AI.PROMPT_LIMIT + 1), False)]
+      == ["https://claude.ai/new?q=Zhr%C5%88%20%26%20prelo%C5%BE%3F", "claude://claude.ai/new?q=a", "https://chatgpt.com/?prompt=x%20y",
+          "https://gemini.google.com/app", None], "AI: odkazy s otázkou")
+ai_dir = base / "ai"
+ai_dir.mkdir()
+(ai_dir / "poznamka.txt").write_text("obsah súboru", encoding="utf-8")
+(ai_dir / "obr.bin").write_bytes(b"\x01\x00\x02")
+note_path, bin_path = str(ai_dir / "poznamka.txt"), str(ai_dir / "obr.bin")
+check(rc.AI.inline_text([note_path]) == "--- poznamka.txt ---\nobsah súboru" and rc.AI.inline_text([note_path, bin_path]) is None
+      and rc.AI.compose("Zhrň", "X") == "Zhrň\n\nX", "AI: obsah textových súborov")
+if not WIN:
+    agent = rc.AI.agent_command("claude", "/tmp/a'b")
+    unwrapped = subprocess.run(["/bin/sh", "-c", "printf %s " + rc.shlex.quote(agent[-1])], capture_output=True, text=True).stdout
+    check(agent[1:3] == ["-l", "-c"] and unwrapped.startswith("cd -- '/tmp/a'\"'\"'b' || exit 1;") and "then claude; else" in unwrapped,
+          "AI: agent v termináli")
+opened = []
+real_open = rc.open_external
+rc.open_external = lambda url: opened.append(url)
+rc.Prefs.set("aiService", "claude")
+dialog = rc.AskAIDialog(window, [note_path])
+check(dialog.inline_box.isChecked() and dialog.via_link() and dialog.go_button.text().endswith("Claude"), "AI: okno – obsah súboru ide do otázky")
+dialog._preset_chosen(1)
+dialog.go()
+check(len(opened) == 1 and opened[0].startswith("https://claude.ai/new?q=Zhr%C5%88") and "obsah%20s%C3%BAboru" in opened[0],
+      f"AI: Claude s otázkou aj obsahom súboru {opened}")
+opened.clear()
+dialog = rc.AskAIDialog(window, [bin_path])
+dialog.service.setCurrentIndex(dialog.service.findData("gemini"))
+dialog.prompt.setPlainText("Čo je to?")
+check(not dialog.via_link() and not dialog.inline_box.isVisible(), "AI: Gemini otázku z odkazu neprevezme")
+dialog.go()
+check(opened == ["https://gemini.google.com/app"] and QApplication.clipboard().text() == "Čo je to?" and rc.Prefs.text("aiService") == "gemini",
+      f"AI: Gemini – otázka v schránke {opened}")
+opened.clear()
+dialog = rc.AskAIDialog(window, [bin_path])
+dialog.service.setCurrentIndex(dialog.service.findData("chatgpt"))
+dialog.prompt.setPlainText("Skontroluj")
+dialog.go()
+urls = [u.toLocalFile() for u in QApplication.clipboard().mimeData().urls()]
+check(opened == ["https://chatgpt.com/?prompt=Skontroluj"] and [os.path.normcase(u) for u in urls] == [os.path.normcase(bin_path)],
+      f"AI: ChatGPT s otázkou, súbor v schránke {opened} {urls}")
+rc.open_external = real_open
+rc.Prefs.set("aiService", "claude")
+QApplication.clipboard().clear()
+settings_dialog = rc.SettingsDialog(window, "ai")
+check(settings_dialog.tabs.count() == 2 and settings_dialog.tabs.currentWidget() is settings_dialog.ai_tab, "AI: karta v Nastaveniach")
+settings_dialog.ai_tab.show_box.click()
+check(not rc.AI.show_in_menu(), "AI: skrytie z menu")
+settings_dialog.ai_tab.show_box.click()
+settings_dialog.done(0)
+
 # Jedna bežiaca appka
 if WIN:
     listening = rc.single_instance()

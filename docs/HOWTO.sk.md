@@ -27,6 +27,7 @@ Postupy pre bežné úlohy, krok za krokom.
 - [Karty, história, filter a veľkosť priečinkov](#karty-história-filter-a-veľkosť-priečinkov)
 - [Hľadať súbory](#hľadať-súbory)
 - [Kontrolné súčty (SHA-256, MD5 …) a VirusTotal](#kontrolné-súčty-sha-256-md5--a-virustotal)
+- [AI: Claude, ChatGPT, Gemini a AI agent](#ai-claude-chatgpt-gemini-a-ai-agent)
 - [Otvoriť archív ako priečinok](#otvoriť-archív-ako-priečinok)
 - [Pomocné nástroje](#pomocné-nástroje)
 - [Premenovať viac položiek naraz](#premenovať-viac-položiek-naraz)
@@ -513,6 +514,32 @@ na Linuxe a Windowse `Ctrl+Alt+K`).
 - **Hľadať na VirusTotal** otvorí v prehliadači výsledok kontroly súboru podľa jeho súčtu.
   Súbor sa nikam neodosiela – ak ho VirusTotal ešte nepozná, stránka to povie.
 - Na serveri sa súčty počítajú priamo na ňom cez SSH (`sha256sum`, `md5sum` …), nič sa nesťahuje.
+
+## AI: Claude, ChatGPT, Gemini a AI agent
+
+Súbory sa dajú poslať do AI, ktorú už používate. Netreba kľúč ani nastavovanie – appka otvorí
+okno služby v prehliadači a o odoslaní rozhodnete vy. Sama nikam nič neposiela.
+
+1. Označte súbory → pravý klik → **AI → Spýtať sa AI…** (alebo **Nástroje → Spýtať sa AI…**, `⌥⌘J`,
+   na Linuxe a Windowse `Ctrl+Alt+J`).
+2. Vyberte službu (Claude, ChatGPT, Gemini) a **hotovú otázku** – zhrnutie, preklad, kontrola
+   chýb, popis obrázka, vysvetlenie kódu, údaje do tabuľky, návrh názvov – alebo napíšte vlastnú.
+3. **Otvoriť Claude** otvorí službu s vyplnenou otázkou. Súbory sú v schránke: v okne AI ich vložte
+   (`⌘V` / `Ctrl+V`) alebo ich tam pretiahnite z panela. Krátke textové súbory (spolu do 6 000 znakov)
+   môžu ísť rovno do otázky.
+
+Gemini otázku z odkazu prevziať nevie, preto ju appka dá do schránky a súbory treba pretiahnuť.
+Na Macu (a na Windowse) sa Claude môže otvoriť v appke Claude namiesto prehliadača.
+
+**AI agent** (Claude Code, Gemini CLI alebo Codex) pracuje priamo so súbormi v priečinku – vie ich
+čítať, upravovať, premenovať či triediť a na všetko sa najprv opýta. Pravý klik → **AI → Otvoriť AI
+agenta v tomto priečinku** ho spustí v Termináli v priečinku panela. Treba ho raz nainštalovať,
+napr. [Claude Code](https://code.claude.com/docs/en/quickstart).
+
+Všetko sa nastavuje v **Nastavenia → AI**: predvolená služba, vlastná adresa (napr. firemný ChatGPT),
+ktorý agent sa má spúšťať (karta ukáže, či je nainštalovaný, a dá odkaz na návod) a či sa má AI
+zobrazovať v menu po pravom kliku. Čo do AI vložíte, spracuje daná služba podľa svojich podmienok –
+citlivé a firemné súbory posielajte len tam, kde to smiete.
 
 ## Otvoriť archív ako priečinok
 

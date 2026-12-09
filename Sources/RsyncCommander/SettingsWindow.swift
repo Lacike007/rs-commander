@@ -25,6 +25,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let recentPopup = NSPopUpButton()
     private let recentClear = NSButton(title: L("Vymazať"), target: nil, action: nil)
     private var editorChoices: [URL] = []
+    private let tabs = NSTabView()
+    private let aiPane = AISettingsPane()
 
     var onMenuBarIconChange: (() -> Void)?
     var onLanguageChange: ((String) -> Void)?
@@ -167,18 +169,55 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         content.addSubview(column)
         NSLayoutConstraint.activate([
             column.topAnchor.constraint(equalTo: content.topAnchor, constant: 20),
-            column.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -20),
+            column.bottomAnchor.constraint(lessThanOrEqualTo: content.bottomAnchor, constant: -20),
             column.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
             column.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
             column.widthAnchor.constraint(equalToConstant: 412),
         ])
-        window.contentView = content
+
+        // Karta AI: ako poslať súbory do Claude, ChatGPT či Gemini a AI agent v Termináli, s návodom a odkazmi.
+        let aiContent = NSView()
+        let aiColumn = aiPane.view
+        aiColumn.translatesAutoresizingMaskIntoConstraints = false
+        aiContent.addSubview(aiColumn)
+        NSLayoutConstraint.activate([
+            aiColumn.topAnchor.constraint(equalTo: aiContent.topAnchor, constant: 20),
+            aiColumn.bottomAnchor.constraint(lessThanOrEqualTo: aiContent.bottomAnchor, constant: -20),
+            aiColumn.leadingAnchor.constraint(equalTo: aiContent.leadingAnchor, constant: 24),
+            aiColumn.trailingAnchor.constraint(equalTo: aiContent.trailingAnchor, constant: -24),
+            aiColumn.widthAnchor.constraint(equalToConstant: 412),
+        ])
+        let fitting = [content.fittingSize, aiContent.fittingSize]
+        let size = NSSize(width: fitting.map(\.width).max() ?? 460, height: fitting.map(\.height).max() ?? 400)
+        for (view, id, label) in [(content, "general", L("Všeobecné")), (aiContent, "ai", "AI")] {
+            let item = NSTabViewItem(identifier: id)
+            item.label = label
+            item.view = view
+            tabs.addTabViewItem(item)
+        }
+        tabs.translatesAutoresizingMaskIntoConstraints = false
+        let root = NSView()
+        root.addSubview(tabs)
+        NSLayoutConstraint.activate([
+            tabs.topAnchor.constraint(equalTo: root.topAnchor, constant: 12),
+            tabs.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -12),
+            tabs.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 12),
+            tabs.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -12),
+            tabs.widthAnchor.constraint(equalToConstant: size.width + 16),
+            tabs.heightAnchor.constraint(equalToConstant: size.height + 40),
+        ])
+        window.contentView = root
         window.center()
     }
 
     func show() {
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+    }
+
+    func showAI() {
+        tabs.selectTabViewItem(withIdentifier: "ai")
+        show()
     }
 
     @objc private func iconToggled() {
