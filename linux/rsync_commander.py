@@ -33,6 +33,7 @@ import uuid
 import unicodedata
 import tarfile
 import zipfile
+import zlib
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
@@ -587,6 +588,49 @@ EN = {
     "Rsync Commander %s je nainštalovaný": "Rsync Commander %s Is Installed",
     "Nová verzia sa použije po opätovnom spustení.": "The new version is used after a restart.",
     "Spustiť znova": "Restart",
+    "%s sa na serveri počítať nedá – zvoľte SHA-256, SHA-1, MD5 alebo SHA-512.": "%s cannot be computed on a server – choose SHA-256, SHA-1, MD5 or SHA-512.",
+    "Algoritmus:": "Algorithm:",
+    "Hotovo. Na porovnanie vložte očakávaný súčet.": "Done. Paste the expected checksum to compare.",
+    "Hotovo: %d súborov.": "Done: %d files.",
+    "Hľadať na VirusTotal": "Look Up on VirusTotal",
+    "Kontrolné súčty": "Checksums",
+    "Kontrolné súčty…": "Checksums…",
+    "Kontrolný súčet": "Checksum",
+    "Na serveri sa počítajú len súbory": "Only Files Are Checked on a Server",
+    "Načíta súbor so súčtami (SHA256SUMS, súbor.iso.sha256 …) a overí súbory v ňom uvedené": "Reads a checksum file (SHA256SUMS, file.iso.sha256 …) and verifies the files listed in it",
+    "Nie sú označené žiadne súbory": "No Files Selected",
+    "Otvorí v prehliadači výsledok kontroly súboru podľa jeho súčtu. Súbor sa nikam neodosiela.": "Opens the scan result for the file's checksum in the browser. The file itself is not uploaded anywhere.",
+    "Overiť kontrolné súčty…": "Verify Checksums…",
+    "Overiť podľa súboru…": "Verify from File…",
+    "Označte súbory – priečinky na serveri sa neprechádzajú.": "Select files – folders on a server are not scanned.",
+    "Označte súbory, ktorým chcete spočítať kontrolný súčet, alebo súbor so súčtami (napr. SHA256SUMS).": "Select the files to checksum, or a checksum file (e.g. SHA256SUMS).",
+    "Očakávaný súčet – vložte ho napr. zo stránky na stiahnutie": "Expected checksum – paste it e.g. from the download page",
+    "Porovnať s:": "Compare with:",
+    "Počítam %d z %d…": "Computing %d of %d…",
+    "Počítam na serveri…": "Computing on the server…",
+    "Počítam…": "Computing…",
+    "Súbor so súčtami musí byť v priečinku panela.": "The checksum file must be in the pane's folder.",
+    "Súčet je v schránke.": "The checksum is on the clipboard.",
+    "Súčty sú v schránke (%d).": "The checksums are on the clipboard (%d).",
+    "Súčty sú zo súboru „%s“": "Checksums come from “%s”",
+    "Uložené do „%s“.": "Saved to “%s”.",
+    "Uložiť…": "Save…",
+    "Uloží súčty do súboru, ktorý prečíta aj sha256sum -c": "Saves the checksums to a file that sha256sum -c can read",
+    "V priečinku %s": "In the folder %s",
+    "V súbore „%s“ sa nenašli žiadne súčty.": "No checksums were found in “%s”.",
+    "Vyberte súbor so súčtami (SHA256SUMS, súbor.iso.sha256 …)": "Choose a checksum file (SHA256SUMS, file.iso.sha256 …)",
+    "Výsledok": "Result",
+    "chýba alebo sa nedá prečítať": "missing or cannot be read",
+    "nedá sa prečítať": "cannot be read",
+    "nedá sa prečítať: %d": "unreadable: %d",
+    "nezhoduje sa: %d": "mismatch: %d",
+    "očakávaný: ": "expected: ",
+    "zhoduje sa: %d": "match: %d",
+    "Žiadne súbory.": "No files.",
+    "✓ Súčet sa zhoduje.": "✓ The checksum matches.",
+    "✓ Všetky súčty sa zhodujú (%d).": "✓ All checksums match (%d).",
+    "✓ zhoduje sa": "✓ matches",
+    "✗ nezhoduje sa": "✗ does not match",
     
 }
 
@@ -3750,6 +3794,9 @@ class Pane(QWidget):
                 quick.addSeparator()
                 quick.addAction(T("Otočiť doľava")).triggered.connect(lambda _=False: self.quick_rotate(images, -90))
                 quick.addAction(T("Otočiť doprava")).triggered.connect(lambda _=False: self.quick_rotate(images, 90))
+        list_file = len(rows) == 1 and not rows[0].is_dir and Checksum.is_list_file(rows[0].name)
+        entry(T("Overiť kontrolné súčty…") if list_file else T("Kontrolné súčty…"), lambda: self.command.emit("checksums"),
+              enabled=bool(rows) and (not self.remote or any(not e.is_dir for e in rows)))
         servers = [i for i in Favorites.ordered()[1] if split_remote(i["path"])[0]]
         if self.plain and rows and servers:
             send = menu.addMenu(T("Odoslať na server"))
@@ -5951,6 +5998,470 @@ class SearchDialog(QDialog):
         super().done(result)
 
 
+class Checksum:
+    """Kontrolné súčty súborov (SHA-256, SHA-1, MD5, SHA-512, CRC32): výpočet, porovnanie s očakávanou hodnotou
+    a overenie podľa súboru so súčtami. To isté ako Checksum v Checksums.swift na macOS."""
+    ALGORITHMS = ["sha256", "sha1", "md5", "sha512", "crc32"]
+    TITLES = {"sha256": "SHA-256", "sha1": "SHA-1", "md5": "MD5", "sha512": "SHA-512", "crc32": "CRC32"}
+    LENGTHS = {"sha256": 64, "sha1": 40, "md5": 32, "sha512": 128, "crc32": 8}
+    # Na serveri: GNU coreutils, inak BSD/macOS; CRC32 tam bežne nie je.
+    REMOTE = {"sha256": ("sha256sum", "shasum -a 256"), "sha1": ("sha1sum", "shasum -a 1"),
+              "md5": ("md5sum", "md5 -r"), "sha512": ("sha512sum", "shasum -a 512")}
+    VIRUSTOTAL = ("sha256", "sha1", "md5")
+    LIST_EXTENSIONS = ("sha256", "sha1", "md5", "sha512", "sha256sum", "sha1sum", "md5sum", "sha512sum")
+    LIST_NAMES = ("sha256sums", "sha1sums", "md5sums", "sha512sums", "checksums", "checksums.txt", "sha256sums.txt")
+    BSD = re.compile(r"^(?:SHA-?256|SHA-?1|MD5|SHA-?512)\s*\((.+)\)\s*=\s*([0-9A-Fa-f]+)$")
+    GNU = re.compile(r"^\\?([0-9A-Fa-f]{8,128})\s+\*?(.+)$")
+    SFV = re.compile(r"^(.+?)\s+([0-9A-Fa-f]{8})$")
+
+    @staticmethod
+    def guess(value: str) -> str | None:
+        return next((name for name, size in Checksum.LENGTHS.items() if size == len(value)), None)
+
+    @staticmethod
+    def is_list_file(name: str) -> bool:
+        lower = name.lower()
+        return lower.rsplit(".", 1)[-1] in Checksum.LIST_EXTENSIONS + ("sfv",) and "." in lower or lower in Checksum.LIST_NAMES
+
+    @staticmethod
+    def normalize(text: str) -> str | None:
+        """Súčet zo schránky alebo z poľa: bez medzier, malými písmenami, bez predpony „sha256:“; None, ak to súčet nie je."""
+        value = text.strip().lower()
+        head, colon, rest = value.partition(":")
+        if colon and re.fullmatch(r"[a-z0-9-]+", head):
+            value = rest.strip()
+        return value if Checksum.guess(value) and re.fullmatch(r"[0-9a-f]+", value) else None
+
+    @staticmethod
+    def file(path: str, algorithm: str, cancelled=lambda: False) -> str | None:
+        """Súčet súboru po kúskoch; None pri chybe alebo zrušení."""
+        digest = None if algorithm == "crc32" else hashlib.new(algorithm, usedforsecurity=False)
+        crc = 0
+        try:
+            with open(path, "rb") as handle:
+                while chunk := handle.read(1 << 20):
+                    if cancelled():
+                        return None
+                    if digest is None:
+                        crc = zlib.crc32(chunk, crc)
+                    else:
+                        digest.update(chunk)
+        except OSError:
+            return None
+        return f"{crc & 0xFFFFFFFF:08x}" if digest is None else digest.hexdigest()
+
+    @staticmethod
+    def parse_list(text: str, default_name: str | None) -> list[tuple[str, str]]:
+        """(súčet, názov) z riadkov súboru so súčtami. Holý súčet bez názvu patrí súboru `default_name`."""
+        result = []
+        for raw in text.splitlines():
+            line = raw.strip()
+            if not line or line.startswith(("#", ";")):
+                continue
+            if match := Checksum.BSD.match(line):
+                result.append((match.group(2).lower(), match.group(1)))
+            elif match := Checksum.GNU.match(line):
+                result.append((match.group(1).lower(), match.group(2)))
+            elif (value := Checksum.normalize(line)) and default_name:
+                result.append((value, default_name))
+            elif match := Checksum.SFV.match(line):
+                result.append((match.group(2).lower(), match.group(1)))
+        return [(h, n) for h, n in result if Checksum.guess(h) and n]
+
+    @staticmethod
+    def default_name(list_name: str) -> str | None:
+        """Súbor „x.iso.sha256“ patrí súboru „x.iso“."""
+        base, dot, ext = list_name.rpartition(".")
+        return base if dot and base and ext.lower() in Checksum.LIST_EXTENSIONS else None
+
+    @staticmethod
+    def format(items: list[tuple[str, str]]) -> str:
+        """Formát GNU (`sha256sum -c` ho prečíta): „súčet  názov“."""
+        return "".join(f"{h}  {n}\n" for h, n in items)
+
+    @staticmethod
+    def remote_command(algorithm: str, directory: str, names: list[str]) -> str | None:
+        tools = Checksum.REMOTE.get(algorithm)
+        if not tools:
+            return None
+        quoted = " ".join(shlex.quote(n) for n in names)
+        return (f"cd -- {shlex.quote(directory)} || exit 1; if command -v {tools[0]} >/dev/null 2>&1; then "
+                f"{tools[0]} -- {quoted}; else {tools[1]} -- {quoted}; fi")
+
+    @staticmethod
+    def virustotal_url(value: str) -> str:
+        return f"https://www.virustotal.com/gui/file/{value}"
+
+
+class ChecksumDialog(QDialog):
+    """Kontrolné súčty označených súborov v paneli (lokálne alebo na serveri cez SSH). Jeden súbor so súčtami
+    (SHA256SUMS, x.iso.sha256 …) sa rovno overí."""
+    FILE_LIMIT = 5000
+    computed = Signal(int, int, object)   # beh, riadok, súčet (None = nedá sa prečítať)
+    finished_run = Signal(int, str)       # beh, správa
+    list_loaded = Signal(str, str)        # názov, obsah
+
+    def __init__(self, parent: QWidget, folder: str, names: list[str], directories: set[str]) -> None:
+        super().__init__(parent)
+        self.folder = folder
+        self.remote = is_remote(folder)
+        self.rows: list[dict] = []
+        self.algorithm = "sha256"
+        self.from_list = False
+        self.run = 0
+        self.running = False
+        self.setWindowTitle(T("Kontrolné súčty"))
+        self.resize(860, 480)
+        title = QLabel(T("Kontrolné súčty"))
+        font = title.font()
+        font.setBold(True)
+        title.setFont(font)
+        place = QLabel(T("V priečinku %s") % folder)
+        place.setStyleSheet("color: palette(placeholder-text)")
+        self.combo = QComboBox()
+        for name in Checksum.ALGORITHMS:
+            self.combo.addItem(Checksum.TITLES[name], name)
+        self.combo.currentIndexChanged.connect(self._algorithm_changed)
+        self.expected = QLineEdit()
+        self.expected.setPlaceholderText(T("Očakávaný súčet – vložte ho napr. zo stránky na stiahnutie"))
+        self.expected.setClearButtonEnabled(True)
+        self.expected.textChanged.connect(self._expected_changed)
+        options = QHBoxLayout()
+        options.addWidget(QLabel(T("Algoritmus:")))
+        options.addWidget(self.combo)
+        options.addSpacing(14)
+        options.addWidget(QLabel(T("Porovnať s:")))
+        options.addWidget(self.expected, 1)
+        self.table = QTableWidget(0, 3)
+        self.table.setHorizontalHeaderLabels([T("Súbor"), T("Kontrolný súčet"), T("Výsledok")])
+        self.table.verticalHeader().hide()
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setAlternatingRowColors(True)
+        self.table.setTextElideMode(Qt.TextElideMode.ElideMiddle)
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Interactive)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        self.table.setColumnWidth(0, 240)
+        self.table.itemSelectionChanged.connect(self.update_state)
+        self.status = QLabel("")
+        self.status.setStyleSheet("color: palette(placeholder-text)")
+
+        def button(text: str, slot, tip: str = "") -> QPushButton:
+            widget = QPushButton(T(text))
+            widget.setAutoDefault(False)
+            widget.clicked.connect(slot)
+            if tip:
+                widget.setToolTip(T(tip))
+            return widget
+        self.list_button = button("Overiť podľa súboru…", self.choose_list,
+                                  "Načíta súbor so súčtami (SHA256SUMS, súbor.iso.sha256 …) a overí súbory v ňom uvedené")
+        self.virus_button = button("Hľadať na VirusTotal", self.open_virustotal,
+                                   "Otvorí v prehliadači výsledok kontroly súboru podľa jeho súčtu. Súbor sa nikam neodosiela.")
+        self.copy_button = button("Kopírovať", self.copy)
+        self.save_button = button("Uložiť…", self.save, "Uloží súčty do súboru, ktorý prečíta aj sha256sum -c")
+        close = button("Zavrieť", self.reject)
+        bottom = QHBoxLayout()
+        bottom.addWidget(self.status, 1)
+        for widget in (self.list_button, self.virus_button, self.copy_button, self.save_button, close):
+            bottom.addWidget(widget)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(18, 18, 18, 18)
+        layout.addWidget(title)
+        layout.addWidget(place)
+        layout.addLayout(options)
+        layout.addWidget(self.table, 1)
+        layout.addLayout(bottom)
+        self.computed.connect(self._computed)
+        self.finished_run.connect(self._finished)
+        self.list_loaded.connect(self._apply_list)
+
+        if len(names) == 1 and names[0] not in directories and Checksum.is_list_file(names[0]):
+            self.load_list(names[0])
+        else:
+            self.rows = [{"name": n, "expected": None, "actual": None, "failed": False} for n in self.expand(names, directories)]
+            self._prefill_from_clipboard()
+            self.compute()
+
+    # Súbory
+
+    def local_path(self, name: str) -> str:
+        return os.path.join(self.folder, *name.split("/"))
+
+    def expand(self, names: list[str], directories: set[str]) -> list[str]:
+        """Lokálne priečinky sa prejdú aj s podpriečinkami (skryté a odkazy sa preskočia); na serveri len označené súbory."""
+        result: list[str] = []
+        for name in names:
+            if name not in directories:
+                result.append(name)
+            elif not self.remote:
+                found = []
+                for where, dirs, files in os.walk(self.local_path(name), onerror=lambda _e: None):
+                    dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+                    relative = os.path.relpath(where, self.folder).replace(os.sep, "/")
+                    for file in files:
+                        full = os.path.join(where, file)
+                        if not file.startswith(".") and not os.path.islink(full) and os.path.isfile(full):
+                            found.append(f"{relative}/{file}")
+                    if len(result) + len(found) >= self.FILE_LIMIT:
+                        break
+                result += sorted(found, key=folded)
+            if len(result) >= self.FILE_LIMIT:
+                break
+        return result[:self.FILE_LIMIT]
+
+    # Výpočet
+
+    def compute(self) -> None:
+        self.run += 1
+        run, algorithm = self.run, self.algorithm
+        for row in self.rows:
+            row["actual"], row["failed"] = None, False
+        self.fill()
+        if not self.rows:
+            self.update_state()
+            return
+        self.running = True
+        self.update_state()
+        if self.remote:
+            host, path = split_remote(self.folder)
+            command = Checksum.remote_command(algorithm, path or ".", [r["name"] for r in self.rows])
+            if command is None:
+                self.finished_run.emit(run, T("%s sa na serveri počítať nedá – zvoľte SHA-256, SHA-1, MD5 alebo SHA-512.")
+                                       % Checksum.TITLES[algorithm])
+                return
+            self.status.setText(T("Počítam na serveri…"))
+            window = self.parent()
+
+            def remote() -> None:
+                _code, output = window._ssh(host, command, want_output=True)
+                found = {name: value for value, name in Checksum.parse_list(output, None)}
+                for index, row in enumerate(self.rows):
+                    self.computed.emit(run, index, found.get(row["name"]))
+                self.finished_run.emit(run, "")
+            threading.Thread(target=remote, daemon=True).start()
+            return
+        paths = [self.local_path(r["name"]) for r in self.rows]
+
+        def local() -> None:
+            for index, path in enumerate(paths):
+                if run != self.run:
+                    return
+                self.computed.emit(run, -1 - index, None)  # len správa o priebehu
+                self.computed.emit(run, index, Checksum.file(path, algorithm, lambda: run != self.run))
+            self.finished_run.emit(run, "")
+        threading.Thread(target=local, daemon=True).start()
+
+    def _computed(self, run: int, index: int, value) -> None:
+        if run != self.run:
+            return
+        if index < 0:
+            position = -1 - index
+            self.status.setText(T("Počítam %d z %d…") % (position + 1, len(self.rows)) if len(self.rows) > 1 else T("Počítam…"))
+            return
+        if index < len(self.rows):
+            self.rows[index]["actual"], self.rows[index]["failed"] = value, value is None
+            self.fill_row(index)
+
+    def _finished(self, run: int, message: str) -> None:
+        if run != self.run:
+            return
+        self.running = False
+        self.fill()
+        self.update_state(message)
+
+    def typed_expected(self) -> str | None:
+        return Checksum.normalize(self.expected.text())
+
+    def verdict(self, row: dict) -> str:
+        if row["failed"]:
+            return "missing"
+        if row["actual"] is None:
+            return "pending"
+        wanted = row["expected"] or self.typed_expected()
+        if not wanted:
+            return "none"
+        return "match" if row["actual"] == wanted else "mismatch"
+
+    def fill(self) -> None:
+        self.table.setRowCount(len(self.rows))
+        for index in range(len(self.rows)):
+            self.fill_row(index)
+
+    def fill_row(self, index: int) -> None:
+        row = self.rows[index]
+        name = QTableWidgetItem(row["name"])
+        name.setToolTip(row["name"])
+        value = QTableWidgetItem(row["actual"] or ("" if row["failed"] else "…"))
+        value.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
+        wanted = row["expected"] or self.typed_expected()
+        if row["actual"]:
+            value.setToolTip(row["actual"] + ("\n" + T("očakávaný: ") + wanted if wanted else ""))
+        verdict = self.verdict(row)
+        texts = {"match": T("✓ zhoduje sa"), "mismatch": T("✗ nezhoduje sa"),
+                 "missing": T("chýba alebo sa nedá prečítať") if self.remote else T("nedá sa prečítať")}
+        result = QTableWidgetItem(texts.get(verdict, ""))
+        if verdict == "match":
+            result.setForeground(QColor("#2e9d4a"))
+        elif verdict in ("mismatch", "missing"):
+            result.setForeground(QColor("#d0342c"))
+        for column, item in enumerate((name, value, result)):
+            self.table.setItem(index, column, item)
+
+    def selected_rows(self) -> list[int]:
+        return sorted({index.row() for index in self.table.selectionModel().selectedRows() if index.row() < len(self.rows)})
+
+    def update_state(self, message: str = "") -> None:
+        selected = self.selected_rows()
+        has_values = any(r["actual"] for r in self.rows)
+        self.copy_button.setEnabled(has_values)
+        self.save_button.setEnabled(has_values and not self.remote)
+        self.virus_button.setEnabled(self.algorithm in Checksum.VIRUSTOTAL and len(selected) == 1
+                                     and bool(self.rows[selected[0]]["actual"]))
+        self.combo.setEnabled(not self.from_list)
+        self.list_button.setEnabled(not self.remote)
+        if message:
+            self.status.setText(message)
+            return
+        if self.running:
+            return
+        verdicts = [self.verdict(r) for r in self.rows]
+        if "pending" in verdicts:
+            return
+        match, mismatch, missing = verdicts.count("match"), verdicts.count("mismatch"), verdicts.count("missing")
+        if not self.rows:
+            text = T("Žiadne súbory.")
+        elif match + mismatch + missing == 0:
+            text = T("Hotovo. Na porovnanie vložte očakávaný súčet.") if len(self.rows) == 1 else T("Hotovo: %d súborov.") % len(self.rows)
+        elif mismatch == 0 and missing == 0:
+            text = T("✓ Súčet sa zhoduje.") if len(self.rows) == 1 else T("✓ Všetky súčty sa zhodujú (%d).") % match
+        else:
+            parts = ([T("nezhoduje sa: %d") % mismatch] if mismatch else []) + ([T("nedá sa prečítať: %d") % missing] if missing else []) \
+                + ([T("zhoduje sa: %d") % match] if match else [])
+            text = "✗ " + ", ".join(parts)
+        self.status.setText(text)
+
+    # Akcie
+
+    def select_algorithm(self, name: str) -> None:
+        self.algorithm = name
+        self.combo.blockSignals(True)
+        self.combo.setCurrentIndex(Checksum.ALGORITHMS.index(name))
+        self.combo.blockSignals(False)
+
+    def _algorithm_changed(self, index: int) -> None:
+        chosen = Checksum.ALGORITHMS[index]
+        if chosen != self.algorithm:
+            self.algorithm = chosen
+            self.compute()
+
+    def _expected_changed(self, _text: str) -> None:
+        # Vložený súčet inej dĺžky prepne algoritmus (64 znakov = SHA-256, 32 = MD5 …).
+        typed = self.typed_expected()
+        if not self.from_list and typed and Checksum.guess(typed) != self.algorithm:
+            self.select_algorithm(Checksum.guess(typed))
+            self.compute()
+            return
+        self.fill()
+        self.update_state()
+
+    def _prefill_from_clipboard(self) -> None:
+        text = QApplication.clipboard().text()
+        value = Checksum.normalize(text) if text and len(text) <= 200 else None
+        if value:
+            self.expected.blockSignals(True)
+            self.expected.setText(value)
+            self.expected.blockSignals(False)
+            self.select_algorithm(Checksum.guess(value))
+
+    def choose_list(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, T("Vyberte súbor so súčtami (SHA256SUMS, súbor.iso.sha256 …)"), self.folder)
+        if not path:
+            return
+        if os.path.normcase(os.path.normpath(os.path.dirname(path))) != os.path.normcase(os.path.normpath(self.folder)):
+            self.status.setText(T("Súbor so súčtami musí byť v priečinku panela."))
+            return
+        self.load_list(os.path.basename(path))
+
+    def load_list(self, name: str) -> None:
+        if self.remote:
+            host, path = split_remote(self.folder)
+            command = f"cd -- {shlex.quote(path or '.')} && head -c 1048576 -- {shlex.quote(name)}"
+            window = self.parent()
+            threading.Thread(target=lambda: self.list_loaded.emit(name, window._ssh(host, command, want_output=True)[1]),
+                             daemon=True).start()
+            return
+        try:
+            with open(self.local_path(name), "rb") as handle:
+                data = handle.read((1 << 20) + 1)
+        except OSError:
+            data = b""
+        if len(data) > 1 << 20:
+            data = b""
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            text = data.decode("latin-1")
+        self._apply_list(name, text)
+
+    def _apply_list(self, name: str, text: str) -> None:
+        items = Checksum.parse_list(text, Checksum.default_name(name))
+        # Názvy s „..“ alebo absolútnou cestou nepreberáme – overujú sa len súbory v tomto priečinku.
+        items = [(h, n) for h, n in items if not n.startswith(("/", "\\")) and ".." not in re.split(r"[/\\]", n)
+                 and not re.match(r"^[A-Za-z]:", n)]
+        if not items:
+            self.rows = []
+            self.fill()
+            self.update_state(T("V súbore „%s“ sa nenašli žiadne súčty.") % name)
+            return
+        self.from_list = True
+        self.select_algorithm(Checksum.guess(items[0][0]))
+        self.expected.blockSignals(True)
+        self.expected.clear()
+        self.expected.blockSignals(False)
+        self.expected.setEnabled(False)
+        self.expected.setPlaceholderText(T("Súčty sú zo súboru „%s“") % name)
+        self.rows = [{"name": n, "expected": h, "actual": None, "failed": False} for h, n in items[:self.FILE_LIMIT]]
+        self.compute()
+
+    def lines_for_copy(self) -> list[tuple[str, str]]:
+        chosen = self.selected_rows() or list(range(len(self.rows)))
+        return [(self.rows[i]["actual"], self.rows[i]["name"]) for i in chosen if self.rows[i]["actual"]]
+
+    def copy(self) -> None:
+        lines = self.lines_for_copy()
+        if not lines:
+            return
+        QApplication.clipboard().setText(lines[0][0] if len(lines) == 1 else Checksum.format(lines))
+        self.status.setText(T("Súčet je v schránke.") if len(lines) == 1 else T("Súčty sú v schránke (%d).") % len(lines))
+
+    def save(self) -> None:
+        lines = [(r["actual"], r["name"]) for r in self.rows if r["actual"]]
+        if not lines:
+            return
+        suggested = f"{lines[0][1].rsplit('/', 1)[-1]}.{self.algorithm}" if len(lines) == 1 else f"{self.algorithm.upper()}SUMS"
+        path, _ = QFileDialog.getSaveFileName(self, T("Uložiť…"), os.path.join(self.folder, suggested))
+        if not path:
+            return
+        try:
+            with open(path, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(Checksum.format(lines))
+        except OSError as error:
+            self.status.setText(str(error))
+            return
+        self.status.setText(T("Uložené do „%s“.") % os.path.basename(path))
+
+    def open_virustotal(self) -> None:
+        chosen = self.selected_rows()
+        if len(chosen) == 1 and self.algorithm in Checksum.VIRUSTOTAL and self.rows[chosen[0]]["actual"]:
+            open_external(Checksum.virustotal_url(self.rows[chosen[0]]["actual"]))
+
+    def done(self, result: int) -> None:
+        self.run += 1
+        super().done(result)
+
+
 class Options(QWidget):
     """Voľby prenosu pod panelmi, tie isté ako na macOS; pamätajú sa medzi spusteniami."""
 
@@ -7148,6 +7659,7 @@ class MainWindow(QMainWindow):
         add(tools, "Porovnať priečinky…", self.compare_folders, "Ctrl+D")
         add(tools, "Hľadať súbory…", self.search_files, "Ctrl+Shift+F")
         add(tools, "Hromadne premenovať…", self.multi_rename, "Ctrl+Shift+R")
+        add(tools, "Kontrolné súčty…", self.checksums, "Ctrl+Alt+K")
         add(tools, "Spočítať veľkosť priečinkov", lambda: self.active.compute_sizes(), "Ctrl+Alt+I")
         tools.addSeparator()
         add(tools, "Otvoriť Terminál v tomto priečinku", self.open_terminal, "Ctrl+Alt+T")
@@ -7335,6 +7847,28 @@ class MainWindow(QMainWindow):
             folder, name = dialog.target
             pane.navigate(folder, {name})
             pane.table.setFocus()
+
+    def checksums(self) -> None:
+        """Kontrolné súčty označených súborov; jeden súbor so súčtami (SHA256SUMS …) sa rovno overí."""
+        pane = self.active
+        if pane.archive or not pane.path:
+            self.warn(T("Archív je len na čítanie"))
+            return
+        chosen = pane.selected_entries()
+        if not chosen:
+            entry = pane.current_entry()
+            chosen = [entry] if entry and not entry.is_parent else []
+        if not chosen:
+            self.warn(T("Nie sú označené žiadne súbory"),
+                      T("Označte súbory, ktorým chcete spočítať kontrolný súčet, alebo súbor so súčtami (napr. SHA256SUMS)."))
+            return
+        if pane.remote and all(e.is_dir for e in chosen):
+            self.warn(T("Na serveri sa počítajú len súbory"), T("Označte súbory – priečinky na serveri sa neprechádzajú."))
+            return
+        names = [e.name for e in chosen if not (pane.remote and e.is_dir)]
+        dialog = ChecksumDialog(self, pane.path, names, {e.name for e in chosen if e.is_dir})
+        self.checksum_dialog = dialog
+        dialog.exec()
 
     # Ikona v paneli úloh
 
@@ -7990,7 +8524,8 @@ class MainWindow(QMainWindow):
         handlers = {"copy": lambda: self.transfer("copy"), "move": lambda: self.transfer("move"),
                     "mirror": lambda: self.transfer("mirror"), "verify": lambda: self.transfer("verify"),
                     "mkdir": self.new_folder, "delete": self.delete, "rename": self.rename, "edit": self.edit,
-                    "connect": self.connect_dialog, "compare": self.compare_folders, "preview": self.toggle_preview}
+                    "connect": self.connect_dialog, "compare": self.compare_folders, "preview": self.toggle_preview,
+                    "checksums": self.checksums}
         handlers[name]()
 
     def transfer(self, mode: str, sources: list[str] | None = None, destination: str | None = None,

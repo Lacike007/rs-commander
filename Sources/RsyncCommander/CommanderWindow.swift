@@ -9,7 +9,7 @@ enum WindowCommand: Int {
     case back, forward, newTab, nextTab, previousTab
     case multiRename, search, terminal, toggleHidden
     case pauseJob, cancelJob
-    case connect, preview
+    case connect, preview, checksums
 }
 
 /// Dvojpanelové okno: aktívny panel je zdroj, druhý panel je cieľ.
@@ -43,6 +43,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
     private var jobsEditor: SavedJobsEditor?
     private var renamer: MultiRenameController?
     private var searcher: SearchController?
+    private var checksummer: ChecksumController?
 
     var onClose: (() -> Void)?
     var onShowTransfers: (() -> Void)?
@@ -253,6 +254,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
                 case .newFolder: self.newFolder()
                 case .delete: self.deleteSelection()
                 case .rename: self.renameSelection()
+                case .checksums: self.perform(.checksums)
                 case .connect: self.connectDialog()
                 case .edit: self.editSelection()
                 }
@@ -589,6 +591,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         case .cancelJob: cancelTapped()
         case .multiRename: multiRename()
         case .search: searchFiles()
+        case .checksums: checksums()
         case .terminal: openTerminalHere()
         case .saveJob: saveJobDialog()
         case .manageJobs: manageJobs()
@@ -827,6 +830,25 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
             pane.focus()
         }
         searcher = controller
+        controller.begin(on: window)
+    }
+
+    /// Kontrolné súčty označených súborov; jeden súbor so súčtami (SHA256SUMS …) sa rovno overí.
+    private func checksums() {
+        if refusesArchive(active) { return }
+        let pane = active
+        let chosen = pane.selectedEntries
+        guard !pane.path.isEmpty, !chosen.isEmpty else {
+            warn(L("Nie sú označené žiadne súbory"), L("Označte súbory, ktorým chcete spočítať kontrolný súčet, alebo súbor so súčtami (napr. SHA256SUMS)."))
+            return
+        }
+        if pane.isRemote, chosen.allSatisfy(\.isDirectory) {
+            warn(L("Na serveri sa počítajú len súbory"), L("Označte súbory – priečinky na serveri sa neprechádzajú."))
+            return
+        }
+        let controller = ChecksumController(folder: pane.path, names: chosen.map(\.name),
+                                            directories: Set(chosen.filter(\.isDirectory).map(\.name)))
+        checksummer = controller
         controller.begin(on: window)
     }
 

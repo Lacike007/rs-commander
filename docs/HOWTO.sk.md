@@ -26,6 +26,7 @@ Postupy pre bežné úlohy, krok za krokom.
 - [Schránka a ťahanie myšou](#schránka-a-ťahanie-myšou)
 - [Karty, história, filter a veľkosť priečinkov](#karty-história-filter-a-veľkosť-priečinkov)
 - [Hľadať súbory](#hľadať-súbory)
+- [Kontrolné súčty (SHA-256, MD5 …) a VirusTotal](#kontrolné-súčty-sha-256-md5--a-virustotal)
 - [Otvoriť archív ako priečinok](#otvoriť-archív-ako-priečinok)
 - [Pomocné nástroje](#pomocné-nástroje)
 - [Premenovať viac položiek naraz](#premenovať-viac-položiek-naraz)
@@ -494,6 +495,24 @@ nerozhodujú). Vyplňte obe, ak chcete hľadať len v súboroch s vyhovujúcim n
 názov prázdny a prehľadajú sa všetky súbory. Binárne súbory a súbory nad 50 MB sa preskakujú.
 Dvojklik na výsledok (alebo **Prejsť na súbor**) otvorí jeho priečinok
 v paneli a súbor označí. Na serveri sa na hľadanie spustí príkaz `find` a na text v súboroch `grep`.
+
+## Kontrolné súčty (SHA-256, MD5 …) a VirusTotal
+
+Stiahli ste ISO, firmvér alebo inštalátor a stránka uvádza jeho SHA-256? Označte súbor a v menu
+po pravom kliku zvoľte **Kontrolné súčty…** (alebo **Nástroje → Kontrolné súčty…**, `⌥⌘K`,
+na Linuxe a Windowse `Ctrl+Alt+K`).
+
+- Súčet zo stránky stačí skopírovať **pred** otvorením okna – appka si ho zo schránky vezme
+  sama, podľa dĺžky zvolí algoritmus a hneď ukáže **✓ zhoduje sa** alebo **✗ nezhoduje sa**.
+  Dá sa ho vložiť aj do poľa **Porovnať s**.
+- Algoritmy: SHA-256, SHA-1, MD5, SHA-512 a CRC32. Pri označenom priečinku sa spočítajú všetky
+  súbory v ňom (aj v podpriečinkoch).
+- **Overiť podľa súboru…** alebo pravý klik na súbor so súčtami (`SHA256SUMS`, `x.iso.sha256`,
+  `.md5` …) → **Overiť kontrolné súčty…** overí všetky súbory v ňom uvedené.
+- **Uložiť…** zapíše súčty do súboru, ktorý prečíta aj `sha256sum -c`; **Kopírovať** ich dá do schránky.
+- **Hľadať na VirusTotal** otvorí v prehliadači výsledok kontroly súboru podľa jeho súčtu.
+  Súbor sa nikam neodosiela – ak ho VirusTotal ešte nepozná, stránka to povie.
+- Na serveri sa súčty počítajú priamo na ňom cez SSH (`sha256sum`, `md5sum` …), nič sa nesťahuje.
 
 ## Otvoriť archív ako priečinok
 

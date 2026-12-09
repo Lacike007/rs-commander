@@ -26,6 +26,7 @@ Step-by-step recipes for common tasks.
 - [Clipboard and drag and drop](#clipboard-and-drag-and-drop)
 - [Tabs, history, filter and folder sizes](#tabs-history-filter-and-folder-sizes)
 - [Find files](#find-files)
+- [Checksums (SHA-256, MD5 …) and VirusTotal](#checksums-sha-256-md5--and-virustotal)
 - [Open an archive like a folder](#open-an-archive-like-a-folder)
 - [Helper tools](#helper-tools)
 - [Rename several items at once](#rename-several-items-at-once)
@@ -505,6 +506,24 @@ in both to search only in files whose name matches, or leave the name empty to s
 file. Binary files and files over 50 MB are skipped.
 Double-click a result (or **Go to File**) to open its folder in the pane with the file
 selected. On a server the search runs `find`, and `grep` for text inside files.
+
+## Checksums (SHA-256, MD5 …) and VirusTotal
+
+Downloaded an ISO, a firmware or an installer and the page lists its SHA-256? Select the file
+and choose **Checksums…** from the right-click menu (or **Tools → Checksums…**, `⌥⌘K`,
+`Ctrl+Alt+K` on Linux and Windows).
+
+- Just copy the checksum from the page **before** opening the window – the app takes it from
+  the clipboard, picks the algorithm by its length and shows **✓ matches** or **✗ does not
+  match** right away. You can also paste it into **Compare with**.
+- Algorithms: SHA-256, SHA-1, MD5, SHA-512 and CRC32. For a selected folder every file in it
+  (subfolders too) is checked.
+- **Verify from File…**, or right-click a checksum file (`SHA256SUMS`, `x.iso.sha256`, `.md5` …)
+  → **Verify Checksums…**, verifies every file listed in it.
+- **Save…** writes the checksums to a file that `sha256sum -c` can read; **Copy** puts them on the clipboard.
+- **Look Up on VirusTotal** opens the scan result for the file's checksum in the browser. The
+  file itself is not uploaded – if VirusTotal does not know it yet, the page says so.
+- On a server the checksums are computed there over SSH (`sha256sum`, `md5sum` …); nothing is downloaded.
 
 ## Open an archive like a folder
 

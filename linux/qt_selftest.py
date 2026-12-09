@@ -1376,6 +1376,55 @@ tools = [{"found": None, "hint": "sudo apt install libheif-examples"}, {"found":
 check(rc.DependenciesDialog.missing_packages(tools) == ["libheif-examples", "gvfs-backends", "gvfs-fuse"],
       "pomocné nástroje: zoznam chýbajúcich balíkov")
 
+# Kontrolné súčty
+C = rc.Checksum
+sums = base / "sucty"
+(sums / "podpriecinok").mkdir(parents=True)
+(sums / "abc.txt").write_bytes(b"abc")
+(sums / "podpriecinok" / "b.bin").write_bytes(b"abc")
+check([C.file(str(sums / "abc.txt"), a)[:16] for a in C.ALGORITHMS]
+      == ["ba7816bf8f01cfea", "a9993e364706816a", "900150983cd24fb0", "ddaf35a193617aba", "352441c2"], "súčty: všetky algoritmy")
+SHA = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+check(C.normalize(" SHA256:" + SHA.upper() + "\n") == SHA and C.normalize("abc") is None and C.normalize("352441C2") == "352441c2",
+      "súčty: hodnota zo schránky")
+listed = C.parse_list("# x\n900150983cd24fb0d6963f7d28e17f72  a.txt\n900150983CD24FB0D6963F7D28E17F72 *bin/b.iso\n"
+                      f"SHA256 (c d.txt) = {SHA}\ne.zip 352441C2\nnie je súčet\n", None)
+check([(n, h[:6]) for h, n in listed] == [("a.txt", "900150"), ("bin/b.iso", "900150"), ("c d.txt", "ba7816"), ("e.zip", "352441")],
+      f"súčty: súbor so súčtami {listed}")
+check(C.parse_list(SHA + "\n", C.default_name("x.iso.sha256")) == [(SHA, "x.iso")] and C.is_list_file("SHA256SUMS")
+      and C.is_list_file("a.iso.sha256") and not C.is_list_file("a.txt") and not C.is_list_file("sha256"),
+      "súčty: holý súčet v súbor.iso.sha256")
+command = C.remote_command("md5", "/srv/a b", ["x'y", "-z"])
+check(command.startswith("cd -- '/srv/a b' || exit 1;") and "md5sum -- 'x'\"'\"'y' -z" in command and "md5 -r --" in command
+      and C.remote_command("crc32", ".", ["a"]) is None, "súčty: príkaz na serveri")
+QApplication.clipboard().setText("900150983cd24fb0d6963f7d28e17f72")
+dialog = rc.ChecksumDialog(window, str(sums), ["abc.txt", "podpriecinok"], {"podpriecinok"})
+wait(lambda: not dialog.running, 10)
+check(dialog.algorithm == "md5" and [r["name"] for r in dialog.rows] == ["abc.txt", "podpriecinok/b.bin"]
+      and all(dialog.verdict(r) == "match" for r in dialog.rows) and "✓" in dialog.status.text(),
+      f"súčty: okno – súčet zo schránky prepne na MD5 a porovná ({dialog.status.text()})")
+dialog.expected.setText(SHA)
+wait(lambda: not dialog.running, 10)
+check(dialog.algorithm == "sha256" and dialog.rows[0]["actual"] == SHA, "súčty: vložený SHA-256 prepne algoritmus")
+dialog.expected.setText("0" * 64)
+check(dialog.verdict(dialog.rows[0]) == "mismatch" and "✗" in dialog.status.text(), "súčty: nezhoda")
+dialog.table.selectRow(0)
+check(dialog.virus_button.isEnabled(), "súčty: VirusTotal pre jeden súbor")
+opened = []
+real_open = rc.open_external
+rc.open_external = lambda url: opened.append(url)
+dialog.open_virustotal()
+rc.open_external = real_open
+check(opened == ["https://www.virustotal.com/gui/file/" + SHA], f"súčty: VirusTotal len podľa súčtu {opened}")
+dialog.done(0)
+(sums / "SHA256SUMS").write_text(f"{SHA}  abc.txt\n{'0' * 64}  podpriecinok/b.bin\n{SHA}  chyba.txt\n{SHA}  ../mimo.txt\n")
+dialog = rc.ChecksumDialog(window, str(sums), ["SHA256SUMS"], set())
+wait(lambda: not dialog.running, 10)
+check([dialog.verdict(r) for r in dialog.rows] == ["match", "mismatch", "missing"] and not dialog.combo.isEnabled(),
+      f"súčty: overenie podľa SHA256SUMS ({[(r['name'], dialog.verdict(r)) for r in dialog.rows]})")
+dialog.done(0)
+QApplication.clipboard().clear()
+
 # Jedna bežiaca appka
 if WIN:
     listening = rc.single_instance()

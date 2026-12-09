@@ -193,6 +193,8 @@ or cancel each job, change its speed limit, or open a Terminal window with the p
   read-only: browse, open files, and copy items out with F5, drag and drop or ⌘C/⌘V. See the
   [guide](docs/HOWTO.md#open-an-archive-like-a-folder).
 - **Find Files** (`⇧⌘F`) searches by name and, optionally, for text inside files.
+- **Checksums** (`⌥⌘K`): SHA-256, SHA-1, MD5, SHA-512, CRC32, comparison with a checksum on the clipboard,
+  verification from `SHA256SUMS`, on servers too; look a file up on VirusTotal by its checksum (the file is not uploaded).
 - **Move** also deletes `.DS_Store` files in the source (when excluding them is on), so no
   seemingly empty folders are left behind.
 - If the items don't show up in Finder's menu: System Settings → Keyboard → Keyboard

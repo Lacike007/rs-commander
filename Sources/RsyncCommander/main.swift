@@ -337,6 +337,27 @@ if CommandLine.arguments.contains("--tools-selftest") {
           ["true", "false", "false", "false"], "hľadanie v obsahu")
     try? FileManager.default.removeItem(at: probe)
     try? FileManager.default.removeItem(at: binary)
+    let abc = FileManager.default.temporaryDirectory.appendingPathComponent("rsc-selftest-\(Platform.pid)-abc.txt")
+    try? Data("abc".utf8).write(to: abc)
+    check(Checksum.Algorithm.allCases.map { Checksum.file(abc.path, $0) ?? "-" }.map { String($0.prefix(16)) },
+          ["ba7816bf8f01cfea", "a9993e364706816a", "900150983cd24fb0", "ddaf35a193617aba", "352441c2"], "kontrolné súčty")
+    try? FileManager.default.removeItem(at: abc)
+    check([Checksum.normalize(" SHA256:BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD\n"), Checksum.normalize("abc"),
+           Checksum.normalize("352441C2")].map { $0 ?? "nil" },
+          ["ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "nil", "352441c2"], "súčet zo schránky")
+    let listed = Checksum.parseList("""
+        # komentár
+        900150983cd24fb0d6963f7d28e17f72  a.txt
+        900150983CD24FB0D6963F7D28E17F72 *bin/b.iso
+        SHA256 (c d.txt) = ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+        e.zip 352441C2
+        nie je súčet
+        """, defaultName: nil)
+    check(listed.map { "\($0.name)=\($0.hash.prefix(6))" }, ["a.txt=900150", "bin/b.iso=900150", "c d.txt=ba7816", "e.zip=352441"],
+          "súbor so súčtami")
+    check(Checksum.parseList("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\n", defaultName: Checksum.defaultName(forList: "x.iso.sha256"))
+            .map(\.name) + [Checksum.isListFile("SHA256SUMS") ? "ano" : "nie", Checksum.isListFile("a.txt") ? "ano" : "nie"],
+          ["x.iso", "ano", "nie"], "holý súčet v súbor.iso.sha256")
     check([ArchiveReader.unescapeTar("a\\\\b.txt"), ArchiveReader.unescapeTar("tab\\tx"), ArchiveReader.unescapeTar("o\\303\\241"),
            ArchiveReader.unescapeTar("bez zmeny"), ArchiveReader.unescapeTar("koniec\\")],
           ["a\\b.txt", "tab\tx", "oá", "bez zmeny", "koniec\\"], "názvy z výpisu tar")

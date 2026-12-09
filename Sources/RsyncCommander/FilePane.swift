@@ -21,7 +21,7 @@ import Quartz
 import UniformTypeIdentifiers
 
 enum PaneCommand {
-    case switchPane, copy, move, newFolder, delete, rename, connect, edit
+    case switchPane, copy, move, newFolder, delete, rename, connect, edit, checksums
 }
 
 final class PaneTableView: NSTableView {
@@ -1889,6 +1889,9 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
             item.submenu = quick
             menu.addItem(item)
         }
+        let listFile = rows.count == 1 && !entries[rows.first!].isDirectory && Checksum.isListFile(entries[rows.first!].name)
+        entry(listFile ? L("Overiť kontrolné súčty…") : L("Kontrolné súčty…"), #selector(contextChecksums),
+              enabled: !rows.isEmpty && (!isRemote || rows.contains { !entries[$0].isDirectory }))
         if isPlainFolder, !rows.isEmpty, let send = sendMenu() {
             let item = NSMenuItem(title: L("Odoslať na server"), action: nil, keyEquivalent: "")
             item.submenu = send
@@ -1920,6 +1923,8 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
         menu.addItem(.separator())
         entry(L("Nový priečinok"), #selector(contextNewFolder))
     }
+
+    @objc private func contextChecksums() { onCommand?(.checksums) }
 
     // MARK: - Rýchle akcie (obrázky)
 

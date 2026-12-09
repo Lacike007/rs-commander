@@ -188,6 +188,8 @@ pozastaviť, zrušiť, zmeniť jej limit rýchlosti alebo otvoriť okno Terminá
   len na čítanie: dá sa v nich prechádzať, otvárať súbory a kopírovať položky von cez F5,
   ťahaním myšou alebo ⌘C/⌘V. Pozri [návod](docs/HOWTO.sk.md#otvoriť-archív-ako-priečinok).
 - **Hľadať súbory** (`⇧⌘F`) hľadá podľa názvu a voliteľne aj text vnútri súborov.
+- **Kontrolné súčty** (`⌥⌘K`): SHA-256, SHA-1, MD5, SHA-512, CRC32, porovnanie so súčtom zo schránky,
+  overenie podľa `SHA256SUMS`, aj na serveri; vyhľadanie súboru na VirusTotal podľa súčtu (súbor sa neodosiela).
 - **Presun** zmaže v zdroji aj súbory `.DS_Store` (ak je zapnuté ich vynechávanie), aby
   po ňom neostávali zdanlivo prázdne priečinky.
 - Ak položky v menu Findera nevidno: Nastavenia systému → Klávesnica → Klávesové skratky →
