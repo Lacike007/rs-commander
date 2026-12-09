@@ -15,7 +15,7 @@ from lits import scan, key_of
 
 ALLOW = {"Prebieha %@", "prenos", "%@ prenosov", "Disky", "Prenos", "Overovanie", "Upratovanie",
          "Domov", "Plocha", "Dokumenty", "Limit", "Nastavenia", "Prenosy", "Okno", "Typ:", "Názov:", "Servery", "Hotovo"}
-DENY = {"Rsync Commander", "GNU tar", "{ [ -e %@ ] || [ -L %@ ]; } && exit 17; mv -- %@ %@", "if [ -e %@ ] || [ -L %@ ]; then exit 17; fi; ", "mv -- %@ %@ || exit 1;", "RS Commander", "Rsync Commander %@", "\n\nrsync %@ – %@\n", "NSWindow Frame RsyncCommander", "NSWindow Frame RSCommander", "%@×%@", "rsync %@ – %@", "init(coder:) has not been implemented",
+DENY = {"Rsync Commander", "/Library/Mobile Documents/com~apple~CloudDocs", "/Library/CloudStorage", "GNU tar", "Proton Drive", "Google Drive", "pCloud Drive", "Synology Drive", "iCloud Drive", "{ [ -e %@ ] || [ -L %@ ]; } && exit 17; mv -- %@ %@", "if [ -e %@ ] || [ -L %@ ]; then exit 17; fi; ", "mv -- %@ %@ || exit 1;", "RS Commander", "Rsync Commander %@", "\n\nrsync %@ – %@\n", "NSWindow Frame RsyncCommander", "NSWindow Frame RSCommander", "%@×%@", "rsync %@ – %@", "init(coder:) has not been implemented",
         "openrsync (%@)", "Transfer starting:", "rsync error:", "rsync warning:", "Permission denied",
         "Rsync Commander – %@\nrsync %@ (%@)\n", "použitie: --headless <mode> <cieľ> <zdroj>...\n",
         "Jazyk / Language", "Slovenčina", "RsyncCommanderFavoritesChanged", "RsyncCommanderVolumeEjecting", "Jazyk / Language:", "SSH / SFTP",

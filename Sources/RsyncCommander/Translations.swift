@@ -1399,6 +1399,8 @@ enum Translations {
             "The Setting Could Not Be Changed",
         "macOS zmenu neprijal.":
             "macOS did not accept the change.",
+        "Cloudové úložiská":
+            "Cloud Storage",
         "Odoslať na server":
             "Send to Server",
         "Pripájam sa k %@…":

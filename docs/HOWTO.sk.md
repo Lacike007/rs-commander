@@ -340,8 +340,10 @@ Spodná časť ponuky pod tlačidlom s priečinkom pracuje s priečinkom **ozna�
 Ak nie je označený žiadny, týka sa priečinka, v ktorom práve ste. Názov je vždy uvedený
 v texte položky.
 
-V tej istej ponuke sú aj **Disky** (pripojené disky, automaticky) a **Naposledy použité
-ciele**. Koľko ich ukazovať (predvolene 5, najviac 20), sa nastaví v **Nastaveniach** v riadku
+V tej istej ponuke sú aj **Disky** (pripojené disky, automaticky), **Cloudové úložiská**
+(Proton Drive, iCloud Drive, Google Drive, OneDrive, Dropbox… – tie, ktoré máte v systéme prihlásené
+a vidíte ich aj vo Finderi či v Prieskumníkovi; na Linuxe sú účty pripojené cez systém medzi diskami)
+a **Naposledy použité ciele**. Koľko ich ukazovať (predvolene 5, najviac 20), sa nastaví v **Nastaveniach** v riadku
 *Naposledy použité ciele*; *Nezobrazovať* ich vypne a appka si ich ani nepamätá. Tlačidlo
 **Vymazať** vedľa zoznam vyprázdni.
 

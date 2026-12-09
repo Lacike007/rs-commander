@@ -488,7 +488,7 @@ EN = {
         "Server passwords from the file are not stored on Linux – ssh will ask for them.",
     "Odobrať": "Remove", "Hore": "Up", "Dole": "Down", "Zavrieť": "Close",
     "Pomoc": "Help", "O úroveň vyššie": "Up one level", "Obnoviť": "Refresh", "Vymeniť panely": "Swap panes",
-    "Rýchle akcie": "Quick Actions", "Odoslať na server": "Send to server", "Pripájam sa k %s…": "Connecting to %s…", "Konvertovať obrázky (%d)…": "Convert Images (%d)…",
+    "Rýchle akcie": "Quick Actions", "Cloudové úložiská": "Cloud storage", "Odoslať na server": "Send to server", "Pripájam sa k %s…": "Connecting to %s…", "Konvertovať obrázky (%d)…": "Convert Images (%d)…",
     "Zbaliť do %s": "Compress to %s", "Zbaliť do %s (%d)": "Compress to %s (%d)", "Archív": "Archive",
     "Archív %s sa nepodarilo vytvoriť.": "The %s archive could not be created.",
     "balenie do 7z": "packing into 7z",
@@ -3595,6 +3595,12 @@ class Pane(QWidget):
             for title, root in disks:
                 action = menu.addAction(themed("drive-harddisk"), title, lambda p=root: self.navigate(p))
                 action.setToolTip(root)
+        clouds = cloud_places()
+        if clouds:
+            menu.addSection(T("Cloudové úložiská"))
+            for title, root in clouds:
+                action = menu.addAction(themed("folder-cloud", themed("folder")), title, lambda p=root: self.navigate(p))
+                action.setToolTip(root)
         recents = Recents.items()
         if recents:
             menu.addSection(T("Naposledy použité ciele"))
@@ -3726,6 +3732,83 @@ def open_in_editor(paths: list[str]) -> None:
             return
     for path in paths:
         open_external(path)
+
+
+def windows_user_sid() -> str:
+    """SID prihláseného používateľa (napr. S-1-5-21-…-1001); prázdny text, keď sa nedá zistiť."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        advapi, kernel = ctypes.WinDLL("advapi32", use_last_error=True), ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.GetCurrentProcess.restype = wintypes.HANDLE
+        advapi.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
+        advapi.GetTokenInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]
+        advapi.ConvertSidToStringSidW.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.LPWSTR)]
+        kernel.LocalFree.argtypes = [ctypes.c_void_p]
+        kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+        token = wintypes.HANDLE()
+        if not advapi.OpenProcessToken(kernel.GetCurrentProcess(), 0x0008, ctypes.byref(token)):
+            return ""
+        try:
+            size = wintypes.DWORD()
+            advapi.GetTokenInformation(token, 1, None, 0, ctypes.byref(size))
+            buffer = ctypes.create_string_buffer(size.value)
+            if not advapi.GetTokenInformation(token, 1, buffer, size, ctypes.byref(size)):
+                return ""
+            sid = ctypes.cast(buffer, ctypes.POINTER(ctypes.c_void_p))[0]  # TOKEN_USER začína ukazovateľom na SID
+            text = wintypes.LPWSTR()
+            if not advapi.ConvertSidToStringSidW(sid, ctypes.byref(text)):
+                return ""
+            value = text.value or ""
+            kernel.LocalFree(text)
+            return value
+        finally:
+            kernel.CloseHandle(token)
+    except (OSError, AttributeError, ValueError):
+        return ""
+
+
+def cloud_places() -> list[tuple[str, str]]:
+    """Cloudové úložiská na Windowse (názov, priečinok): Proton Drive, OneDrive, Google Drive, Dropbox… –
+    všetko, čo si vo Windowse zaregistrovalo synchronizovaný priečinok pre prihláseného používateľa
+    (Explorer ich ukazuje v ľavom paneli). Na Linuxe sú cloudové účty zo systému medzi diskami (gio)."""
+    if not ON_WINDOWS:
+        return []
+    import winreg
+    found: list[tuple[str, str]] = []
+    sid = windows_user_sid().lower()
+    home = os.path.normcase(str(Path.home()))
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager") as roots:
+            for index in range(winreg.QueryInfoKey(roots)[0]):
+                name = winreg.EnumKey(roots, index)
+                try:
+                    with winreg.OpenKey(roots, name + r"\UserSyncRoots") as users:
+                        for position in range(winreg.QueryInfoKey(users)[1]):
+                            owner, folder, _kind = winreg.EnumValue(users, position)
+                            mine = owner.lower() == sid if sid else os.path.normcase(str(folder)).startswith(home)
+                            if mine and isinstance(folder, str) and os.path.isdir(folder):
+                                # Kľúč má tvar „Poskytovateľ!SID!účet“.
+                                parts = name.split("!")
+                                found.append((parts[0], parts[2] if len(parts) > 2 else "", folder))
+                except OSError:
+                    continue
+    except OSError:
+        pass
+    for variable in ("OneDriveConsumer", "OneDriveCommercial", "OneDrive"):
+        folder = os.environ.get(variable, "")
+        if folder and os.path.isdir(folder) and all(os.path.normcase(folder) != os.path.normcase(f) for _p, _a, f in found):
+            found.append(("OneDrive", "", folder))
+    pretty = {"ProtonDrive": "Proton Drive", "GoogleDrive": "Google Drive", "DriveFS": "Google Drive", "iCloudDrive": "iCloud Drive"}
+    result, seen = [], set()
+    for provider, account, folder in found:
+        if os.path.normcase(folder) in seen:
+            continue
+        seen.add(os.path.normcase(folder))
+        title = pretty.get(provider, provider)
+        several = sum(1 for p, _a, _f in found if p == provider) > 1
+        result.append((f"{title} – {account}" if several and account else title, folder))
+    return result
 
 
 def open_external(target: str) -> None:

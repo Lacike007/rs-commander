@@ -351,7 +351,10 @@ The lower part of the menu under the folder button acts on the folder **selected
 pane**. If none is selected, it acts on the folder you are currently in. The name is always
 spelled out in the item.
 
-The same menu also has **Volumes** (mounted drives, automatic) and **Recent destinations**.
+The same menu also has **Volumes** (mounted drives, automatic), **Cloud Storage** (Proton Drive,
+iCloud Drive, Google Drive, OneDrive, Dropbox… – those you are signed in to in the system and see
+in Finder or Explorer; on Linux, accounts connected through the system are listed with the drives)
+and **Recent destinations**.
 How many to show (5 by default, at most 20) is set in **Settings** in the *Recent destinations*
 row; *Don't Show* turns them off and the app stops remembering them. **Clear** next to it empties
 the list.

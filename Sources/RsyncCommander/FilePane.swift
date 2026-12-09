@@ -807,6 +807,35 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
         onCommand?(.connect)
     }
 
+    /// Cloudové úložiská ako v bočnom paneli Findera: iCloud Drive a priečinky, ktoré macOS pripája
+    /// do ~/Library/CloudStorage (Proton Drive, Google Drive, OneDrive, Dropbox…). Názov podľa poskytovateľa,
+    /// pri viacerých účtoch toho istého poskytovateľa aj s účtom.
+    static func cloudPlaces() -> [(title: String, path: String)] {
+        let fm = FileManager.default
+        let home = fm.homeDirectoryForCurrentUser.path
+        var result: [(title: String, path: String)] = []
+        let icloud = home + "/Library/Mobile Documents/com~apple~CloudDocs"
+        if fm.fileExists(atPath: icloud) { result.append(("iCloud Drive", icloud)) }
+        let base = home + "/Library/CloudStorage"
+        let names = ((try? fm.contentsOfDirectory(atPath: base)) ?? []).filter { !$0.hasPrefix(".") }.sorted()
+        let known = ["ProtonDrive": "Proton Drive", "GoogleDrive": "Google Drive", "OneDrive": "OneDrive", "Dropbox": "Dropbox",
+                     "Box": "Box", "pCloudDrive": "pCloud Drive", "SynologyDrive": "Synology Drive", "Nextcloud": "Nextcloud"]
+        let parsed = names.compactMap { name -> (provider: String, account: String, path: String)? in
+            let path = base + "/" + name
+            var isDir: ObjCBool = false
+            guard fm.fileExists(atPath: path, isDirectory: &isDir), isDir.boolValue else { return nil }
+            let parts = name.split(separator: "-", maxSplits: 1).map(String.init)
+            var account = parts.count > 1 ? parts[1] : ""
+            if account.hasSuffix("-folder") { account = String(account.dropLast(7)) }
+            return (known[parts[0]] ?? parts[0], account, path)
+        }
+        for item in parsed {
+            let shared = parsed.filter { $0.provider == item.provider }.count > 1
+            result.append((shared && !item.account.isEmpty ? "\(item.provider) – \(item.account)" : item.provider, item.path))
+        }
+        return result
+    }
+
     /// Servery z obľúbených; položka skopíruje označené súbory do priečinka uloženého v obľúbenej
     /// (bez cesty do domovského priečinka na serveri), bez otvárania servera v paneli.
     private func sendMenu() -> NSMenu? {
@@ -1652,6 +1681,15 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
                 let item = NSMenuItem()
                 item.view = row
                 menu.addItem(item)
+            }
+        }
+
+        let clouds = Self.cloudPlaces()
+        if !clouds.isEmpty {
+            menu.addItem(.separator())
+            header(L("Cloudové úložiská"))
+            for cloud in clouds {
+                menu.addItem(place(cloud.title, cloud.path, #selector(placeChosen(_:))))
             }
         }
 
