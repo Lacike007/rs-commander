@@ -7549,10 +7549,15 @@ class TFTP:
     def get(remote: str, host: str, port: int, path: str, progress=lambda _d, _t: None, cancelled=lambda: False) -> None:
         """Stiahne súbor; cieľ vznikne až po úspešnom prenose."""
         link = TFTP._Link(host, port)
-        partial = path + ".tftp-part"
+        # Náhodný názov vytvorený výhradne (O_EXCL): podstrčený odkaz s očakávaným menom by inak presmeroval zápis.
+        try:
+            descriptor, partial = tempfile.mkstemp(prefix=".tftp-", suffix=".part", dir=os.path.dirname(path) or ".")
+        except OSError as error:
+            link.close()
+            raise TFTPFailed(T("Súbor sa nedá zapísať.") + f" ({error.strerror or error})") from None
         finished = False
         try:
-            with open(partial, "wb") as handle:
+            with os.fdopen(descriptor, "wb") as handle:
                 expected, received = 1, 0
                 reply = TFTP._exchange(link, TFTP._request(1, remote), lambda r: TFTP._is(r, 3, 1), cancelled)
                 while True:

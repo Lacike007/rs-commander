@@ -157,9 +157,12 @@ enum TFTP {
     static func get(_ remoteName: String, host: String, port: UInt16, to path: String,
                     progress: (Int64, Int64) -> Void = { _, _ in }, cancelled: () -> Bool = { false }) throws {
         let socket = try Socket(host: host, port: port)
-        let partial = path + ".tftp-part"
-        FileManager.default.createFile(atPath: partial, contents: nil, attributes: [.posixPermissions: 0o644])
-        guard let handle = FileHandle(forWritingAtPath: partial) else { throw Failure(message: L("Súbor sa nedá zapísať.")) }
+        // Náhodný názov vytvorený výhradne a bez nasledovania odkazu: podstrčený odkaz by inak presmeroval zápis.
+        let partial = ((path as NSString).deletingLastPathComponent as NSString)
+            .appendingPathComponent(".tftp-\(UUID().uuidString.prefix(12)).part")
+        let descriptor = open(partial, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o644)
+        guard descriptor >= 0 else { throw Failure(message: L("Súbor sa nedá zapísať.")) }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
         var finished = false
         defer {
             try? handle.close()

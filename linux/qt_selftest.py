@@ -1540,7 +1540,7 @@ if tftp_script.is_file():
         missing_error = str(error)
     check((tftp_dir / "server" / "firmware.bin").read_bytes() == payload and (tftp_dir / "spat.bin").read_bytes() == payload
           and rc.T("súbor sa nenašiel") in missing_error and not (tftp_dir / "x.bin").exists()
-          and not (tftp_dir / "x.bin.tftp-part").exists(), f"TFTP: odoslanie a stiahnutie ({missing_error})")
+          and not list(tftp_dir.glob(".tftp-*")), f"TFTP: odoslanie a stiahnutie ({missing_error})")
     dialog = rc.TFTPDialog(window, str(tftp_dir), None)
     dialog.host.setText("127.0.0.1")
     dialog.port.setText(str(port))
