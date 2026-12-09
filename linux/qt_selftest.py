@@ -1037,8 +1037,8 @@ check(rc.SelfUpdate.public_key() == rc.SelfUpdate.PUBLIC_KEY and not rc.SelfUpda
       "aktualizácia: bez skúšobného režimu len skutočný kľúč a https")
 server.shutdown()
 
-# HEIC a spájanie PDF cez pribalené knižnice (Windows): skúša sa len tam, kde sú nainštalované
-if rc.heif_library() or rc.pdf_library():
+# HEIC cez systém Windowsu (rozšírenia z Microsoft Store) a spájanie PDF cez pribalené pypdf
+if (WIN and rc.windows_heic()) or rc.pdf_library():
     from PySide6.QtGui import QImage
     real_which = rc.shutil.which
     rc.shutil.which = lambda name, *a, **k: None if name in ("heif-enc", "heif-convert", "pdfunite", "qpdf") else real_which(name, *a, **k)
@@ -1047,11 +1047,13 @@ if rc.heif_library() or rc.pdf_library():
     picture = QImage(120, 80, QImage.Format.Format_RGB32)
     picture.fill(QColor("#3a7"))
     picture.save(str(lib_dir / "fotka.png"), "PNG")
-    if rc.heif_library():
-        made = rc.convert_images([str(lib_dir / "fotka.png")], "heic", 60, 0)
-        back = rc.read_image(made[0]) if made else None
-        check(bool(made) and made[0].endswith(".heic") and back is not None and (back.width(), back.height()) == (120, 80),
-              f"HEIC cez pillow-heif: zápis aj čítanie {made}")
+    if WIN and rc.windows_heic():
+        (lib_dir / "foto č. 1.heic").write_bytes(rc.base64.b64decode(rc.HEIC_SAMPLE))
+        made = rc.convert_images([str(lib_dir / "foto č. 1.heic")], "jpeg", 80, 0)
+        back = QImage(made[0]) if made else None
+        check(bool(made) and made[0].endswith(".jpg") and back is not None and (back.width(), back.height()) == (120, 80),
+              f"HEIC cez systém Windowsu → JPEG {made}")
+        check(rc.heic_readable() and not rc.heic_writable(), "HEIC na Windowse: čítanie áno, zápis nie")
     if rc.pdf_library():
         rc.images_to_pdf([picture], str(lib_dir / "a.pdf"))
         merged = rc.make_pdf([str(lib_dir / "a.pdf"), str(lib_dir / "fotka.png")])
@@ -1059,7 +1061,7 @@ if rc.heif_library() or rc.pdf_library():
         check(pages == 2 and rc.pdf_merge_tool() == "pypdf", f"PDF cez pypdf: spojené {pages} strany")
     rc.shutil.which = real_which
 else:
-    print("      (HEIC a PDF cez knižnice: pillow-heif ani pypdf tu nie sú, preskočené)")
+    print("      (HEIC cez Windows a PDF cez pypdf: tu nie sú, preskočené)")
 
 # Dokumenty do PDF cez LibreOffice: náhradný soffice s tými istými prepínačmi (skutočný LibreOffice tu nemusí byť)
 if not WIN and rc.pdf_merge_tool():

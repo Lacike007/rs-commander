@@ -18,14 +18,24 @@ printf 'db_home: windows\n' > "$DEST/etc/nsswitch.conf"
 # Disky ako /c/…, /d/… (bez tohto súboru by boli pod /cygdrive/c); noacl: práva na NTFS spravuje Windows,
 # rsync ich neprepisuje na zvláštne zoznamy ACL.
 printf 'none / cygdrive binary,posix=0,noacl,user 0 0\n' > "$DEST/etc/fstab"
-for pkg in rsync openssh msys2-runtime bash libarchive coreutils; do
-    [ -d "/usr/share/licenses/$pkg" ] && cp -r "/usr/share/licenses/$pkg" "$DEST/share/licenses/"
-done
-pacman -Q rsync openssh msys2-runtime bash libarchive coreutils > "$DEST/VERSIONS.txt"
-cat >> "$DEST/VERSIONS.txt" <<TXT
-
-Programy v tomto priečinku sú z projektu MSYS2 (https://www.msys2.org) a majú vlastné licencie
-(rsync: GPL-3.0, OpenSSH: BSD, libarchive (bsdtar): BSD, coreutils (rm): GPL-3.0, MSYS2 runtime: LGPL/GPL) – texty sú v share/licenses.
-Zdrojové kódy: https://github.com/msys2/MSYS2-packages
-TXT
+# Licencie a verzie každého balíka MSYS2, z ktorého je niektorý pribalený program alebo knižnica,
+# s odkazom na presný zdrojový archív (GPL a LGPL to vyžadujú).
+PKGS=$(for f in "$DEST"/usr/bin/*; do pacman -Qoq "/usr/bin/$(basename "$f")" 2>/dev/null; done | sort -u)
+{
+    echo "Programy a knižnice v tomto priečinku sú z projektu MSYS2 (https://www.msys2.org)."
+    echo "Programs and libraries in this folder come from MSYS2. Package, version, license, source archive:"
+    echo
+    for pkg in $PKGS; do
+        desc=$(ls -d /var/lib/pacman/local/"$pkg"-[0-9]*/desc 2>/dev/null | head -1)
+        version=$(pacman -Q "$pkg" | cut -d' ' -f2)
+        base=$(awk '/^%BASE%$/{getline; print; exit}' "$desc" 2>/dev/null)
+        license=$(awk '/^%LICENSE%$/{f=1; next} /^$/{f=0} f' "$desc" 2>/dev/null | paste -sd' ' -)
+        echo "$pkg $version – $license"
+        echo "    https://repo.msys2.org/msys/sources/${base:-$pkg}-$version.src.tar.zst"
+        [ -d "/usr/share/licenses/$pkg" ] && cp -r "/usr/share/licenses/$pkg" "$DEST/share/licenses/"
+    done
+    echo
+    echo "Recepty zostavenia / build recipes: https://github.com/msys2/MSYS2-packages"
+    echo "Texty licencií GPL-3.0 a LGPL-3.0 sú aj v priečinku licenses vedľa appky; ostatné v share/licenses."
+} > "$DEST/VERSIONS.txt"
 ls "$DEST/usr/bin"

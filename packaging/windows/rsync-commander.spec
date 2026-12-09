@@ -13,9 +13,10 @@ a = Analysis(
         (str(ROOT / "Resources" / "Emoji"), "emoji"),     # obrázky ikon obľúbených (+ ich licencia)
         (str(ROOT / "docs" / "icon.png"), "."),           # ikona okna
     ],
-    # HEIC (pillow-heif + Pillow) a spájanie PDF (pypdf): na Windowse nie sú heif-convert ani pdfunite.
-    hiddenimports=["pillow_heif", "PIL.Image", "PIL.ImageOps", "pypdf"],
-    excludes=["tkinter", "pytest", "PyInstaller"],
+    # Spájanie PDF (pypdf): na Windowse nie je pdfunite. HEIC číta systém Windowsu (rozšírenia
+    # z Microsoft Store) – vlastný kodek HEVC sa nepribaľuje (patenty, GPL kodéru x265).
+    hiddenimports=["pypdf"],
+    excludes=["tkinter", "pytest", "PyInstaller", "PIL", "pillow_heif"],
     noarchive=False,
 )
 pyz = PYZ(a.pure)

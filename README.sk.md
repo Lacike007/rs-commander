@@ -422,6 +422,10 @@ Súbor si predtým môžete porovnať s kontrolným súčtom SHA-256 z poznámok
 - Každý príkaz na serveri si otvára vlastné spojenie SSH (pribalené ssh ho nevie zdieľať).
   Pri hesle, ktoré nie je uložené, sa naň pýta zakaždým – pomôže uložiť ho alebo použiť kľúč.
 - Po zrušení prenosu môže v cieľovom priečinku ostať dočasný súbor (`.názov.XXXXXX`).
+- Fotky HEIC číta samotný Windows s rozšíreniami **HEIF Image Extensions** (zadarmo) a **HEVC Video
+  Extensions** (môže byť platené) z Microsoft Store; inštalátor ich na poslednej strane ponúkne, ak
+  chýbajú. Prevod HEIC do JPEG, PNG či PDF funguje; uložiť HEIC Windows nevie, takže otočenie fotky
+  HEIC a uloženie do HEIC tam nie sú.
 - Aktualizácie: **Pomocník → Skontrolovať aktualizácie… → Aktualizovať teraz** stiahne nový inštalátor, overí jeho podpis,
   nainštaluje ho a appku znova spustí (od verzie 2.7.2; staršie verzie aktualizujete ručným spustením nového inštalátora).
 
@@ -433,6 +437,13 @@ Forky a pull requesty sú vítané.
 Ikony obľúbených v `Resources/Emoji` sú [Fluent Emoji](https://github.com/microsoft/fluentui-emoji)
 od Microsoftu, použité pod licenciou MIT (text v `Resources/Emoji/LICENSE`);
 znova ich stiahne `scripts/fetch_emoji.py`.
+
+Inštalátor pre Windows obsahuje aj samostatné programy a knižnice s vlastnými licenciami: Python (PSF),
+Qt a PySide6 (LGPL-3.0), cryptography s OpenSSL (Apache-2.0), pypdf (BSD), runtime Swiftu (Apache-2.0)
+a rsync, OpenSSH a bsdtar z [MSYS2](https://www.msys2.org) (rsync je GPL-3.0). V nainštalovanom
+priečinku je každý z nich s verziou, textom licencie a adresou zdrojového kódu
+(`THIRD-PARTY-NOTICES.txt`, `licenses`, `engine\tools\VERSIONS.txt`). Kodek HEVC v ňom nie je: fotky
+HEIC číta Windows vlastnými rozšíreniami.
 
 Máte nápad, čo vylepšiť, alebo niečo nefunguje?
 

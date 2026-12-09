@@ -54,8 +54,18 @@ Filename: "{app}\Rsync Commander.exe"; Description: "{cm:LaunchProgram,Rsync Com
 ; Aktualizácia z appky (tichá inštalácia s /RELAUNCH): po inštalácii ju znova spustiť. Bez /RELAUNCH
 ; (napr. tichá inštalácia v skúškach) sa nespustí.
 Filename: "{app}\Rsync Commander.exe"; Flags: nowait runasoriginaluser; Check: Relaunch
+; Fotky HEIC číta Windows len s rozšíreniami z Microsoft Store (appka vlastný kodek HEVC nepribaľuje).
+; Ponúknu sa, len keď chýbajú; predvolene nezaškrtnuté.
+Filename: "ms-windows-store://pdp/?ProductId=9PMMSR1CGPWG"; Description: "{cm:HeifStore}"; Flags: shellexec postinstall skipifsilent unchecked nowait runasoriginaluser; Check: AppxMissing('Microsoft.HEIFImageExtension')
+Filename: "ms-windows-store://pdp/?ProductId=9NMZLZ57R3T7"; Description: "{cm:HevcStore}"; Flags: shellexec postinstall skipifsilent unchecked nowait runasoriginaluser; Check: AppxMissing('Microsoft.HEVCVideoExtension')
 
 [CustomMessages]
+en.HeifStore=HEIC photos: get "HEIF Image Extensions" from the Microsoft Store (free)
+sk.HeifStore=Fotky HEIC: stiahnuť „HEIF Image Extensions“ z Microsoft Store (zadarmo)
+cs.HeifStore=Fotky HEIC: stáhnout „HEIF Image Extensions“ z Microsoft Store (zdarma)
+en.HevcStore=HEIC photos: get "HEVC Video Extensions" from the Microsoft Store (may be paid)
+sk.HevcStore=Fotky HEIC: stiahnuť „HEVC Video Extensions“ z Microsoft Store (môže byť platené)
+cs.HevcStore=Fotky HEIC: stáhnout „HEVC Video Extensions“ z Microsoft Store (může být placené)
 en.AppRunning=Rsync Commander is running. Setup will close it – transfers in progress will be interrupted.%n%nContinue?
 sk.AppRunning=Rsync Commander je spustený. Inštalácia ho zavrie – prebiehajúce prenosy sa prerušia.%n%nPokračovať?
 cs.AppRunning=Rsync Commander je spuštěný. Instalace ho zavře – probíhající přenosy se přeruší.%n%nPokračovat?
@@ -113,6 +123,18 @@ begin
   Result := Reason = '';
   if not Result and not UninstallSilent then
     MsgBox(Reason, mbError, MB_OK);
+end;
+
+{ Chýba prihlásenému používateľovi balík z Microsoft Store (napr. rozšírenie pre HEIC)? }
+function AppxMissing(Name: String): Boolean;
+var
+  Code: Integer;
+begin
+  Result := False;
+  if Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+          '-NoProfile -NonInteractive -Command "if (Get-AppxPackage -Name ''' + Name + '*'') { exit 0 } else { exit 1 }"',
+          '', SW_HIDE, ewWaitUntilTerminated, Code) then
+    Result := Code = 1;
 end;
 
 function Relaunch: Boolean;

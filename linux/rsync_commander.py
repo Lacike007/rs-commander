@@ -561,7 +561,18 @@ EN = {
     "Na %s treba balík %s": "%s needs the package %s", "Nainštalujte ho v Termináli:\n\n%s": "Install it in a terminal:\n\n%s",
     "Nainštalovať ho teraz? Systém si vypýta heslo správcu.": "Install it now? The system will ask for the administrator password.",
     "Nainštalovať": "Install", "Inštalácia sa nepodarila": "The installation failed",
-    "Skúste to v Termináli:\n\n%s": "Try it in a terminal:\n\n%s", " (doinštaluje sa)": " (will be installed)",
+    "Skúste to v Termináli:\n\n%s": "Try it in a terminal:\n\n%s", " (doinštaluje sa)": " (will be installed)", " (Windows ho uložiť nevie)": " (Windows cannot save it)",
+    "Fotky HEIC Windows otvorí až s rozšíreniami z Microsoft Store": "Windows opens HEIC photos only with extensions from the Microsoft Store",
+    "Nainštalujte „HEIF Image Extensions“ a „HEVC Video Extensions“ (to druhé môže byť v Store platené). Potom kliknite na Skúsiť znova.":
+        "Install “HEIF Image Extensions” and “HEVC Video Extensions” (the latter may be paid in the Store). Then click Try Again.",
+    "Otvoriť Microsoft Store": "Open Microsoft Store",
+    "Otočiť fotku HEIC sa na Windowse nedá – Windows vie HEIC len čítať. Previesť ju do JPEG sa dá.":
+        "A HEIC photo cannot be rotated on Windows – Windows can only read HEIC. Converting it to JPEG works.",
+    " Pre HEIC nainštalujte z Microsoft Store rozšírenia HEIF Image Extensions a HEVC Video Extensions.":
+        " For HEIC install HEIF Image Extensions and HEVC Video Extensions from the Microsoft Store.",
+    "fotky HEIC v rýchlych akciách (konverzia do JPEG, PNG a PDF; na Windowse len čítanie)":
+        "HEIC photos in quick actions (convert to JPEG, PNG and PDF; read only on Windows)",
+    "rozšírenia Windowsu": "Windows extensions",
     "otvorenie obrázkov HEIC": "Opening HEIC images", "ukladanie do formátu HEIC": "Saving as HEIC",
     "spájanie súborov PDF": "Combining PDF files", "úpravu obrázkov HEIC": "Editing HEIC images",
     "všetky funkcie appky": "All features of the app", "Nainštalovať chýbajúce": "Install missing",
@@ -1197,7 +1208,7 @@ def office_to_pdf(path: str, folder: str) -> str:
     out = job / "document.pdf"
     if suite.engine == "msoffice":
         script = base64.b64encode(MS_OFFICE_SCRIPT.encode("utf-16-le")).decode()
-        command = ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", script]
+        command = [POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", script]
         env = {**os.environ, "RSC_OFFICE_APP": MS_OFFICE_APP[kind], "RSC_OFFICE_IN": str(source), "RSC_OFFICE_OUT": str(out)}
         what = f"{MS_OFFICE_APP[kind]}: {path}"
     else:
@@ -1237,15 +1248,84 @@ def free_path(folder: str, base: str, ext: str) -> str:
     return candidate
 
 
-def heif_library():
-    """pillow-heif (pribalené na Windowse, kde heif-convert ani doplnok pre Qt nie je); None, ak chýba."""
+POWERSHELL = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+
+# HEIC na Windowse cez systémový dekodér (rozšírenia „HEIF Image Extensions“ a „HEVC Video Extensions“
+# z Microsoft Store): appka nepribaľuje vlastný kodek HEVC (patenty, licencia GPL kodéru x265).
+# Dekodér sám použije otočenie z fotky; orientácia z metadát sa uplatní, len ak ju ešte hlási.
+WINDOWS_HEIC_SCRIPT = r"""
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName PresentationCore
+$s = [IO.File]::OpenRead($env:RSC_IMG_IN)
+try {
+  $d = [Windows.Media.Imaging.BitmapDecoder]::Create($s, [Windows.Media.Imaging.BitmapCreateOptions]::None, [Windows.Media.Imaging.BitmapCacheOption]::OnLoad)
+  [Windows.Media.Imaging.BitmapSource]$b = $d.Frames[0]
+  $o = 1; try { $q = $d.Frames[0].Metadata.GetQuery('System.Photo.Orientation'); if ($q) { $o = [int]$q } } catch {}
+  $angle = @{1 = 0; 2 = 0; 3 = 180; 4 = 180; 5 = 270; 6 = 90; 7 = 90; 8 = 270}[$o]
+  if ($angle -or ($o -in 2, 4, 5, 7)) {
+    $g = New-Object Windows.Media.TransformGroup
+    if ($o -in 2, 4, 5, 7) { $g.Children.Add((New-Object Windows.Media.ScaleTransform(-1, 1))) }
+    if ($angle) { $g.Children.Add((New-Object Windows.Media.RotateTransform($angle))) }
+    $b = New-Object Windows.Media.Imaging.TransformedBitmap($b, $g)
+  }
+  $e = New-Object Windows.Media.Imaging.PngBitmapEncoder
+  $e.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($b))
+  $f = [IO.File]::Create($env:RSC_IMG_OUT)
+  try { $e.Save($f) } finally { $f.Close() }
+} finally { $s.Close() }
+"""
+# Malá vlastná fotka HEIC (120 × 80) na zistenie, či systém HEIC prečíta.
+HEIC_SAMPLE = "AAAAJGZ0eXBoZWljAAAAAG1pZjFNaVBybWlhZk1pSEJoZWljAAABwm1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAHBpY3QAAAAAAAAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAAADnBpdG0AAAAAAAEAAAA4aWluZgAAAAAAAgAAABVpbmZlAgAAAAABAABodmMxAAAAABVpbmZlAgAAAQACAABFeGlmAAAAABppcmVmAAAAAAAAAA5jZHNjAAIAAQABAAAA5WlwcnAAAADEaXBjbwAAABNjb2xybmNseAACAAIABoAAAAAMY2xsaQDLAEAAAAAUaXNwZQAAAAAAAAB4AAAAUAAAAAlpcm90AAAAABBwaXhpAAAAAAMICAgAAABwaHZjQwEDcAAAALAAAAAAAB7wAPz9+PgAAAsDoAABABdAAQwB//8DcAAAAwCwAAADAAADAB5wJKEAAQAiQgEBA3AAAAMAsAAAAwAAAwAeoBQgUcK+Ie5FlU3AgIGAIKIAAQAJRAHAYXLIQFMkAAAAGWlwbWEAAAAAAAAAAQABBoECAwWGhAAAACxpbG9jAAAAAEQAAAIAAQAAAAEAAAIaAAAAXgACAAAAAQAAAfYAAAAkAAAAAW1kYXQAAAAAAAAAkgAAAAZFeGlmAABNTQAqAAAACAABARIAAwAAAAEAAQAAAAAAAAAAAFooAa+zYNxGgXz//lu56/8TH//2zvw/MWQMR6U/5WdvwYf//4qu+FT3T2RLRWded6h/4i6v/CBvDF0HQmHF38+0XJ5rQdRklH8rIcuTjiytXXil4DUvMAAaINQ="
+HEIC_STORE = {"HEIF Image Extensions": "ms-windows-store://pdp/?ProductId=9PMMSR1CGPWG",
+              "HEVC Video Extensions": "ms-windows-store://pdp/?ProductId=9NMZLZ57R3T7"}
+_windows_heic: bool | None = None
+
+
+def windows_heic_to_png(path: str, out: str) -> bool:
+    """HEIC → PNG cez systémový dekodér Windowsu; False, keď chýbajú rozšírenia alebo súbor nie je obrázok."""
+    script = base64.b64encode(WINDOWS_HEIC_SCRIPT.encode("utf-16-le")).decode()
     try:
-        import pillow_heif
-        from PIL import Image, ImageOps
-    except ImportError:
-        return None
-    pillow_heif.register_heif_opener()
-    return Image, ImageOps
+        result = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", script],
+                                capture_output=True, timeout=120, stdin=subprocess.DEVNULL,
+                                env={**os.environ, "RSC_IMG_IN": path, "RSC_IMG_OUT": out}, **NO_WINDOW)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0 and os.path.exists(out) and os.path.getsize(out) > 0
+
+
+def windows_heic() -> bool:
+    """Prečíta Windows HEIC? Skúsi to raz na vzorke (výsledok sa pamätá do ďalšieho zistenia)."""
+    global _windows_heic
+    if _windows_heic is None:
+        with tempfile.TemporaryDirectory(prefix="rsc-heif-") as folder:
+            sample = os.path.join(folder, "a.heic")
+            with open(sample, "wb") as handle:
+                handle.write(base64.b64decode(HEIC_SAMPLE))
+            _windows_heic = windows_heic_to_png(sample, os.path.join(folder, "a.png"))
+    return _windows_heic
+
+
+def offer_windows_heic(parent: QWidget, then) -> None:
+    """Windows bez rozšírení pre HEIC: odkaz do Microsoft Store, potom skúsiť znova."""
+    global _windows_heic
+    box = QMessageBox(QMessageBox.Icon.Information, "Rsync Commander", T("Fotky HEIC Windows otvorí až s rozšíreniami z Microsoft Store"), parent=parent)
+    box.setInformativeText(T("Nainštalujte „HEIF Image Extensions“ a „HEVC Video Extensions“ (to druhé môže byť v Store platené). Potom kliknite na Skúsiť znova."))
+    store = box.addButton(T("Otvoriť Microsoft Store"), QMessageBox.ButtonRole.ActionRole)
+    again = box.addButton(T("Skúsiť znova"), QMessageBox.ButtonRole.AcceptRole)
+    box.addButton(QMessageBox.StandardButton.Cancel)
+    while True:
+        box.exec()
+        if box.clickedButton() is store:
+            for link in HEIC_STORE.values():
+                open_external(link)
+            continue
+        if box.clickedButton() is again:
+            _windows_heic = None
+            if windows_heic():
+                then()
+                return
+            continue
+        return
 
 
 def pdf_library():
@@ -1258,14 +1338,16 @@ def pdf_library():
 
 
 def heic_writable() -> bool:
+    """Uložiť do HEIC: doplnok Qt alebo heif-enc (Linux). Systémový kodér Windowsu sa z appky použiť nedá."""
     from PySide6.QtGui import QImageWriter
     formats = {bytes(f).lower() for f in QImageWriter.supportedImageFormats()}
-    return b"heif" in formats or b"heic" in formats or shutil.which("heif-enc") is not None or heif_library() is not None
+    return b"heif" in formats or b"heic" in formats or shutil.which("heif-enc") is not None
 
 
 def heic_readable() -> bool:
     formats = {bytes(f).lower() for f in QImageReader.supportedImageFormats()}
-    return b"heif" in formats or b"heic" in formats or shutil.which("heif-convert") is not None or heif_library() is not None
+    return (b"heif" in formats or b"heic" in formats or shutil.which("heif-convert") is not None
+            or (ON_WINDOWS and windows_heic()))
 
 
 def is_heic(path: str) -> bool:
@@ -1330,17 +1412,13 @@ def read_image(path: str):
             subprocess.run(["heif-convert", path, out], capture_output=True)
             image = QImage(out) if os.path.exists(out) else QImage()
             image = image.copy()
-    if image.isNull() and is_heic(path) and heif_library():
-        Image, ImageOps = heif_library()
-        try:
-            with Image.open(path) as opened:
-                picture = ImageOps.exif_transpose(opened).convert("RGBA")
-            data = picture.tobytes("raw", "RGBA")
-            image = QImage(data, picture.width, picture.height, 4 * picture.width, QImage.Format.Format_RGBA8888).copy()
-        except (OSError, ValueError):
-            image = QImage()
+    if image.isNull() and is_heic(path) and ON_WINDOWS:
+        with tempfile.TemporaryDirectory(prefix="rsc-heif-") as folder:
+            out = os.path.join(folder, "a.png")
+            image = QImage(out).copy() if windows_heic_to_png(path, out) else QImage()
     if image.isNull():
-        hint = T(" Pre HEIC nainštalujte balík libheif-examples alebo kimageformat-plugins.") \
+        hint = (T(" Pre HEIC nainštalujte z Microsoft Store rozšírenia HEIF Image Extensions a HEVC Video Extensions.") if ON_WINDOWS
+                else T(" Pre HEIC nainštalujte balík libheif-examples alebo kimageformat-plugins.")) \
             if os.path.splitext(path)[1].lower() in (".heic", ".heif", ".avif") else ""
         raise RuntimeError(T("„%s“ sa nedá otvoriť ako obrázok.") % os.path.basename(path) + hint)
     return image
@@ -1366,17 +1444,6 @@ def write_image(image, target: str, key: str, quality: int) -> None:
         writer.setQuality(quality)
     if writer.canWrite() and writer.write(image):
         return
-    if key == "heic" and not shutil.which("heif-enc") and heif_library():
-        Image, _ops = heif_library()
-        with tempfile.TemporaryDirectory(prefix="rsc-heif-") as folder:
-            png = os.path.join(folder, "a.png")
-            image.save(png, "PNG")
-            try:
-                with Image.open(png) as opened:
-                    opened.save(target, format="HEIF", quality=quality or 50)
-                return
-            except (OSError, ValueError):
-                pass
     if key == "heic" and shutil.which("heif-enc"):
         with tempfile.TemporaryDirectory(prefix="rsc-heif-") as folder:
             png = os.path.join(folder, "a.png")
@@ -1640,7 +1707,8 @@ class ConvertDialog(QDialog):
         self.format = QComboBox()
         heic = heic_writable() or apt_installer() is not None
         for key, title, _, _ in CONVERT_FORMATS:
-            self.format.addItem(title if key != "heic" or heic_writable() else title + T(" (doinštaluje sa)"), key)
+            self.format.addItem(title if key != "heic" or heic_writable()
+                                else title + (T(" (Windows ho uložiť nevie)") if ON_WINDOWS else T(" (doinštaluje sa)")), key)
             if key == "heic" and not heic:
                 self.format.model().item(self.format.count() - 1).setEnabled(False)
         saved = Prefs.text("convertFormat", "jpeg")
@@ -3244,7 +3312,10 @@ class Pane(QWidget):
     def quick_convert(self, images: list[str]) -> None:
         # Fotky HEIC z telefónu: bez libheif ich Qt neotvorí – ponúknuť doinštalovanie.
         if any(is_heic(p) for p in images) and not heic_readable():
-            offer_packages(self, ["libheif-examples"], T("otvorenie obrázkov HEIC"), lambda: self.quick_convert(images))
+            if ON_WINDOWS:
+                offer_windows_heic(self, lambda: self.quick_convert(images))
+            else:
+                offer_packages(self, ["libheif-examples"], T("otvorenie obrázkov HEIC"), lambda: self.quick_convert(images))
             return
         dialog = ConvertDialog(self, len(images))
         if dialog.exec() != QDialog.DialogCode.Accepted:
@@ -3277,7 +3348,10 @@ class Pane(QWidget):
             offer_packages(self, ["poppler-utils"], T("spájanie súborov PDF"), lambda: self.quick_pdf(sources))
             return
         if any(is_heic(p) for p in sources) and not heic_readable():
-            offer_packages(self, ["libheif-examples"], T("otvorenie obrázkov HEIC"), lambda: self.quick_pdf(sources))
+            if ON_WINDOWS:
+                offer_windows_heic(self, lambda: self.quick_pdf(sources))
+            else:
+                offer_packages(self, ["libheif-examples"], T("otvorenie obrázkov HEIC"), lambda: self.quick_pdf(sources))
             return
         self.run_quick(lambda: [make_pdf(sources)])
 
@@ -3289,7 +3363,10 @@ class Pane(QWidget):
 
     def quick_rotate(self, images: list[str], degrees: int) -> None:
         if any(is_heic(p) for p in images) and not (heic_readable() and heic_writable()):
-            offer_packages(self, ["libheif-examples"], T("úpravu obrázkov HEIC"), lambda: self.quick_rotate(images, degrees))
+            if ON_WINDOWS:
+                QMessageBox.information(self, "Rsync Commander", T("Otočiť fotku HEIC sa na Windowse nedá – Windows vie HEIC len čítať. Previesť ju do JPEG sa dá."))
+            else:
+                offer_packages(self, ["libheif-examples"], T("úpravu obrázkov HEIC"), lambda: self.quick_rotate(images, degrees))
             return
         self.run_quick(lambda: rotate_images(images, degrees))
 
@@ -6581,8 +6658,9 @@ class DependenciesDialog(QDialog):
              "found": system_tar if os.path.isfile(system_tar) else None, "hint": T("súčasť Windows 10 (1803) a novších")},
             {"name": "7-Zip", "purpose": T("archívy arj a tie 7z a rar, ktoré tar neprečíta"), "found": seven,
              "hint": "winget install 7zip.7zip"},
-            {"name": "HEIC", "purpose": T("fotky HEIC v rýchlych akciách (konverzia, otočenie, PDF)"),
-             "found": "pillow-heif" if heic_readable() and heic_writable() else None, "hint": reinstall},
+            {"name": "HEIC", "purpose": T("fotky HEIC v rýchlych akciách (konverzia do JPEG, PNG a PDF; na Windowse len čítanie)"),
+             "found": T("rozšírenia Windowsu") if windows_heic() else None,
+             "hint": "Microsoft Store: HEIF Image Extensions, HEVC Video Extensions"},
             {"name": "PDF", "purpose": T("spájanie súborov PDF v rýchlej akcii Vytvoriť PDF"), "found": pdf_merge_tool(),
              "hint": reinstall},
             DependenciesDialog.office_tool(),

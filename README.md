@@ -431,6 +431,10 @@ Good to know on Windows:
 - Every command on a server opens its own SSH connection (the bundled ssh cannot share one).
   With a password that is not stored, it is asked for each time – storing it or using a key avoids that.
 - Cancelling a transfer may leave a temporary file (`.name.XXXXXX`) in the destination folder.
+- HEIC photos are read by Windows itself, with **HEIF Image Extensions** (free) and **HEVC Video
+  Extensions** (may be paid) from the Microsoft Store; the installer offers them on its last page when
+  they are missing. Converting HEIC to JPEG, PNG or PDF works; Windows cannot save HEIC, so rotating
+  a HEIC photo or saving as HEIC is not available there.
 - Updates: **Help → Check for updates… → Update now** downloads the new installer, checks its signature, installs it and
   restarts the app (from version 2.7.2 on; earlier versions are updated by running the new installer by hand).
 
@@ -442,6 +446,13 @@ Forks and pull requests are welcome.
 The favorite icons in `Resources/Emoji` are [Fluent Emoji](https://github.com/microsoft/fluentui-emoji)
 by Microsoft, used under the MIT license (text in `Resources/Emoji/LICENSE`);
 `scripts/fetch_emoji.py` downloads them again.
+
+The Windows installer also contains separate programs and libraries under their own licenses:
+Python (PSF), Qt and PySide6 (LGPL-3.0), cryptography with OpenSSL (Apache-2.0), pypdf (BSD), the Swift
+runtime (Apache-2.0), and rsync, OpenSSH and bsdtar from [MSYS2](https://www.msys2.org) (rsync is
+GPL-3.0). The installed folder lists each of them with its version, license text and the address of
+its source code (`THIRD-PARTY-NOTICES.txt`, `licenses`, `engine\tools\VERSIONS.txt`). It contains
+no HEVC codec: HEIC photos are read by Windows' own extensions.
 
 Have an idea or found a problem?
 

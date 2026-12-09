@@ -2,7 +2,7 @@
 #   powershell -File scripts\windows\package.ps1 -Engine build\windows\RsyncCommander
 # Vstup: priečinok s jadrom (RsyncCommander.exe, knižnice Swiftu, tools\) – v CI ho skladá krok pred týmto.
 # Výstup: build\windows\app\Rsync Commander\ (spustiteľné bez inštalácie) a dist\rsync-commander-<verzia>-windows-x64-setup.exe.
-# Treba: Python s balíkmi PySide6-Essentials, cryptography, pyinstaller, pillow, pillow-heif, pypdf; Inno Setup 6 (ISCC).
+# Treba: Python s balíkmi PySide6-Essentials, cryptography, pyinstaller, pillow (len na ikonu), pypdf; Inno Setup 6 (ISCC).
 param([string]$Engine = "build\windows\RsyncCommander")
 $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
@@ -22,6 +22,9 @@ New-Item -ItemType Directory -Force $engineOut | Out-Null
 Copy-Item (Join-Path $Engine "RsyncCommander.exe"), (Join-Path $Engine "*.dll") $engineOut
 Copy-Item -Recurse -Force (Join-Path $Engine "tools") $engineOut
 Copy-Item LICENSE $app
+# Licencie cudzích súčastí (THIRD-PARTY-NOTICES.txt + priečinok licenses).
+python scripts\windows\third_party.py $app
+if ($LASTEXITCODE -ne 0) { exit 1 }
 
 # Skúška: zabalená appka sa musí sama spustiť, nájsť jadro a vykresliť okno.
 $shot = Join-Path $root "build\windows\smoke.png"

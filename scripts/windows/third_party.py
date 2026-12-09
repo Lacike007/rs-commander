@@ -1,0 +1,97 @@
+"""Licencie cudzích súčastí vo Windows balíku: THIRD-PARTY-NOTICES.txt a priečinok licenses vedľa appky.
+Spúšťa ho scripts/windows/package.ps1 po PyInstaller-i (tým istým Pythonom, z ktorého sa appka zabalila):
+    python scripts/windows/third_party.py "build/windows/app/Rsync Commander"
+Verzie a texty licencií berie z nainštalovaných balíkov, takže zodpovedajú tomu, čo je naozaj pribalené."""
+import importlib.metadata as metadata
+import shutil
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+STATIC = ROOT / "packaging" / "windows" / "licenses"
+
+# (balík v pip, čo to je, licencia, kde sú zdrojové kódy)
+PYTHON_PACKAGES = [
+    ("PySide6-Essentials", "Qt for Python (PySide6) a knižnice Qt 6 (Qt6*.dll, pluginy)", "LGPL-3.0",
+     "https://download.qt.io/official_releases/QtForPython/ a https://download.qt.io/official_releases/qt/"),
+    ("shiboken6", "Shiboken6 (väzba Pythonu na Qt)", "LGPL-3.0", "https://download.qt.io/official_releases/QtForPython/"),
+    ("cryptography", "cryptography (aj pribalená knižnica OpenSSL)", "Apache-2.0 OR BSD-3-Clause; OpenSSL: Apache-2.0",
+     "https://github.com/pyca/cryptography, https://github.com/openssl/openssl"),
+    ("cffi", "cffi", "MIT-0", "https://github.com/python-cffi/cffi"),
+    ("pycparser", "pycparser", "BSD-3-Clause", "https://github.com/eliben/pycparser"),
+    ("pypdf", "pypdf (spájanie PDF)", "BSD-3-Clause", "https://github.com/py-pdf/pypdf"),
+]
+
+
+def main(app: Path) -> None:
+    out = app / "licenses"
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    for text in STATIC.glob("*.txt"):
+        shutil.copy(text, out / text.name)
+    python_license = Path(sys.base_prefix) / "LICENSE.txt"
+    if python_license.exists():
+        shutil.copy(python_license, out / "Python-PSF.txt")
+
+    lines = [
+        "Rsync Commander pre Windows – súčasti tretích strán / third-party components",
+        "=" * 76,
+        "",
+        "Rsync Commander sám je pod licenciou MIT (súbor LICENSE). Spolu s ním sa inštalujú tieto",
+        "samostatné programy a knižnice s vlastnými licenciami. Texty licencií sú v priečinku",
+        "licenses. Knižnice pod LGPL (Qt, PySide6, Shiboken6) sú samostatné súbory DLL/PYD a dajú",
+        "sa nahradiť inou zostavou tej istej verzie.",
+        "",
+        "Rsync Commander itself is MIT licensed (LICENSE). It is installed together with the",
+        "following separate programs and libraries under their own licenses; the license texts",
+        "are in the licenses folder. The LGPL libraries (Qt, PySide6, Shiboken6) are separate",
+        "DLL/PYD files and can be replaced with another build of the same version.",
+        "",
+        f"Python {sys.version.split()[0]} – PSF License (licenses/Python-PSF.txt) – https://www.python.org/downloads/source/",
+        "",
+    ]
+    has_cffi = any((app / "_internal").glob("_cffi_backend*"))
+    for name, what, license_name, source in PYTHON_PACKAGES:
+        if name in ("cffi", "pycparser") and not has_cffi:
+            continue  # cryptography ich potrebuje len pri zostavení, do balíka sa nedostanú
+        try:
+            dist = metadata.distribution(name)
+        except metadata.PackageNotFoundError:
+            continue
+        copied = []
+        for file in dist.files or []:
+            if any(key in file.name.upper() for key in ("LICENSE", "COPYING", "NOTICE")) and "Commercial" not in file.name:
+                target = out / f"{name}-{file.name}"
+                shutil.copy(file.locate(), target)
+                copied.append(target.name)
+        if license_name.startswith("LGPL"):
+            copied += ["LGPL-3.0.txt", "GPL-3.0.txt"]
+        lines += [f"{what} {dist.version}", f"  licencia / license: {license_name}",
+                  f"  texty / texts: {', '.join('licenses/' + c for c in copied)}", f"  zdroje / source: {source}", ""]
+    lines += [
+        "PyInstaller bootloader (Rsync Commander.exe) – GPL-2.0 with the PyInstaller bootloader exception,",
+        "  which allows distributing it with programs under any license – https://github.com/pyinstaller/pyinstaller",
+        "",
+        "Swift runtime and Foundation (engine\\swift*.dll, Foundation*.dll, dispatch.dll, BlocksRuntime.dll) –",
+        "  Apache-2.0 with Runtime Library Exception (licenses/Swift-Apache-2.0-with-Runtime-Library-Exception.txt)",
+        "  – https://github.com/swiftlang",
+        "ICU (engine\\_FoundationICU.dll) – Unicode License v3 (licenses/ICU-Unicode-3.0.txt) – https://github.com/unicode-org/icu",
+        "libxml2, libcurl and zlib built into FoundationXML.dll and FoundationNetworking.dll – MIT, curl and zlib licenses",
+        "  – https://gitlab.gnome.org/GNOME/libxml2, https://curl.se, https://zlib.net",
+        "Microsoft Visual C++ runtime (msvcp140*.dll, vcruntime140*.dll, concrt140.dll, vccorlib140.dll) –",
+        "  redistributable under the Microsoft Visual Studio license terms",
+        "",
+        "rsync, OpenSSH, bsdtar (libarchive), sh, rm and their libraries (engine\\tools) – from MSYS2;",
+        "  each package, its version, license and source archive is listed in engine\\tools\\VERSIONS.txt,",
+        "  the license texts are in engine\\tools\\share\\licenses. rsync and coreutils are GPL-3.0.",
+        "",
+        "Fluent Emoji (_internal\\emoji\\*.png) – Microsoft, MIT (_internal\\emoji\\LICENSE) – https://github.com/microsoft/fluentui-emoji",
+        "",
+    ]
+    (app / "THIRD-PARTY-NOTICES.txt").write_text("\n".join(lines), encoding="utf-8")
+    print(f"ok    licencie: {len(list(out.iterdir()))} súborov v {out}")
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]))
