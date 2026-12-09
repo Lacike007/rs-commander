@@ -380,6 +380,15 @@ if CommandLine.arguments.contains("--shell-list-selftest") {
         if !ok { failed += 1 }
         print(ok ? "ok  " : "FAIL", label, summary)
     }
+    // Názov s novým riadkom nesmie vyrobiť ďalšiu položku (napr. „../../x“ mimo priečinka).
+    let forged = RemoteLister.parseShell("file/3/0/a\nfile/1/0/../../x\nfile/1/0/..\n", showHidden: true, fullPath: { $0 })
+    if forged.map(\.name) != ["a"] { failed += 1; print("FAIL podstrčený riadok vo výpise bez rsyncu", forged.map(\.name)) }
+    let line = "-rw-r--r--          5 2024/01/01 00:00:00 a\\#012b\n"
+    let listed = RemoteLister.parse(RsyncCommand.decodeOutput(Data(line.utf8)), showHidden: true, fullPath: { $0 })
+    if listed.map(\.name) != ["a\\#012b"] {
+        failed += 1; print("FAIL podstrčený riadok vo výpise rsyncu", listed.map(\.name))
+    }
+    if RsyncCommand.decodeOutput(Data("\\#303\\#241".utf8)) != "á" { failed += 1; print("FAIL dekódovanie \\#ooo") }
     let missing = ["bash: line 1: rsync: command not found", "sh: rsync: not found", "rsync: connection unexpectedly closed"]
         .map { RemoteLister.isMissingRsync($0) }
     if missing != [true, true, false] { failed += 1; print("FAIL rozpoznanie chýbajúceho rsyncu", missing) }

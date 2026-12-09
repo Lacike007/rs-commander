@@ -396,7 +396,9 @@ enum RemoteLister {
     static func parseShell(_ output: String, showHidden: Bool, fullPath: (String) -> String) -> [FileEntry] {
         output.split(separator: "\n").compactMap { raw in
             let parts = raw.split(separator: "/", maxSplits: 3, omittingEmptySubsequences: false).map(String.init)
-            guard parts.count == 4, !parts[3].isEmpty, showHidden || !parts[3].hasPrefix(".") else { return nil }
+            // Názov s lomkou alebo „..“ nie je položka tohto priečinka (podstrčený riadok z názvu s novým riadkom).
+            guard parts.count == 4, !parts[3].isEmpty, !parts[3].contains("/"), parts[3] != ".", parts[3] != "..",
+                  showHidden || !parts[3].hasPrefix(".") else { return nil }
             let isDir = parts[0] == "directory"
             return FileEntry(url: URL(fileURLWithPath: "/" + parts[3]), path: fullPath(parts[3]), name: parts[3],
                              isDirectory: isDir, size: isDir ? nil : Int64(parts[1]) ?? 0,
@@ -413,7 +415,7 @@ enum RemoteLister {
             let mode = ns.substring(with: m.range(at: 1))
             var name = ns.substring(with: m.range(at: 5))
             if mode.hasPrefix("l"), let arrow = name.range(of: " -> ") { name = String(name[..<arrow.lowerBound]) }
-            if name == "." || name == ".." || name.isEmpty { continue }
+            if name == "." || name == ".." || name.isEmpty || name.contains("/") { continue }
             if !showHidden && name.hasPrefix(".") { continue }
             let digits = ns.substring(with: m.range(at: 2)).filter { $0.isNumber }
             let isDir = mode.hasPrefix("d")

@@ -54,7 +54,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - uses: compnerd/gha-setup-swift@main
+      - uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257  # main, 2026-10-29 (pinned)
         with:
           branch: swift-6.4.3-release
           tag: 6.4.3-RELEASE
@@ -64,7 +64,7 @@ jobs:
           swift --version
           swift build -c release 2>&1 | Tee-Object build.log
           if ($LASTEXITCODE -ne 0) { Select-String -Path build.log -Pattern "error:" | Select-Object -First 80; exit 1 }
-      - uses: msys2/setup-msys2@v2
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c  # v2 (pinned)
         with:
           msystem: MSYS
           install: rsync openssh libarchive

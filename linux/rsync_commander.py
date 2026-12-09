@@ -4005,6 +4005,8 @@ class Favorites:
         try:
             data = Favorites.encrypt(Favorites.collect(secrets.isChecked()), password.text())
             descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            if hasattr(os, "fchmod"):
+                os.fchmod(descriptor, 0o600)  # aj keď súbor už bol a mal voľnejšie práva
             with os.fdopen(descriptor, "wb") as handle:
                 handle.write(data)
         except (OSError, ImportError) as error:
@@ -4070,6 +4072,9 @@ class Favorites:
             with open(path, "rb") as handle:
                 payload = Favorites.decrypt(handle.read(8 * 1024 * 1024 + 1), password)
         except Exception:  # noqa: BLE001 – zlé heslo, poškodený či cudzí súbor
+            QMessageBox.warning(parent, "Rsync Commander", T("Nesprávne heslo alebo poškodený súbor."))
+            return
+        if not isinstance(payload, dict) or not isinstance(payload.get("items", []), list):
             QMessageBox.warning(parent, "Rsync Commander", T("Nesprávne heslo alebo poškodený súbor."))
             return
         added = existing = skipped = passwords = 0

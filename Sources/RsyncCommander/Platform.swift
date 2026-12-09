@@ -93,6 +93,24 @@ enum Platform {
     static var ssh: String { tool("ssh", unix: "/usr/bin/ssh") }
     static var tar: String { tool("tar", unix: "/usr/bin/tar") }
 
+    /// Je `tar` GNU tar (bežne na Linuxe)? Ten má iné prepínače a predvolené správanie než bsdtar.
+    static let isGNUTar: Bool = {
+        #if os(Linux)
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: tar)
+        p.arguments = ["--version"]
+        let out = Pipe()
+        p.standardOutput = out
+        p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return false }
+        let data = out.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return String(decoding: data, as: UTF8.self).contains("GNU tar")
+        #else
+        return false
+        #endif
+    }()
+
     /// Je `tool` jeden z pribalených programov MSYS2? Tie chcú cesty v tvare `/c/…`.
     static func isBundled(_ tool: String) -> Bool {
         guard let dir = bundledToolsDir else { return false }

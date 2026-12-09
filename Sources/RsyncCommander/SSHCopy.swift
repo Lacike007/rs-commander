@@ -25,6 +25,10 @@ enum SSHCopy {
         var display: String
         /// Zmazanie zdroja po presune.
         var removal: (() -> String?)?
+        /// Pred spustením (napr. dočasný priečinok pre sťahovanie); vráti chybu alebo nil.
+        var prepare: (() -> String?)?
+        /// Po skončení tar-u (true = prešiel); vráti chybu alebo nil. Volá sa vždy, aj po chybe a zrušení.
+        var complete: ((Bool) -> String?)?
     }
 
     static func q(_ text: String) -> String { SSH.quote(text) }
@@ -99,6 +103,7 @@ enum SSHCopy {
             let host = remoteSources[0].host
             guard remoteSources.allSatisfy({ $0.host == host }) else { return .failure(.mixedHosts) }
             var parts: [String] = []
+            var names: [String] = []
             for source in remoteSources {
                 let path = remotePath(source.path)
                 if options.contentsOnly {
@@ -107,18 +112,26 @@ enum SSHCopy {
                     let parent = (path as NSString).deletingLastPathComponent
                     // „./meno“: názov začínajúci pomlčkou si tar nesmie vyložiť ako prepínač.
                     parts.append("-C \(q(parent.isEmpty ? "." : parent)) \(q("./" + (path as NSString).lastPathComponent))")
+                    names.append((path as NSString).lastPathComponent)
                 }
             }
             let producer = ssh(host, "tar -cf - " + parts.joined(separator: " "))
-            let consumer = localTar(["-x", "-f", "-", "-C", Platform.path(RsyncCommand.normalizedDestination(options.destination), for: Platform.tar)]
-                                    + Platform.tarExtractGuard(for: Platform.tar))
+            let destination = RsyncCommand.normalizedDestination(options.destination)
+            // Pri vybraných položkách rozbalí tar do skrytého priečinka v cieli a do cieľa sa presunú len
+            // tie, o ktoré sa žiadalo (pozri `Staging`). Pri obsahu priečinka patrí do cieľa všetko.
+            let staging = names.isEmpty ? nil : Staging(destination: destination, names: names)
+            let consumer = localTar(["-x", "-f", "-", "-C", Platform.path(staging?.folder ?? destination, for: Platform.tar)]
+                                    + Platform.tarExtractGuard(for: Platform.tar)
+                                    + (Platform.isGNUTar ? ["--no-overwrite-dir"] : []))
             let paths = remoteSources.map { remotePath($0.path) }
             let contentsOnly = options.contentsOnly
             return .success(Plan(
                 producer: producer, consumer: consumer, total: nil,
                 display: "ssh \(host) " + q(producer.arguments.last ?? "") + " | tar "
                     + consumer.arguments.map(q).joined(separator: " "),
-                removal: options.mode == .move ? { removeRemote(host: host, paths, contentsOnly: contentsOnly) } : nil))
+                removal: options.mode == .move ? { removeRemote(host: host, paths, contentsOnly: contentsOnly) } : nil,
+                prepare: staging.map { s in { s.create() } },
+                complete: staging.map { s in { ok in s.finish(ok) } }))
         }
         return .failure(.unsupported)
     }
@@ -302,5 +315,73 @@ struct TarWriter {
         let sum = h.reduce(0) { $0 + Int($1) }
         put(Array(String(format: "%06o", sum).utf8) + [0, 0x20], 148, 8)
         try write(Data(h))
+    }
+}
+
+/// Sťahovanie cez ssh+tar: server (napadnutý alebo cudzí) môže do archívu pridať aj položky, o ktoré sa
+/// nežiadalo, napr. `./.zshrc` pri sťahovaní do domovského priečinka, alebo `./` s inými právami.
+/// Rsync také nepýtané názvy sám odmietne, tar nie – a vzory pre tar nespoľahlivo porovnávajú diakritiku
+/// (tar na macOS ukladá názvy rozložené, NFD). Preto tar rozbalí všetko do skrytého priečinka v cieli
+/// a do cieľa sa presunú len položky s požadovaným názvom (porovnanie v Swifte nehľadí na tvar Unicode).
+/// Ostatné sa zahodia spolu s dočasným priečinkom.
+struct Staging {
+    let destination: String
+    let names: [String]
+    let folder: String
+
+    init(destination: String, names: [String]) {
+        self.destination = destination
+        self.names = names
+        folder = (destination as NSString).appendingPathComponent(".rsc-download-" + UUID().uuidString)
+    }
+
+    func create() -> String? {
+        do {
+            try FileManager.default.createDirectory(atPath: destination, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: false,
+                                                    attributes: [.posixPermissions: 0o700])
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    func finish(_ ok: Bool) -> String? {
+        let fm = FileManager.default
+        defer { try? fm.removeItem(atPath: folder) }
+        guard ok else { return nil }
+        do {
+            for name in try fm.contentsOfDirectory(atPath: folder) where names.contains(name) && name != "." && name != ".." {
+                try Staging.merge((folder as NSString).appendingPathComponent(name),
+                                  into: (destination as NSString).appendingPathComponent(name))
+            }
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    /// Presun ako pri rozbalení tar-om: priečinok sa zlúči s existujúcim, súbor prepíše existujúci súbor.
+    /// Existujúci priečinok sa súborom nenahradí (ani naopak) a cez odkaz v cieli sa nezapisuje.
+    static func merge(_ source: String, into target: String) throws {
+        let fm = FileManager.default
+        let sourceType = try fm.attributesOfItem(atPath: source)[.type] as? FileAttributeType
+        guard let targetType = (try? fm.attributesOfItem(atPath: target))?[.type] as? FileAttributeType else {
+            try fm.moveItem(atPath: source, toPath: target)
+            return
+        }
+        if sourceType == .typeDirectory, targetType == .typeDirectory {
+            for name in try fm.contentsOfDirectory(atPath: source) {
+                try merge((source as NSString).appendingPathComponent(name), into: (target as NSString).appendingPathComponent(name))
+            }
+            return
+        }
+        guard sourceType != .typeDirectory, targetType != .typeDirectory else {
+            let name = (target as NSString).lastPathComponent
+            throw NSError(domain: "RsyncCommander", code: 1, userInfo: [NSLocalizedDescriptionKey:
+                L("Priečinok a súbor s rovnakým názvom: \(name)")])
+        }
+        try fm.removeItem(atPath: target)
+        try fm.moveItem(atPath: source, toPath: target)
     }
 }

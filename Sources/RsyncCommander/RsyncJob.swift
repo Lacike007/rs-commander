@@ -295,6 +295,10 @@ final class RsyncJob {
             finish(.succeeded)
             return
         }
+        if let error = plan.prepare?() {
+            finish(.failed(error))
+            return
+        }
         // Zápis do rúry, ktorú druhá strana zavrela, nesmie zhodiť appku.
         #if !os(Windows)
         signal(SIGPIPE, SIG_IGN)
@@ -334,6 +338,7 @@ final class RsyncJob {
             try producer?.run()
         } catch {
             if consumer.isRunning { consumer.terminateTree() }
+            _ = plan.complete?(false)
             finish(.failed(L("Prenos cez SSH sa nepodarilo spustiť: \(error.localizedDescription)")))
             return
         }
@@ -341,6 +346,7 @@ final class RsyncJob {
         helper = producer
         let total = plan.total
         let removal = plan.removal
+        let complete = plan.complete
         let roots = plan.tarRoots
         let excludes = plan.excludes
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -383,7 +389,9 @@ final class RsyncJob {
                 }
             }
             let producerStatus = producer?.terminationStatus ?? (archiveError == nil ? 0 : 1)
-            let ok = producerStatus == 0 && consumer.terminationStatus == 0
+            var ok = producerStatus == 0 && consumer.terminationStatus == 0
+            let completeError = complete?(ok && self?.cancelled == false)
+            if completeError != nil { ok = false }
             let removeError = ok && self?.cancelled == false ? removal?() : nil
             let status = consumer.terminationStatus != 0 ? consumer.terminationStatus : producerStatus
             DispatchQueue.main.async {
@@ -392,6 +400,7 @@ final class RsyncJob {
                 self.helper = nil
                 if self.cancelled { self.finish(.cancelled); return }
                 if let archiveError { self.sshErrorOutput(Data((archiveError + "\n").utf8)) }
+                if let completeError { self.sshErrorOutput(Data((completeError + "\n").utf8)) }
                 guard ok else {
                     let detail = self.errorLines.last.map { " – \($0)" } ?? ""
                     self.finish(.failed(L("Prenos cez SSH skončil s kódom \(status)\(detail)")))

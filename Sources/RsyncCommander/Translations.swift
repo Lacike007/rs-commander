@@ -1395,6 +1395,10 @@ enum Translations {
             "Dry run: nothing was transferred.\n",
         "Prenos cez SSH sa nepodarilo spustiť: %@":
             "The transfer over SSH could not start: %@",
+        "Niektorý z nových názvov už v priečinku existuje.":
+            "One of the new names already exists in the folder.",
+        "Priečinok a súbor s rovnakým názvom: %@":
+            "A folder and a file with the same name: %@",
         "Prenos cez SSH skončil s kódom %@%@":
             "The transfer over SSH ended with code %@%@",
         "\nPrenesené: %@\n":

@@ -35,7 +35,7 @@ enum FileZillaImport {
     }
 
     static func load() throws -> [Site] {
-        let document = try XMLDocument(contentsOf: siteManagerURL, options: [])
+        let document = try XMLDocument(contentsOf: siteManagerURL, options: [.nodeLoadExternalEntitiesNever])
         let nodes = try document.nodes(forXPath: "//Server")
         return nodes.compactMap { node -> Site? in
             guard let element = node as? XMLElement else { return nil }

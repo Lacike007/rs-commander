@@ -207,8 +207,10 @@ pozastaviť, zrušiť, zmeniť jej limit rýchlosti alebo otvoriť okno Terminá
 - **Uložené heslo dostane len ssh, ktoré appka sama spustila.** Bežiaca appka pre každé
   spojenie vyrobí jednorazový kľúč, ktorý platí dve minúty a heslo vydá raz. Kto spustí
   program appky s `--askpass` odinakiaľ, z Kľúčenky nedostane nič. (Pred iným programom,
-  ktorý už beží pod vaším účtom, sa žiadna appka úplne neochráni; toto zatvára prakticky
-  použiteľné cesty.)
+  ktorý už beží pod vaším účtom, sa žiadna appka úplne neochráni: taký program môže appke
+  napríklad podstrčiť vlastné ssh cez `-e` v Ďalších voľbách alebo `ProxyCommand` v
+  `~/.ssh/config` a to ssh je potom appky. Ak vám to prekáža, zapnite nižšie potvrdenie
+  Touch ID alebo použite kľúč.)
 - **O heslo sa smie pýtať len ssh, ktoré appka sama spustila**: appka overí, že pýtajúci sa
   proces je jej vlastný potomok, takže kľúč odpozorovaný z iného procesu je nanič.
   V Nastaveniach sa dá navyše zapnúť **Touch ID alebo heslo k Macu** pred každým použitím
@@ -246,10 +248,19 @@ pozastaviť, zrušiť, zmeniť jej limit rýchlosti alebo otvoriť okno Terminá
   kódy. Pri importe sa každá položka kontroluje ako akýkoľvek cudzí vstup (názvy serverov,
   cesty, porty, cesty ku kľúčom) a nič, čo už máte, sa neprepíše.
 - **Hľadanie v obsahu súborov na serveri** tam cez SSH pod vaším účtom spustí `grep`.
+- **Sťahovanie zo servera bez rsyncu** (cez SSH a `tar`) rozbalí všetko najprv do skrytého
+  priečinka v cieli a na miesto presunie len položky, o ktoré ste žiadali. Server tak nepodstrčí
+  iné súbory (napríklad `.zshrc` pri sťahovaní do domovského priečinka) a nezmení práva
+  cieľového priečinka.
+- **Hromadné premenovanie na serveri** nikdy neprepíše existujúcu položku, ani skrytú, ktorú
+  v zozname nevidíte; zastaví sa pri prvom názve, ktorý je už obsadený.
+- **Názov súboru so zalomením riadku na serveri** sa ukáže so `\#012` namiesto zalomenia; nikdy
+  sa z neho nestane druhá, vymyslená položka v zozname.
 - **Jediné spojenie mimo vašich serverov je kontrola aktualizácií.** Pri štarte, najviac raz
   za deň, sa appka spýta verejného API GitHubu na číslo posledného vydania (`api.github.com`,
-  bez účtu a bez identifikátorov; GitHub vidí vašu IP adresu ako pri návšteve stránky). Nič
-  nesťahuje ani neinštaluje – len ponúkne otvoriť stránku vydania. Vypnete to v Nastaveniach
+  bez účtu a bez identifikátorov; GitHub vidí vašu IP adresu ako pri návšteve stránky). Na macOS
+  a Linuxe nič nesťahuje ani neinštaluje – len ponúkne otvoriť stránku vydania (na Windowse vie
+  aktualizáciu na požiadanie nainštalovať, pozri [Windows](#windows)). Vypnete to v Nastaveniach
   („Raz denne skontrolovať, či vyšla nová verzia“); **Skontrolovať aktualizácie…** v menu
   funguje na požiadanie aj potom.
 - **Zbaliť do ZIP / 7z / tar.gz** neukladá do archívu meno vášho účtu ani skupiny, ani rozšírené

@@ -194,7 +194,8 @@ enum OverwriteCheck {
     static func writeExcludes(_ paths: [String]) -> String? {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("rsc-skip-\(UUID().uuidString).txt")
         let text = paths.map(excludePattern).joined(separator: "\n") + "\n"
-        return FileManager.default.createFile(atPath: url.path, contents: Data(text.utf8)) ? url.path : nil
+        return FileManager.default.createFile(atPath: url.path, contents: Data(text.utf8),
+                                              attributes: [.posixPermissions: 0o600]) ? url.path : nil
     }
 
     #if canImport(AppKit)

@@ -214,7 +214,9 @@ or cancel each job, change its speed limit, or open a Terminal window with the p
   connection the running app creates a one-time key that is valid for two minutes and
   yields the password once. Running the app's binary with `--askpass` from elsewhere gets
   nothing from the Keychain. (No app can fully protect against another program that already
-  runs under your account; this closes the practical ways.)
+  runs under your account: such a program can, for example, give the app its own ssh through
+  `-e` in Extra options or a `ProxyCommand` in `~/.ssh/config`, and that ssh is then the
+  app's own. If that worries you, turn on the Touch ID confirmation below or use a key.)
 - **Only an ssh that the app itself started may ask for the password**: the app checks that
   the asking process is its own descendant, so a key copied from another process is useless.
   In Settings you can also require **Touch ID or your Mac password** before every use of a
@@ -254,10 +256,19 @@ or cancel each job, change its speed limit, or open a Terminal window with the p
   not someone who tries all codes. On import every item is checked like any outside input
   (server names, paths, ports, key paths) and nothing you already have is overwritten.
 - **Searching file contents on a server** runs `grep` there over SSH under your account.
+- **Downloading from a server without rsync** (over SSH and `tar`) unpacks into a hidden folder
+  inside the destination first and moves only the items you asked for into place. A server
+  cannot slip in other files (for example `.zshrc` when you download into your home folder),
+  and it cannot change the permissions of the destination folder.
+- **Batch rename on a server** never overwrites an existing item, not even a hidden one that is
+  not shown in the list; it stops at the first name that is already taken.
+- **A file name with a line break on a server** is shown with `\#012` in place of the break; it
+  can never turn into a second, made-up entry in the list.
 - **The only connection to anything but your servers is the update check.** At launch, at
   most once a day, the app asks the public GitHub API for the number of the latest release
   (`api.github.com`, no account, no identifiers; GitHub sees your IP address as with any
-  page visit). It downloads and installs nothing – it only offers to open the release page.
+  page visit). On macOS and Linux it downloads and installs nothing – it only offers to open the
+  release page (Windows can install the update on request, see [Windows](#windows)).
   Turn it off in Settings ("Check once a day whether a new version is out"); **Check for
   Updates…** in the menu then still works on request.
 - **Compress to ZIP / 7z / tar.gz** does not store your account or group name in the archive,

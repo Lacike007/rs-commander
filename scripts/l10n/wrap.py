@@ -15,7 +15,7 @@ from lits import scan, key_of
 
 ALLOW = {"Prebieha %@", "prenos", "%@ prenosov", "Disky", "Prenos", "Overovanie", "Upratovanie",
          "Domov", "Plocha", "Dokumenty", "Limit", "Nastavenia", "Prenosy", "Okno", "Typ:", "Názov:", "Servery", "Hotovo"}
-DENY = {"Rsync Commander", "RS Commander", "Rsync Commander %@", "\n\nrsync %@ – %@\n", "NSWindow Frame RsyncCommander", "NSWindow Frame RSCommander", "%@×%@", "rsync %@ – %@", "init(coder:) has not been implemented",
+DENY = {"Rsync Commander", "GNU tar", "{ [ -e %@ ] || [ -L %@ ]; } && exit 17; mv -- %@ %@", "if [ -e %@ ] || [ -L %@ ]; then exit 17; fi; ", "mv -- %@ %@ || exit 1;", "RS Commander", "Rsync Commander %@", "\n\nrsync %@ – %@\n", "NSWindow Frame RsyncCommander", "NSWindow Frame RSCommander", "%@×%@", "rsync %@ – %@", "init(coder:) has not been implemented",
         "openrsync (%@)", "Transfer starting:", "rsync error:", "rsync warning:", "Permission denied",
         "Rsync Commander – %@\nrsync %@ (%@)\n", "použitie: --headless <mode> <cieľ> <zdroj>...\n",
         "Jazyk / Language", "Slovenčina", "RsyncCommanderFavoritesChanged", "RsyncCommanderVolumeEjecting", "Jazyk / Language:", "SSH / SFTP",
@@ -57,6 +57,7 @@ keys.setdefault("použiť uložené heslo pre %@", "AskpassBroker.swift")
 keys.setdefault("Neplatná adresa servera", "RsyncCommand.swift")
 keys.setdefault("Cez SSH sa dá kopírovať len medzi týmto počítačom a serverom.", "SSHCopy.swift")
 keys.setdefault("Cez SSH sa dá naraz kopírovať len z jedného servera.", "SSHCopy.swift")
+keys.setdefault("Priečinok a súbor s rovnakým názvom: %@", "SSHCopy.swift")
 keys.setdefault("Na serveri nie je nainštalovaný rsync. Priečinky sa dajú prehliadať aj bez neho, ale na kopírovanie ho treba nainštalovať aj na server (napr. sudo apt install rsync).", "Remote.swift")
 keys.setdefault("„%@“ nie je platná adresa. Server zadajte ako user@server:/cesta – názov smie obsahovať písmená, číslice, bodky a pomlčky a nesmie pomlčkou začínať.", "RsyncCommand.swift")
 keys.setdefault("Vstavaný rsync v macOS nevie bezpečne pracovať s názvami na serveri, ktoré obsahujú medzery alebo špeciálne znaky. Nainštalujte novší rsync: ikona v menu lište → Nainštalovať novší rsync…", "RsyncCommand.swift")

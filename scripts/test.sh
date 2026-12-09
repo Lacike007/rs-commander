@@ -181,6 +181,24 @@ check "cez SSH: súbor s pomlčkou prišiel" test -f "$WORK/down3/--checkpoint=1
 check "cez SSH: presun zmazal zdroj" test -f "$WORK/down/súbor č. 1.txt" -a ! -e "$WORK/remote/up/súbor č. 1.txt"
 "$BIN" --headless copy "$WORK/down2" "srv:$WORK/remote/nie je" --via-ssh > /dev/null 2>&1 \
     && fail "cez SSH: chýbajúci zdroj je chyba" || pass "cez SSH: chýbajúci zdroj je chyba"
+# Napadnutý server pošle pri sťahovaní cez ssh+tar aj položky, o ktoré sa nežiadalo, a „./“ s inými právami.
+mkdir -p "$WORK/zly/chcem" "$WORK/domov"
+print "áno" > "$WORK/zly/chcem/f.txt"; print "podstrčené" > "$WORK/zly/.zshrc"
+chmod 777 "$WORK/zly"; chmod 700 "$WORK/domov"
+(cd "$WORK/zly" && COPYFILE_DISABLE=1 tar -cf "$WORK/zly.tar" ./)
+cat > "$WORK/zlessh" <<SH
+#!/bin/sh
+cat "$WORK/zly.tar"
+SH
+chmod +x "$WORK/zlessh"
+export RSC_SSH_TOOL="$WORK/zlessh"
+perms() { stat -f %Lp "$1" 2> /dev/null || stat -c %a "$1" }
+"$BIN" --headless copy "$WORK/domov" "srv:/kdekolvek/chcem" --via-ssh > "$WORK/out.txt" 2>&1
+[[ -f "$WORK/domov/chcem/f.txt" && ! -e "$WORK/domov/.zshrc" ]] && pass "cez SSH: server nepodstrčí nepýtané súbory" \
+    || { fail "cez SSH: server nepodstrčí nepýtané súbory"; ls -la "$WORK/domov" | sed 's/^/        /'; sed 's/^/        /' "$WORK/out.txt" }
+"$BIN" --headless copy "$WORK/domov" "srv:/kdekolvek" --contents --via-ssh > "$WORK/out.txt" 2>&1
+[[ $(perms "$WORK/domov") == 700 ]] && pass "cez SSH: práva cieľového priečinka ostanú" \
+    || { fail "cez SSH: práva cieľového priečinka ostanú ($(perms "$WORK/domov"))"; sed 's/^/        /' "$WORK/out.txt" }
 unset RSC_SSH_TOOL
 
 # Okno pre Linux (Qt), ak je PySide6: preklikne ho bez obrazovky.

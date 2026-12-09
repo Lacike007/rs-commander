@@ -394,9 +394,16 @@ final class MultiRenameController: NSObject, NSTableViewDataSource, NSTableViewD
         }
         if let remote = RemoteLocation(folder) {
             func path(_ name: String) -> String { RemoteLocation(remote.child(name))?.path ?? name }
-            let command = steps.map { "mv -- \(SSH.quote(path($0.from))) \(SSH.quote(path($0.to)))" }.joined(separator: " && ")
+            // mv by existujúcu položku prepísal (aj skrytú, ktorá v zozname nie je) alebo by premenúvanú
+            // presunul do priečinka s tým názvom – preto pred každým krokom kontrola. Zmena len veľkosti
+            // písmen sa nekontroluje: na serveri, ktorý veľkosť písmen nerozlišuje, by „existovala“.
+            let command = steps.map { step -> String in
+                let from = SSH.quote(path(step.from)), to = SSH.quote(path(step.to))
+                let check = step.from.lowercased() == step.to.lowercased() ? "" : "if [ -e \(to) ] || [ -L \(to) ]; then exit 17; fi; "
+                return check + "mv -- \(from) \(to) || exit 1;"
+            }.joined(separator: " ")
             SSH.run(host: remote.host, command: command) { status, output in
-                finish(status == 0 ? nil : output)
+                finish(status == 0 ? nil : status == 17 ? L("Niektorý z nových názvov už v priečinku existuje.") : output)
             }
             return
         }

@@ -1059,7 +1059,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
             }
             if let remoteItem, let folder = RemoteLocation(pane.path) {
                 let newPath = RemoteLocation(folder.child(name))?.path ?? name
-                let command = "[ -e \(SSH.quote(newPath)) ] && exit 17; mv -- \(SSH.quote(remoteItem.path)) \(SSH.quote(newPath))"
+                let command = "{ [ -e \(SSH.quote(newPath)) ] || [ -L \(SSH.quote(newPath)) ]; } && exit 17; mv -- \(SSH.quote(remoteItem.path)) \(SSH.quote(newPath))"
                 SSH.run(host: folder.host, command: command) { status, output in
                     if status == 0 {
                         pane.navigate(to: pane.path, select: [name])

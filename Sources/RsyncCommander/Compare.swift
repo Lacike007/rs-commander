@@ -171,12 +171,10 @@ enum FolderCompare {
     /// Zoznam súborov pre `rsync --files-from`.
     static func writeList(_ paths: [String]) -> String? {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("rsc-files-\(UUID().uuidString).txt")
-        do {
-            try (paths.joined(separator: "\n") + "\n").write(to: url, atomically: true, encoding: .utf8)
-            return url.path
-        } catch {
-            return nil
-        }
+        // Len pre vlastníka: na Linuxe je dočasný priečinok spoločné /tmp.
+        let text = paths.joined(separator: "\n") + "\n"
+        return FileManager.default.createFile(atPath: url.path, contents: Data(text.utf8),
+                                              attributes: [.posixPermissions: 0o600]) ? url.path : nil
     }
 }
 
