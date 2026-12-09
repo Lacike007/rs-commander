@@ -1469,6 +1469,28 @@ except RuntimeError as error:
 if saved_tesseract is None:
     os.environ.pop("RSYNCCOMMANDER_TESSERACT", None)
 
+# Čo zaberá miesto: du (na Windowse vlastný prechod), okno s prechodom do priečinka a späť
+space_dir = base / "miesto"
+(space_dir / "veľký priečinok").mkdir(parents=True)
+(space_dir / "veľký priečinok" / "a.bin").write_bytes(b"\0" * 300_000)
+(space_dir / "Rock'n roll.txt").write_bytes(b"x" * 50_000)
+total, items = rc.SpaceUsage.local(str(space_dir))
+check([(n, d) for n, _, d in items] == [("veľký priečinok", True), ("Rock'n roll.txt", False)] and total >= 350_000,
+      f"čo zaberá miesto {items} {total}")
+space = rc.SpaceDialog(window, str(space_dir))
+wait(lambda: space.table.rowCount() == 2, 15)
+space.table.selectRow(0)
+space.open_item()
+wait(lambda: space.table.rowCount() == 1, 15)
+inside = space.folder
+space.go_up()
+wait(lambda: space.table.rowCount() == 2, 15)
+check(os.path.basename(inside) == "veľký priečinok" and os.path.normcase(space.folder) == os.path.normcase(str(space_dir)),
+      f"čo zaberá miesto: dovnútra a späť ({inside}, {space.folder})")
+space.table.selectRow(1)
+space.show_item()
+check(space.target == (space.folder, "Rock'n roll.txt"), f"čo zaberá miesto: ukázať v paneli {space.target}")
+
 # AI: odkazy s otázkou, obsah textových súborov, okno Spýtať sa AI, karta v Nastaveniach
 check([rc.AI.url("claude", "Zhrň & prelož?", False), rc.AI.url("claude", "a", True), rc.AI.url("chatgpt", "x y", False),
        rc.AI.url("gemini", "x", False), rc.AI.url("claude", "č" * (rc.AI.PROMPT_LIMIT + 1), False)]

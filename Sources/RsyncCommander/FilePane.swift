@@ -21,7 +21,7 @@ import Quartz
 import UniformTypeIdentifiers
 
 enum PaneCommand {
-    case switchPane, copy, move, newFolder, delete, rename, connect, edit, checksums, askAI, aiAgent, diffFiles, attributes
+    case switchPane, copy, move, newFolder, delete, rename, connect, edit, checksums, askAI, aiAgent, diffFiles, attributes, spaceUsage
 }
 
 final class PaneTableView: NSTableView {
@@ -1890,6 +1890,7 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
         entry(L("Ukázať vo Finderi"), #selector(revealInFinder), enabled: !isRemote)
         entry(L("Spočítať veľkosť priečinka"), #selector(computeFolderSizes),
               enabled: rows.contains { entries[$0].isDirectory })
+        entry(L("Čo zaberá miesto…"), #selector(contextSpaceUsage))
         if isPlainFolder, let quick = quickActionsMenu(rows.map { entries[$0] }) {
             let item = NSMenuItem(title: L("Rýchle akcie"), action: nil, keyEquivalent: "")
             item.submenu = quick
@@ -1954,6 +1955,7 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
 
     @objc private func contextChecksums() { onCommand?(.checksums) }
     @objc private func contextAskAI() { onCommand?(.askAI) }
+    @objc private func contextSpaceUsage() { onCommand?(.spaceUsage) }
     @objc private func contextDiff() { onCommand?(.diffFiles) }
     @objc private func contextAttributes() { onCommand?(.attributes) }
     @objc private func contextAIAgent() { onCommand?(.aiAgent) }

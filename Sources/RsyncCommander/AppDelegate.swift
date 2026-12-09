@@ -919,6 +919,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         toolsMenu.addItem(command(L("Zmeniť dátum a atribúty…"), .attributes, "a", [.command, .option]))
         toolsMenu.addItem(command(L("Kontrolné súčty…"), .checksums, "k", [.command, .option]))
         toolsMenu.addItem(command(L("Spočítať veľkosť priečinkov"), .folderSizes, "i", [.command, .option]))
+        toolsMenu.addItem(command(L("Čo zaberá miesto…"), .spaceUsage, "u", [.command, .option]))
         toolsMenu.addItem(.separator())
         toolsMenu.addItem(command(L("Otvoriť Terminál v tomto priečinku"), .terminal, "t", [.command, .option]))
         toolsMenu.addItem(command(L("TFTP – zariadenie v sieti…"), .tftp, ""))

@@ -9,7 +9,7 @@ enum WindowCommand: Int {
     case back, forward, newTab, nextTab, previousTab
     case multiRename, search, terminal, toggleHidden
     case pauseJob, cancelJob
-    case connect, preview, checksums, askAI, aiAgent, diffFiles, duplicates, tftp, attributes
+    case connect, preview, checksums, askAI, aiAgent, diffFiles, duplicates, tftp, attributes, spaceUsage
 }
 
 /// Dvojpanelové okno: aktívny panel je zdroj, druhý panel je cieľ.
@@ -50,6 +50,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
     private var aiAsker: AskAIController?
     private var differ: FileDiffController?
     private var duplicateFinder: DuplicatesController?
+    private var spaceWindow: SpaceUsageController?
     private var tftpWindow: TFTPController?
     private var attributesWindow: AttributesController?
 
@@ -267,6 +268,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
                 case .attributes: self.perform(.attributes)
                 case .askAI: self.perform(.askAI)
                 case .aiAgent: self.perform(.aiAgent)
+                case .spaceUsage: self.perform(.spaceUsage)
                 case .connect: self.connectDialog()
                 case .edit: self.editSelection()
                 }
@@ -606,6 +608,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         case .checksums: checksums()
         case .diffFiles: diffFiles()
         case .duplicates: findDuplicates()
+        case .spaceUsage: spaceUsage()
         case .tftp: tftp()
         case .attributes: changeAttributes()
         case .askAI: askAI()
@@ -899,6 +902,26 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         let controller = TFTPController(folder: pane.path, file: file)
         controller.onDownloaded = { path in pane.navigate(to: pane.path, select: [(path as NSString).lastPathComponent]) }
         tftpWindow = controller
+        controller.begin(on: window)
+    }
+
+    /// Čo zaberá miesto v priečinku aktívneho panela (aj na serveri).
+    private func spaceUsage() {
+        let pane = active
+        guard !pane.isArchive, !pane.path.isEmpty, !pane.isRemote || RemoteLocation(pane.path) != nil else {
+            warn(L("Veľkosti sa v archíve nepočítajú"), L("Otvorte v paneli priečinok na disku alebo na serveri."))
+            return
+        }
+        let controller = SpaceUsageController(folder: pane.path)
+        controller.onShow = { folder, name in
+            pane.navigate(to: folder, select: [name])
+            pane.focus()
+        }
+        controller.onChange = { [weak self] in
+            self?.left.reloadIfLocal()
+            self?.right.reloadIfLocal()
+        }
+        spaceWindow = controller
         controller.begin(on: window)
     }
 

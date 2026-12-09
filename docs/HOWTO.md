@@ -28,6 +28,7 @@ Step-by-step recipes for common tasks.
 - [Tabs, history, filter and folder sizes](#tabs-history-filter-and-folder-sizes)
 - [Find files](#find-files)
 - [Find duplicates](#find-duplicates)
+- [What takes up space](#what-takes-up-space)
 - [Change the date and attributes](#change-the-date-and-attributes)
 - [Checksums (SHA-256, MD5 …) and VirusTotal](#checksums-sha-256-md5--and-virustotal)
 - [AI: Claude, ChatGPT, Gemini and an AI agent](#ai-claude-chatgpt-gemini-and-an-ai-agent)
@@ -540,6 +541,14 @@ changes all selected items at once:
 - **Read-only**, **Hidden** (Mac and Windows; on Linux a hidden file is one whose name starts with a
   dot) and **Executable** (Mac and Linux) – turn on, turn off or keep.
 - **Also everything inside the selected folders** does the same for everything inside.
+
+## What takes up space
+
+**Tools → What Takes Up Space…** (`⌥⌘U`, `Ctrl+Alt+U` on Linux and Windows, or right-click in the pane)
+lists the items of the pane's folder from the largest, with size and share. It also works on a server
+(over SSH, like `du`). Double-click a folder to go in, **Up** to go back, **Show in Pane** selects the item in
+the pane. On this computer items can be **moved to the Trash** right away (after asking). It counts space on
+disk and stays on one disk – disks mounted inside the folder are not included.
 
 ## Find duplicates
 

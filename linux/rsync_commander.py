@@ -925,6 +925,18 @@ EN = {
     "Na čítanie PDF treba poppler-utils: sudo apt install poppler-utils": "Reading PDF needs poppler-utils: sudo apt install poppler-utils",
     "(treba tesseract)": "(needs tesseract)",
     "rýchla akcia Rozpoznať text (OCR obrázkov a skenov PDF)": "the Recognize Text quick action (OCR of images and scanned PDFs)",
+    "Čo zaberá miesto…": "What Takes Up Space…",
+    "Čo zaberá miesto": "What Takes Up Space",
+    "Veľkosti sa v archíve nepočítajú": "Sizes are not computed inside an archive",
+    "Otvorte v paneli priečinok na disku alebo na serveri.": "Open a folder on a disk or a server in the pane.",
+    "Presunúť do koša…": "Move to Trash…",
+    "Počítam veľkosti…": "Computing sizes…",
+    "Priečinok je prázdny alebo sa nedá prečítať.": "The folder is empty or cannot be read.",
+    "Spolu %s · položiek: %s": "Total %s · items: %s",
+    "Presunúť „%s“ do koša?": "Move “%s” to the Trash?",
+    "Presunúť %s položiek do koša?": "Move %s items to the Trash?",
+    "Uvoľní sa približne %s, keď kôš vyprázdnite. Z koša ich ešte môžete vrátiť.": "About %s is freed once you empty the Trash. You can still restore them from the Trash.",
+    "Do koša sa nepodarilo presunúť: %s": "Could not move to the Trash: %s",
 }
 
 
@@ -4244,6 +4256,7 @@ class Pane(QWidget):
         entry(T("Náhľad"), lambda: self.command.emit("preview"), enabled=not self.remote)
         entry(T("Ukázať v správcovi súborov"), lambda: reveal_in_file_manager([e.path for e in rows]), enabled=not self.remote)
         entry(T("Spočítať veľkosť priečinka"), self.compute_sizes, enabled=any(e.is_dir for e in rows))
+        entry(T("Čo zaberá miesto…"), lambda: self.command.emit("space_usage"))
         files = [e.path for e in rows if not e.is_dir]
         images = [p for p in files if is_image(p)]
         pdf_sources = [p for p in files if is_image(p) or is_pdf(p) or is_office(p)]
@@ -8486,6 +8499,244 @@ class Duplicates:
         return sum((len(g) - 1) * g[0][1] for g in groups)
 
 
+class SpaceUsage:
+    """„Čo zaberá miesto“: veľkosť každej položky priečinka cez du (aj na serveri cez SSH), na Windowse
+    vlastným prechodom. To isté ako SpaceUsage.swift na macOS."""
+    SEPARATOR = "@@rsc-dirs@@"
+
+    @staticmethod
+    def command(folder: str) -> str:
+        """Príkaz pre shell (Linux, macOS, server): du každej položky (-x: nie do iných diskov) a zoznam podpriečinkov."""
+        quoted = shlex.quote(folder or ".")
+        return (f"cd -- {quoted} || exit 1; du -sk -x -- * .[!.]* ..?* 2>/dev/null; echo {SpaceUsage.SEPARATOR}; "
+                "find . -mindepth 1 -maxdepth 1 -type d 2>/dev/null")
+
+    @staticmethod
+    def parse(output: str) -> tuple[int, list[tuple[str, int, bool]]]:
+        """(celkom, [(názov, bajty, je priečinok)] od najväčšej) z výstupu príkazu command."""
+        head, _, tail = output.partition(SpaceUsage.SEPARATOR)
+        folders = {os.path.basename(line.rstrip("/")) for line in tail.splitlines() if line.strip()}
+        items = []
+        for line in head.splitlines():
+            size, tab, path = line.partition("\t")
+            if not tab or not size.strip().isdigit():
+                continue
+            name = os.path.basename(path.rstrip("/")) or path
+            items.append((name, int(size) * 1024, name in folders))
+        items.sort(key=lambda i: (-i[1], i[0]))
+        return sum(i[1] for i in items), items
+
+    @staticmethod
+    def walk_size(path: str, cancelled) -> int:
+        """Veľkosť priečinka bez du (Windows): súčet súborov, odkazy a spojenia (junction) sa nenasledujú."""
+        total, stack = 0, [path]
+        while stack and not cancelled():
+            try:
+                with os.scandir(stack.pop()) as entries:
+                    for entry in entries:
+                        try:
+                            if entry.is_symlink() or getattr(entry, "is_junction", lambda: False)():
+                                continue
+                            if entry.is_dir(follow_symlinks=False):
+                                stack.append(entry.path)
+                            else:
+                                total += entry.stat(follow_symlinks=False).st_size
+                        except OSError:
+                            continue
+            except OSError:
+                continue
+        return total
+
+    @staticmethod
+    def local(folder: str, cancelled=lambda: False) -> tuple[int, list[tuple[str, int, bool]]]:
+        if not ON_WINDOWS:
+            done = subprocess.run(["/bin/sh", "-c", SpaceUsage.command(folder)], capture_output=True, timeout=3600)
+            return SpaceUsage.parse(done.stdout.decode("utf-8", "replace"))
+        items = []
+        try:
+            entries = list(os.scandir(folder))
+        except OSError:
+            entries = []
+        for entry in entries:
+            if cancelled():
+                break
+            try:
+                is_dir = entry.is_dir(follow_symlinks=False) and not getattr(entry, "is_junction", lambda: False)()
+                size = SpaceUsage.walk_size(entry.path, cancelled) if is_dir else entry.stat(follow_symlinks=False).st_size
+            except OSError:
+                continue
+            items.append((entry.name, size, is_dir))
+        items.sort(key=lambda i: (-i[1], i[0]))
+        return sum(i[1] for i in items), items
+
+
+class SpaceDialog(QDialog):
+    """Okno „Čo zaberá miesto“ nad priečinkom panela: dvojklik na priečinok ide dovnútra, Hore späť."""
+    loaded = Signal(int, int, object)
+
+    def __init__(self, parent: "MainWindow", folder: str) -> None:
+        super().__init__(parent)
+        self.window_ = parent
+        self.folder = folder
+        self.items: list[tuple[str, int, bool]] = []
+        self.total = 0
+        self.run = 0
+        self.target: tuple[str, str] | None = None
+        self.trashed = False
+        self.setWindowTitle(T("Čo zaberá miesto"))
+        self.resize(720, 540)
+        title = QLabel(T("Čo zaberá miesto"))
+        font = title.font()
+        font.setBold(True)
+        title.setFont(font)
+        self.place = QLabel()
+        self.place.setStyleSheet("color: palette(placeholder-text)")
+        self.table = QTableWidget(0, 3)
+        self.table.setHorizontalHeaderLabels([T("Názov"), T("Veľkosť"), ""])
+        self.table.verticalHeader().hide()
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setAlternatingRowColors(True)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)
+        self.table.horizontalHeader().resizeSection(2, 180)
+        self.table.setTextElideMode(Qt.TextElideMode.ElideMiddle)
+        self.table.itemSelectionChanged.connect(self.update_buttons)
+        self.table.itemDoubleClicked.connect(lambda _item: self.open_item())
+        self.status = QLabel()
+        self.up_button = QPushButton(T("Hore"))
+        self.up_button.clicked.connect(self.go_up)
+        self.show_button = QPushButton(T("Ukázať v paneli"))
+        self.show_button.clicked.connect(self.show_item)
+        self.trash_button = QPushButton(T("Presunúť do koša…"))
+        self.trash_button.clicked.connect(self.trash)
+        self.trash_button.setVisible(not is_remote(folder))
+        close = QPushButton(T("Zavrieť"))
+        close.clicked.connect(self.reject)
+        bottom = QHBoxLayout()
+        bottom.addWidget(self.status, 1)
+        for button in (self.up_button, self.show_button, self.trash_button, close):
+            button.setAutoDefault(False)
+            bottom.addWidget(button)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(18, 18, 18, 18)
+        layout.addWidget(title)
+        layout.addWidget(self.place)
+        layout.addWidget(self.table, 1)
+        layout.addLayout(bottom)
+        self.loaded.connect(self._loaded)
+        self.load()
+
+    def load(self) -> None:
+        self.run += 1
+        run, folder = self.run, self.folder
+        self.items, self.total = [], 0
+        self.table.setRowCount(0)
+        self.place.setText(folder)
+        self.status.setText(T("Počítam veľkosti…"))
+        self.update_buttons()
+
+        def work() -> None:
+            if is_remote(folder):
+                host, path = split_remote(folder)
+                _code, output = self.window_._ssh(host, "sh -c " + shlex.quote(SpaceUsage.command(path)), want_output=True)
+                result = SpaceUsage.parse(output)
+            else:
+                result = SpaceUsage.local(folder, lambda: run != self.run)
+            try:
+                self.loaded.emit(run, result[0], result[1])
+            except RuntimeError:
+                pass
+        threading.Thread(target=work, daemon=True).start()
+
+    def _loaded(self, run: int, total: int, items) -> None:
+        if run != self.run:
+            return
+        self.total, self.items = total, items
+        self.table.setRowCount(len(items))
+        for row, (name, size, is_dir) in enumerate(items):
+            self.table.setItem(row, 0, QTableWidgetItem(("📁 " if is_dir else "") + name))
+            size_item = QTableWidgetItem(human_size(size))
+            size_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            self.table.setItem(row, 1, size_item)
+            bar = QProgressBar()
+            bar.setRange(0, 1000)
+            bar.setValue(int(size * 1000 / total) if total else 0)
+            bar.setTextVisible(False)
+            bar.setMaximumHeight(14)
+            bar.setToolTip(f"{size * 100 / total:.1f} %" if total else "")
+            self.table.setCellWidget(row, 2, bar)
+        self.status.setText(T("Spolu %s · položiek: %s") % (human_size(total), len(items)) if items
+                            else T("Priečinok je prázdny alebo sa nedá prečítať."))
+        self.update_buttons()
+
+    def selected(self) -> list[tuple[str, int, bool]]:
+        return [self.items[i.row()] for i in self.table.selectionModel().selectedRows() if i.row() < len(self.items)]
+
+    def parent_folder(self) -> str | None:
+        if is_remote(self.folder):
+            host, path = split_remote(self.folder)
+            if path in ("", "/"):
+                return None
+            head = path.rstrip("/").rpartition("/")[0]
+            return f"{host}:{head or ('/' if path.startswith('/') else '')}"
+        up = os.path.dirname(self.folder.rstrip("/\\")) or self.folder
+        return None if os.path.normcase(up) == os.path.normcase(self.folder) else up
+
+    def update_buttons(self) -> None:
+        chosen = self.selected()
+        self.up_button.setEnabled(self.parent_folder() is not None)
+        self.show_button.setEnabled(len(chosen) == 1)
+        self.trash_button.setEnabled(bool(chosen))
+
+    def open_item(self) -> None:
+        chosen = self.selected()
+        if len(chosen) != 1:
+            return
+        if chosen[0][2]:
+            self.folder = child_of(self.folder, chosen[0][0])
+            self.load()
+        else:
+            self.show_item()
+
+    def go_up(self) -> None:
+        up = self.parent_folder()
+        if up is not None:
+            self.folder = up
+            self.load()
+
+    def show_item(self) -> None:
+        chosen = self.selected()
+        if len(chosen) == 1:
+            self.target = (self.folder, chosen[0][0])
+            self.accept()
+
+    def trash(self) -> None:
+        chosen = self.selected()
+        if not chosen or is_remote(self.folder):
+            return
+        size = sum(c[1] for c in chosen)
+        box = QMessageBox(QMessageBox.Icon.Question, "Rsync Commander",
+                          T("Presunúť „%s“ do koša?") % chosen[0][0] if len(chosen) == 1 else T("Presunúť %d položiek do koša?") % len(chosen),
+                          parent=self)
+        box.setInformativeText(T("Uvoľní sa približne %s, keď kôš vyprázdnite. Z koša ich ešte môžete vrátiť.") % human_size(size))
+        go = box.addButton(T("Presunúť do koša"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(T("Zrušiť"), QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() is not go:
+            return
+        failed = [c[0] for c in chosen if not QFile.moveToTrash(os.path.join(self.folder, c[0]))]
+        self.trashed = True
+        self.load()
+        if failed:
+            self.status.setText(T("Do koša sa nepodarilo presunúť: %s") % ", ".join(failed))
+
+    def done(self, result: int) -> None:
+        self.run += 1
+        super().done(result)
+
+
 class DuplicatesDialog(QDialog):
     found = Signal(int, object)
     progressed = Signal(int, str)
@@ -10588,6 +10839,7 @@ class MainWindow(QMainWindow):
         add(tools, "Porovnať priečinky…", self.compare_folders, "Ctrl+D")
         add(tools, "Hľadať súbory…", self.search_files, "Ctrl+Shift+F")
         add(tools, "Hľadať duplicity…", self.find_duplicates, "Ctrl+Alt+Shift+F")
+        add(tools, "Čo zaberá miesto…", self.space_usage, "Ctrl+Alt+U")
         add(tools, "Hromadne premenovať…", self.multi_rename, "Ctrl+Shift+R")
         add(tools, "Zmeniť dátum a atribúty…", self.change_attributes, "Ctrl+Alt+A")
         add(tools, "Kontrolné súčty…", self.checksums, "Ctrl+Alt+K")
@@ -10868,6 +11120,23 @@ class MainWindow(QMainWindow):
         dialog.exec()
         if dialog.downloaded:
             pane.navigate(pane.path, {os.path.basename(dialog.downloaded)}, remember=False)
+
+    def space_usage(self) -> None:
+        """Čo zaberá miesto v priečinku aktívneho panela (aj na serveri)."""
+        pane = self.active
+        if pane.archive or not pane.path:
+            self.warn(T("Veľkosti sa v archíve nepočítajú"), T("Otvorte v paneli priečinok na disku alebo na serveri."))
+            return
+        dialog = SpaceDialog(self, pane.path)
+        self.space_dialog = dialog
+        accepted = dialog.exec() == QDialog.DialogCode.Accepted
+        if dialog.trashed:
+            for each in (self.left, self.right):
+                if each.plain:
+                    each.reload()
+        if accepted and dialog.target:
+            pane.navigate(dialog.target[0], {dialog.target[1]})
+            pane.table.setFocus()
 
     def find_duplicates(self) -> None:
         """Duplicity (rovnaký obsah) v priečinku aktívneho panela a jeho podpriečinkoch."""
@@ -11579,7 +11848,7 @@ class MainWindow(QMainWindow):
                     "mirror": lambda: self.transfer("mirror"), "verify": lambda: self.transfer("verify"),
                     "mkdir": self.new_folder, "delete": self.delete, "rename": self.rename, "edit": self.edit,
                     "connect": self.connect_dialog, "compare": self.compare_folders, "preview": self.toggle_preview,
-                    "checksums": self.checksums, "diff_files": self.diff_files, "attributes": self.change_attributes, "ask_ai": self.ask_ai, "ai_agent": self.open_ai_agent,
+                    "checksums": self.checksums, "diff_files": self.diff_files, "attributes": self.change_attributes, "ask_ai": self.ask_ai, "space_usage": self.space_usage, "ai_agent": self.open_ai_agent,
                     "ai_settings": lambda: self.open_settings("ai")}
         handlers[name]()
 

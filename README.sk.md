@@ -208,6 +208,7 @@ pozastaviť, zrušiť, zmeniť jej limit rýchlosti alebo otvoriť okno Terminá
   v appke a navrhne názvy súborov podľa obsahu v Hromadnom premenovaní; predvolene vypnuté, Nastavenia → AI s kľúčom.
 - **TFTP** (Nástroje): odoslať firmvér či konfiguráciu do switcha, routera a pod. alebo stiahnuť súbor z neho.
 - **Dátum a atribúty** (`⌥⌘A`): dátum zmeny (aj podľa EXIF fotky), len na čítanie, skrytý, spustiteľný – hromadne.
+- **Čo zaberá miesto** (`⌥⌘U`): najväčšie položky priečinka, aj na serveri; dovnútra, ukázať v paneli, do koša.
 - **Hľadať duplicity** (`⌥⇧⌘F`): súbory s rovnakým obsahom (SHA-256), označenie kópií a presun do koša.
 - **Porovnať súbory** (`⌥⌘D`): dva textové súbory riadok po riadku farebne, binárne bajt po bajte.
 - **Kontrolné súčty** (`⌥⌘K`): SHA-256, SHA-1, MD5, SHA-512, CRC32, porovnanie so súčtom zo schránky,

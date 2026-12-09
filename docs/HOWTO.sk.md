@@ -28,6 +28,7 @@ Postupy pre bežné úlohy, krok za krokom.
 - [Karty, história, filter a veľkosť priečinkov](#karty-história-filter-a-veľkosť-priečinkov)
 - [Hľadať súbory](#hľadať-súbory)
 - [Hľadať duplicity](#hľadať-duplicity)
+- [Čo zaberá miesto](#čo-zaberá-miesto)
 - [Zmeniť dátum a atribúty](#zmeniť-dátum-a-atribúty)
 - [Kontrolné súčty (SHA-256, MD5 …) a VirusTotal](#kontrolné-súčty-sha-256-md5--a-virustotal)
 - [AI: Claude, ChatGPT, Gemini a AI agent](#ai-claude-chatgpt-gemini-a-ai-agent)
@@ -528,6 +529,14 @@ zmení naraz všetkým označeným položkám:
 - **Len na čítanie**, **Skrytý** (Mac a Windows; na Linuxe je skrytý súbor ten s bodkou na začiatku názvu)
   a **Spustiteľný** (Mac a Linux) – zapnúť, vypnúť alebo nechať tak.
 - **Aj všetko v označených priečinkoch** urobí to isté so všetkým vnútri.
+
+## Čo zaberá miesto
+
+**Nástroje → Čo zaberá miesto…** (`⌥⌘U`, na Linuxe a Windowse `Ctrl+Alt+U`, alebo pravý klik v paneli)
+ukáže položky priečinka panela od najväčšej, s veľkosťou a podielom. Funguje aj na serveri (cez SSH, ako
+`du`). Dvojklik na priečinok ide dovnútra, **Hore** späť, **Ukázať v paneli** prejde v paneli na označenú
+položku. Na tomto počítači sa dajú položky rovno **presunúť do koša** (najprv sa opýta). Počíta sa miesto
+na disku a len na tom istom disku – pripojené disky vnútri priečinka sa nezarátajú.
 
 ## Hľadať duplicity
 

@@ -378,6 +378,23 @@ if CommandLine.arguments.contains("--tools-selftest") {
     check([AI.inlineText([textFile.path]) ?? "nil", AI.inlineText([textFile.path, binFile.path]) ?? "nil",
            AI.compose("Zhrň", inline: "X"), AI.compose("", inline: nil)],
           ["--- \(textFile.lastPathComponent) ---\nobsah súboru", "nil", "Zhrň\n\nX", ""], "AI: obsah textových súborov")
+    // Čo zaberá miesto: du nad skúšobným priečinkom (veľký podpriečinok, menší súbor, názov s medzerou a apostrofom).
+    let spaceDir = FileManager.default.temporaryDirectory.appendingPathComponent("rsc-selftest-\(Platform.pid)-space")
+    try? FileManager.default.createDirectory(at: spaceDir.appendingPathComponent("veľký priečinok"), withIntermediateDirectories: true)
+    try? Data(count: 300_000).write(to: spaceDir.appendingPathComponent("veľký priečinok/a.bin"))
+    try? Data(count: 50_000).write(to: spaceDir.appendingPathComponent("Rock'n roll.txt"))
+    let du = Process()
+    du.executableURL = URL(fileURLWithPath: "/bin/sh")
+    du.arguments = ["-c", SpaceUsage.command(spaceDir.path)]
+    let duPipe = Pipe()
+    du.standardOutput = duPipe
+    try? du.run()
+    let duOutput = String(decoding: duPipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+    du.waitUntilExit()
+    let space = SpaceUsage.parse(duOutput)
+    check(space.items.map { "\($0.name)|\($0.isDirectory)" } + [space.total >= 350_000 ? "spolu ok" : "spolu \(space.total)"],
+          ["veľký priečinok|true", "Rock'n roll.txt|false", "spolu ok"], "čo zaberá miesto")
+    try? FileManager.default.removeItem(at: spaceDir)
     // AI cez API: telo požiadavky pre každú službu, chyby, návrhy názvov, povolené adresy vlastného servera.
     let apiFiles = AIAPI.attachments([textFile.path, binFile.path], provider: .anthropic)
     check(apiFiles.map { $0.sent ? "ano" : "nie" }, ["ano", "nie"], "AI API: čo sa odošle")
