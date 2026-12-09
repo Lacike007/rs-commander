@@ -1,0 +1,378 @@
+#if canImport(AppKit)
+import AppKit
+import CryptoKit
+
+/// Hľadanie duplicít podľa obsahu v priečinku a jeho podpriečinkoch: najprv rovnaká veľkosť, potom súčet
+/// prvých 64 kB, nakoniec SHA-256 celého súboru. Prázdne, skryté súbory a odkazy sa preskakujú.
+/// To isté robí okno pre Linux a Windows (DuplicatesDialog v linux/rsync_commander.py).
+enum Duplicates {
+    struct File {
+        let path: String
+        let size: Int64
+        let modified: Date
+    }
+
+    static let fileLimit = 200_000
+
+    private static func digest(_ path: String, limit: Int?, cancelled: () -> Bool) -> String? {
+        guard let handle = FileHandle(forReadingAtPath: path) else { return nil }
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        var read = 0
+        while limit.map({ read < $0 }) ?? true {
+            if cancelled() { return nil }
+            let want = limit.map { min(1 << 20, $0 - read) } ?? 1 << 20
+            guard let chunk = try? handle.read(upToCount: want), !chunk.isEmpty else { break }
+            hasher.update(data: chunk)
+            read += chunk.count
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Skupiny rovnakých súborov (každá aspoň dva), najväčšie plytvanie navrchu.
+    static func find(in folder: String, minimumSize: Int64 = 1, progress: (String) -> Void = { _ in },
+                     cancelled: () -> Bool = { false }) -> [[File]] {
+        let keys: [URLResourceKey] = [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey]
+        var bySize: [Int64: [File]] = [:]
+        var count = 0
+        // Cesty ako v paneli (/tmp, nie /private/tmp), aby sa dali ukázať a skrátiť na relatívne.
+        let base = URL(fileURLWithPath: folder, isDirectory: true)
+        // resolvingSymlinksInPath z /private/var urobí /var, enumerator však vracia /private/var – preto realpath.
+        let resolved = realpath(folder, nil).map { pointer -> String in
+            defer { free(pointer) }
+            return String(cString: pointer)
+        } ?? folder
+        func shown(_ path: String) -> String {
+            path.hasPrefix(resolved + "/") ? (folder as NSString).appendingPathComponent(String(path.dropFirst(resolved.count + 1))) : path
+        }
+        if let walker = FileManager.default.enumerator(at: base,
+                                                       includingPropertiesForKeys: keys, options: [.skipsHiddenFiles, .skipsPackageDescendants]) {
+            for case let url as URL in walker {
+                if cancelled() { return [] }
+                guard let values = try? url.resourceValues(forKeys: Set(keys)), values.isRegularFile == true,
+                      values.isSymbolicLink != true, let size = values.fileSize.map(Int64.init), size >= max(1, minimumSize) else { continue }
+                bySize[size, default: []].append(File(path: shown(url.path), size: size, modified: values.contentModificationDate ?? .distantPast))
+                count += 1
+                if count % 500 == 0 { progress(L("Prechádzam súbory: \(count)")) }
+                if count >= fileLimit { break }
+            }
+        }
+        var groups: [[File]] = []
+        let candidates = bySize.values.filter { $0.count > 1 }
+        for (index, same) in candidates.enumerated() {
+            if cancelled() { return [] }
+            progress(L("Porovnávam obsah: \(index + 1) z \(candidates.count)"))
+            var byHead: [String: [File]] = [:]
+            for file in same {
+                if let head = digest(file.path, limit: 65536, cancelled: cancelled) { byHead[head, default: []].append(file) }
+            }
+            for heads in byHead.values where heads.count > 1 {
+                // Malé súbory sú celé už v prvých 64 kB.
+                if heads[0].size <= 65536 { groups.append(heads); continue }
+                var byFull: [String: [File]] = [:]
+                for file in heads {
+                    if let full = digest(file.path, limit: nil, cancelled: cancelled) { byFull[full, default: []].append(file) }
+                }
+                groups += byFull.values.filter { $0.count > 1 }
+            }
+        }
+        return groups.map { $0.sorted { $0.modified < $1.modified } }
+            .sorted { Int64($0.count - 1) * $0[0].size > Int64($1.count - 1) * $1[0].size }
+    }
+
+    /// Miesto, ktoré duplicity zaberajú navyše (všetky kópie okrem jednej).
+    static func wasted(_ groups: [[File]]) -> Int64 {
+        groups.reduce(0) { $0 + Int64($1.count - 1) * ($1.first?.size ?? 0) }
+    }
+}
+
+final class DuplicatesController: NSObject, NSTableViewDataSource, NSTableViewDelegate {
+    private enum Row {
+        case group(Int)
+        case file(Int, Int)
+    }
+
+    private let panel: NSWindow
+    private let folder: String
+    private let table = NSTableView()
+    private let status = NSTextField(labelWithString: "")
+    private let spinner = NSProgressIndicator()
+    private let markButton = NSButton()
+    private let trashButton = NSButton()
+    private let showButton = NSButton()
+    private weak var parent: NSWindow?
+    private var groups: [[Duplicates.File]] = []
+    private var rows: [Row] = []
+    private var marked: Set<String> = []
+    private var run = SizeRun()
+    private static let sizeFormatter: ByteCountFormatter = {
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .file
+        return formatter
+    }()
+    private static let dateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return formatter
+    }()
+
+    /// (priečinok, názov) – panel doň prejde a súbor označí.
+    var onShow: ((String, String) -> Void)?
+    /// Po presune do koša sa panely obnovia.
+    var onChange: (() -> Void)?
+
+    init(folder: String) {
+        self.folder = folder
+        panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 520),
+                         styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        super.init()
+        panel.minSize = NSSize(width: 640, height: 340)
+        build()
+        search()
+    }
+
+    private func build() {
+        let title = NSTextField(labelWithString: L("Hľadať duplicity"))
+        title.font = NSFont.boldSystemFont(ofSize: NSFont.systemFontSize)
+        let place = NSTextField(labelWithString: L("Rovnaký obsah v priečinku \(folder) a jeho podpriečinkoch"))
+        place.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        place.textColor = .secondaryLabelColor
+        place.lineBreakMode = .byTruncatingMiddle
+        place.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        for (id, heading, width) in [("mark", "", 26.0), ("path", L("Súbor"), 470.0), ("date", L("Zmenené"), 150.0)] {
+            let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(id))
+            column.title = heading
+            column.width = width
+            if id == "mark" { column.minWidth = 26; column.maxWidth = 26 }
+            table.addTableColumn(column)
+        }
+        table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
+        table.rowHeight = 20
+        table.dataSource = self
+        table.delegate = self
+        table.target = self
+        table.doubleAction = #selector(showTapped)
+        let scroll = NSScrollView()
+        scroll.documentView = table
+        scroll.hasVerticalScroller = true
+        scroll.borderType = .bezelBorder
+
+        spinner.style = .spinning
+        spinner.controlSize = .small
+        spinner.isDisplayedWhenStopped = false
+        status.lineBreakMode = .byTruncatingTail
+        status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        status.setContentHuggingPriority(.init(1), for: .horizontal)
+        func setup(_ button: NSButton, _ title: String, _ action: Selector, tip: String? = nil) {
+            button.title = title
+            button.bezelStyle = .rounded
+            button.target = self
+            button.action = action
+            button.toolTip = tip
+        }
+        setup(markButton, L("Označiť všetky okrem najstaršieho"), #selector(markTapped),
+              tip: L("V každej skupine ostane neoznačený najstarší súbor (zvyčajne originál)."))
+        setup(showButton, L("Ukázať v paneli"), #selector(showTapped))
+        setup(trashButton, L("Presunúť označené do koša…"), #selector(trashTapped))
+        let close = NSButton(title: L("Zavrieť"), target: self, action: #selector(closeTapped))
+        close.bezelStyle = .rounded
+        close.keyEquivalent = "\u{1b}"
+        let bottom = NSStackView(views: [spinner, status, markButton, showButton, trashButton, close])
+        bottom.orientation = .horizontal
+        bottom.spacing = 8
+
+        let content = NSView()
+        let views: [NSView] = [title, place, scroll, bottom]
+        let m: CGFloat = 18
+        var constraints: [NSLayoutConstraint] = []
+        for view in views {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            content.addSubview(view)
+            constraints.append(view.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: m))
+            constraints.append(view.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -m))
+        }
+        constraints += [
+            title.topAnchor.constraint(equalTo: content.topAnchor, constant: m),
+            place.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 4),
+            scroll.topAnchor.constraint(equalTo: place.bottomAnchor, constant: 10),
+            bottom.topAnchor.constraint(equalTo: scroll.bottomAnchor, constant: 12),
+            bottom.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -m),
+        ]
+        NSLayoutConstraint.activate(constraints)
+        panel.contentView = content
+        updateButtons()
+    }
+
+    func begin(on window: NSWindow) {
+        parent = window
+        window.beginSheet(panel, completionHandler: nil)
+    }
+
+    private func search() {
+        run.cancel()
+        run = SizeRun()
+        let run = self.run
+        let folder = self.folder
+        spinner.startAnimation(nil)
+        status.stringValue = L("Hľadám…")
+        DispatchQueue.global(qos: .userInitiated).async {
+            let found = Duplicates.find(in: folder, progress: { text in
+                DispatchQueue.main.async { [weak self] in if !run.isCancelled { self?.status.stringValue = text } }
+            }, cancelled: { run.isCancelled })
+            DispatchQueue.main.async { [weak self] in
+                guard let self, !run.isCancelled else { return }
+                self.spinner.stopAnimation(nil)
+                self.groups = found
+                self.rebuild()
+            }
+        }
+    }
+
+    private func rebuild() {
+        rows = []
+        for (g, group) in groups.enumerated() {
+            rows.append(.group(g))
+            for f in group.indices { rows.append(.file(g, f)) }
+        }
+        table.reloadData()
+        updateStatus()
+        updateButtons()
+    }
+
+    private func updateStatus() {
+        if groups.isEmpty {
+            status.stringValue = L("Žiadne duplicity sa nenašli.")
+            return
+        }
+        let wasted = Self.sizeFormatter.string(fromByteCount: Duplicates.wasted(groups))
+        var text = L("Skupín: \(groups.count), navyše zaberajú \(wasted)")
+        if !marked.isEmpty {
+            let size = groups.flatMap { $0 }.filter { marked.contains($0.path) }.reduce(Int64(0)) { $0 + $1.size }
+            text += " · " + L("označené: \(marked.count) (\(Self.sizeFormatter.string(fromByteCount: size)))")
+        }
+        status.stringValue = text
+    }
+
+    private func updateButtons() {
+        markButton.isEnabled = !groups.isEmpty
+        trashButton.isEnabled = !marked.isEmpty
+        showButton.isEnabled = selectedFile() != nil
+    }
+
+    private func selectedFile() -> Duplicates.File? {
+        let row = table.selectedRow >= 0 ? table.selectedRow : table.clickedRow
+        guard row >= 0, row < rows.count, case .file(let g, let f) = rows[row] else { return nil }
+        return groups[g][f]
+    }
+
+    private func relative(_ path: String) -> String {
+        let prefix = folder.hasSuffix("/") ? folder : folder + "/"
+        return path.hasPrefix(prefix) ? String(path.dropFirst(prefix.count)) : path
+    }
+
+    @objc private func markTapped() {
+        marked = Set(groups.flatMap { $0.dropFirst().map(\.path) })
+        table.reloadData()
+        updateStatus()
+        updateButtons()
+    }
+
+    @objc private func toggleMark(_ sender: NSButton) {
+        let row = sender.tag
+        guard row < rows.count, case .file(let g, let f) = rows[row] else { return }
+        let path = groups[g][f].path
+        if sender.state == .on { marked.insert(path) } else { marked.remove(path) }
+        updateStatus()
+        updateButtons()
+    }
+
+    @objc private func trashTapped() {
+        // Nikdy nezmizne celá skupina: aspoň jeden súbor z každej musí ostať.
+        if groups.contains(where: { group in group.allSatisfy { marked.contains($0.path) } }) {
+            let alert = NSAlert()
+            alert.messageText = L("V niektorej skupine sú označené všetky súbory")
+            alert.informativeText = L("Aspoň jeden súbor z každej skupiny musí ostať. Odznačte ho a skúste znova.")
+            alert.addButton(withTitle: "OK")
+            alert.beginSheetModal(for: panel)
+            return
+        }
+        let alert = NSAlert()
+        alert.messageText = L("Presunúť \(marked.count) súborov do koša?")
+        alert.informativeText = L("Z koša ich ešte môžete vrátiť.")
+        alert.addButton(withTitle: L("Presunúť do koša"))
+        alert.addButton(withTitle: L("Zrušiť"))
+        alert.beginSheetModal(for: panel) { [weak self] response in
+            guard let self, response == .alertFirstButtonReturn else { return }
+            var failed: [String] = []
+            for path in self.marked {
+                do { try FileManager.default.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: nil) } catch { failed.append(path) }
+            }
+            let gone = self.marked.subtracting(failed)
+            self.groups = self.groups.map { $0.filter { !gone.contains($0.path) } }.filter { $0.count > 1 }
+            self.marked = Set(failed)
+            self.rebuild()
+            self.onChange?()
+            if !failed.isEmpty {
+                self.status.stringValue = L("Do koša sa nepodarilo presunúť: \(failed.count)")
+            }
+        }
+    }
+
+    @objc private func showTapped() {
+        guard let file = selectedFile() else { return }
+        run.cancel()
+        parent?.endSheet(panel)
+        onShow?((file.path as NSString).deletingLastPathComponent, (file.path as NSString).lastPathComponent)
+    }
+
+    @objc private func closeTapped() {
+        run.cancel()
+        parent?.endSheet(panel)
+    }
+
+    func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
+
+    func tableViewSelectionDidChange(_ notification: Notification) { updateButtons() }
+
+    func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
+        if case .file = rows[row] { return true }
+        return false
+    }
+
+    func tableView(_ tableView: NSTableView, isGroupRow row: Int) -> Bool {
+        if case .group = rows[row] { return true }
+        return false
+    }
+
+    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        guard row < rows.count else { return nil }
+        switch rows[row] {
+        case .group(let g):
+            let group = groups[g]
+            let label = NSTextField(labelWithString: L("\(group.count) × \(Self.sizeFormatter.string(fromByteCount: group[0].size))"))
+            label.font = NSFont.boldSystemFont(ofSize: NSFont.smallSystemFontSize)
+            return label
+        case .file(let g, let f):
+            let file = groups[g][f]
+            switch tableColumn?.identifier.rawValue {
+            case "mark":
+                let box = NSButton(checkboxWithTitle: "", target: self, action: #selector(toggleMark(_:)))
+                box.tag = row
+                box.state = marked.contains(file.path) ? .on : .off
+                return box
+            case "date":
+                let label = NSTextField(labelWithString: Self.dateFormatter.string(from: file.modified))
+                label.textColor = .secondaryLabelColor
+                return label
+            default:
+                let label = NSTextField(labelWithString: relative(file.path))
+                label.lineBreakMode = .byTruncatingMiddle
+                label.toolTip = file.path
+                return label
+            }
+        }
+    }
+}
+#endif

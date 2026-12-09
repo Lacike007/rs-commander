@@ -1499,6 +1499,29 @@ check(dialog.result and dialog.result[0] == "text" and "DVA" in dialog.view.toPl
       f"porovnanie súborov: okno ({dialog.status.text()})")
 dialog.done(0)
 
+# Duplicity
+dup = base / "duplicity"
+(dup / "pod").mkdir(parents=True)
+big = bytes(i % 251 for i in range(200_000))
+other = bytearray(big)
+other[150_000] = 7
+for name, data in (("a.txt", "rovnaké".encode()), ("pod/b.txt", "rovnaké".encode()), ("c.txt", b"ine!!!!!"),
+                   ("x.bin", big), ("pod/y.bin", big), ("z.bin", bytes(other)), ("prazdny", b""), ("pod/prazdny2", b"")):
+    (dup / name).write_bytes(data)
+groups = rc.Duplicates.find(str(dup))
+names = ["=".join(sorted(os.path.relpath(p, dup).replace(os.sep, "/") for p, _s, _t in g)) for g in groups]
+check(names == ["pod/y.bin=x.bin", "a.txt=pod/b.txt"], f"duplicity {names}")
+dialog = rc.DuplicatesDialog(window, str(dup))
+wait(lambda: not dialog.searching, 10)
+dialog.mark_all()
+check(len(dialog.marked) == 2 and dialog.trash_button.isEnabled(), "duplicity: označiť všetky okrem najstaršieho")
+answers["box"] = "Presunúť do koša"
+dialog.trash()
+answers["box"] = None
+check(not dialog.groups and dialog.trashed and sum(1 for p in (dup / "x.bin", dup / "pod" / "y.bin") if p.exists()) == 1
+      and sum(1 for p in (dup / "a.txt", dup / "pod" / "b.txt") if p.exists()) == 1, "duplicity: do koša ide všetko okrem jedného")
+dialog.done(0)
+
 # Jedna bežiaca appka
 if WIN:
     listening = rc.single_instance()

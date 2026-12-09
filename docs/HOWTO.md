@@ -27,6 +27,7 @@ Step-by-step recipes for common tasks.
 - [Clipboard and drag and drop](#clipboard-and-drag-and-drop)
 - [Tabs, history, filter and folder sizes](#tabs-history-filter-and-folder-sizes)
 - [Find files](#find-files)
+- [Find duplicates](#find-duplicates)
 - [Checksums (SHA-256, MD5 …) and VirusTotal](#checksums-sha-256-md5--and-virustotal)
 - [AI: Claude, ChatGPT, Gemini and an AI agent](#ai-claude-chatgpt-gemini-and-an-ai-agent)
 - [Open an archive like a folder](#open-an-archive-like-a-folder)
@@ -518,6 +519,18 @@ in both to search only in files whose name matches, or leave the name empty to s
 file. Binary files and files over 50 MB are skipped.
 Double-click a result (or **Go to File**) to open its folder in the pane with the file
 selected. On a server the search runs `find`, and `grep` for text inside files.
+
+## Find duplicates
+
+**Tools → Find Duplicates…** (`⌥⇧⌘F`, `Ctrl+Alt+Shift+F` on Linux and Windows) finds files with
+**identical content** (whatever their names) in the active pane's folder and its subfolders. It
+compares the size first, then the beginning of the file and finally the SHA-256 checksum of the
+whole content, so the result is certain. Empty and hidden files are skipped.
+
+Results come in groups, the biggest waste of space first. **Mark All but the Oldest** keeps the
+original in every group; single files can be ticked or unticked. **Move Marked to Trash…** moves
+them to the Trash (they can be restored) – the app never lets you mark a whole group. **Show in
+Pane** (or a double-click) opens the file's folder with the file selected.
 
 ## Checksums (SHA-256, MD5 …) and VirusTotal
 

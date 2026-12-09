@@ -906,6 +906,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         toolsMenu.addItem(command(L("Porovnať priečinky…"), .compare, "d"))
         toolsMenu.addItem(command(L("Porovnať súbory…"), .diffFiles, "d", [.command, .option]))
         toolsMenu.addItem(command(L("Hľadať súbory…"), .search, "f", [.command, .shift]))
+        toolsMenu.addItem(command(L("Hľadať duplicity…"), .duplicates, "f", [.command, .option, .shift]))
         toolsMenu.addItem(command(L("Hromadne premenovať…"), .multiRename, "r", [.command, .shift]))
         toolsMenu.addItem(command(L("Kontrolné súčty…"), .checksums, "k", [.command, .option]))
         toolsMenu.addItem(command(L("Spočítať veľkosť priečinkov"), .folderSizes, "i", [.command, .option]))

@@ -346,9 +346,17 @@ final class ChecksumController: NSObject, NSTableViewDataSource, NSTableViewDele
             let base = URL(fileURLWithPath: (folder as NSString).appendingPathComponent(name), isDirectory: true)
             guard let walker = FileManager.default.enumerator(at: base, includingPropertiesForKeys: [.isRegularFileKey],
                                                               options: [.skipsHiddenFiles]) else { continue }
+            // Enumerator vracia skutočnú cestu (/private/tmp namiesto /tmp), preto sa porovnáva s realpath.
+            let real = realpath(base.path, nil).map { pointer -> String in
+                defer { free(pointer) }
+                return String(cString: pointer)
+            } ?? base.path
             var found: [String] = []
             for case let url as URL in walker where (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true {
-                found.append(name + "/" + String(url.path.dropFirst(base.path.count + 1)))
+                let full = url.path
+                let inner = full.hasPrefix(real + "/") ? String(full.dropFirst(real.count + 1))
+                    : full.hasPrefix(base.path + "/") ? String(full.dropFirst(base.path.count + 1)) : url.lastPathComponent
+                found.append(name + "/" + inner)
                 if result.count + found.count >= Self.fileLimit { break }
             }
             result += found.sorted { $0.localizedStandardCompare($1) == .orderedAscending }

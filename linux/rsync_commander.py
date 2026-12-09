@@ -588,6 +588,26 @@ EN = {
     "Rsync Commander %s je nainštalovaný": "Rsync Commander %s Is Installed",
     "Nová verzia sa použije po opätovnom spustení.": "The new version is used after a restart.",
     "Spustiť znova": "Restart",
+    "Aspoň jeden súbor z každej skupiny musí ostať. Odznačte ho a skúste znova.": "At least one file of each group has to stay. Unmark it and try again.",
+    "Do koša sa nepodarilo presunúť: %d": "Could not move to the Trash: %d",
+    "Duplicity sa hľadajú na tomto počítači": "Duplicates Are Searched on This Computer",
+    "Hľadať duplicity": "Find Duplicates",
+    "Hľadať duplicity…": "Find Duplicates…",
+    "Otvorte v paneli priečinok na disku.": "Open a folder on your disk in the pane.",
+    "Označiť všetky okrem najstaršieho": "Mark All but the Oldest",
+    "Porovnávam obsah: %d z %d": "Comparing contents: %d of %d",
+    "Prechádzam súbory: %d": "Scanning files: %d",
+    "Presunúť %d súborov do koša?": "Move %d Files to the Trash?",
+    "Presunúť do koša": "Move to Trash",
+    "Presunúť označené do koša…": "Move Marked to Trash…",
+    "Rovnaký obsah v priečinku %s a jeho podpriečinkoch": "Identical content in %s and its subfolders",
+    "Skupín: %d, navyše zaberajú %s": "Groups: %d, wasting %s",
+    "Ukázať v paneli": "Show in Pane",
+    "V každej skupine ostane neoznačený najstarší súbor (zvyčajne originál).": "In every group the oldest file (usually the original) stays unmarked.",
+    "V niektorej skupine sú označené všetky súbory": "All Files Are Marked in Some Group",
+    "Z koša ich ešte môžete vrátiť.": "You can still restore them from the Trash.",
+    "označené: %d (%s)": "marked: %d (%s)",
+    "Žiadne duplicity sa nenašli.": "No duplicates found.",
     "(výpis je skrátený)": "(output truncated)",
     "Jeden súbor je začiatkom druhého, druhý je dlhší.": "One file is the beginning of the other; the other one is longer.",
     "Ktoré súbory porovnať?": "Which Files to Compare?",
@@ -7123,6 +7143,270 @@ class FileDiffDialog(QDialog):
         subprocess.Popen(command + [self.left, self.right], start_new_session=not ON_WINDOWS)  # noqa: S603
 
 
+class Duplicates:
+    """Hľadanie duplicít podľa obsahu: rovnaká veľkosť → súčet prvých 64 kB → SHA-256 celého súboru.
+    Prázdne a skryté súbory a odkazy sa preskakujú. To isté ako Duplicates.swift na macOS."""
+    FILE_LIMIT = 200_000
+    HEAD = 65536
+
+    @staticmethod
+    def digest(path: str, limit: int | None, cancelled) -> str | None:
+        hasher = hashlib.sha256()
+        try:
+            with open(path, "rb") as handle:
+                read = 0
+                while limit is None or read < limit:
+                    if cancelled():
+                        return None
+                    chunk = handle.read(1 << 20 if limit is None else min(1 << 20, limit - read))
+                    if not chunk:
+                        break
+                    hasher.update(chunk)
+                    read += len(chunk)
+        except OSError:
+            return None
+        return hasher.hexdigest()
+
+    @staticmethod
+    def find(folder: str, progress=lambda _t: None, cancelled=lambda: False) -> list[list[tuple[str, int, float]]]:
+        """Skupiny (cesta, veľkosť, čas zmeny), každá aspoň dva súbory; najväčšie plytvanie navrchu, v skupine od najstaršieho."""
+        by_size: dict[int, list[tuple[str, int, float]]] = {}
+        count = 0
+        for where, dirs, files in os.walk(folder, onerror=lambda _e: None):
+            if cancelled():
+                return []
+            dirs[:] = [d for d in dirs if not d.startswith(".")]
+            for name in files:
+                if name.startswith("."):
+                    continue
+                path = os.path.join(where, name)
+                try:
+                    info = os.lstat(path)
+                except OSError:
+                    continue
+                if not stat.S_ISREG(info.st_mode) or info.st_size < 1:
+                    continue
+                by_size.setdefault(info.st_size, []).append((path, info.st_size, info.st_mtime))
+                count += 1
+                if count % 500 == 0:
+                    progress(T("Prechádzam súbory: %d") % count)
+                if count >= Duplicates.FILE_LIMIT:
+                    break
+            if count >= Duplicates.FILE_LIMIT:
+                break
+        groups = []
+        candidates = [same for same in by_size.values() if len(same) > 1]
+        for index, same in enumerate(candidates):
+            if cancelled():
+                return []
+            progress(T("Porovnávam obsah: %d z %d") % (index + 1, len(candidates)))
+            by_head: dict[str, list] = {}
+            for item in same:
+                head = Duplicates.digest(item[0], Duplicates.HEAD, cancelled)
+                if head:
+                    by_head.setdefault(head, []).append(item)
+            for heads in by_head.values():
+                if len(heads) < 2:
+                    continue
+                if heads[0][1] <= Duplicates.HEAD:
+                    groups.append(heads)
+                    continue
+                by_full: dict[str, list] = {}
+                for item in heads:
+                    full = Duplicates.digest(item[0], None, cancelled)
+                    if full:
+                        by_full.setdefault(full, []).append(item)
+                groups += [g for g in by_full.values() if len(g) > 1]
+        groups = [sorted(g, key=lambda item: item[2]) for g in groups]
+        return sorted(groups, key=lambda g: -(len(g) - 1) * g[0][1])
+
+    @staticmethod
+    def wasted(groups) -> int:
+        return sum((len(g) - 1) * g[0][1] for g in groups)
+
+
+class DuplicatesDialog(QDialog):
+    found = Signal(int, object)
+    progressed = Signal(int, str)
+
+    def __init__(self, parent: QWidget, folder: str) -> None:
+        super().__init__(parent)
+        self.folder = folder
+        self.groups: list = []
+        self.marked: set[str] = set()
+        self.run = 0
+        self.searching = False
+        self.target: tuple[str, str] | None = None
+        self.trashed = False
+        self.setWindowTitle(T("Hľadať duplicity"))
+        self.resize(860, 540)
+        title = QLabel(T("Hľadať duplicity"))
+        font = title.font()
+        font.setBold(True)
+        title.setFont(font)
+        place = QLabel(T("Rovnaký obsah v priečinku %s a jeho podpriečinkoch") % folder)
+        place.setStyleSheet("color: palette(placeholder-text)")
+        self.table = QTableWidget(0, 2)
+        self.table.setHorizontalHeaderLabels([T("Súbor"), T("Zmenené")])
+        self.table.verticalHeader().hide()
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        self.table.setTextElideMode(Qt.TextElideMode.ElideMiddle)
+        self.table.itemChanged.connect(self._item_changed)
+        self.table.itemSelectionChanged.connect(self.update_buttons)
+        self.table.itemDoubleClicked.connect(lambda _item: self.show_file())
+        self.status = QLabel(T("Hľadám…"))
+        self.mark_button = QPushButton(T("Označiť všetky okrem najstaršieho"))
+        self.mark_button.setToolTip(T("V každej skupine ostane neoznačený najstarší súbor (zvyčajne originál)."))
+        self.mark_button.clicked.connect(self.mark_all)
+        self.show_button = QPushButton(T("Ukázať v paneli"))
+        self.show_button.clicked.connect(self.show_file)
+        self.trash_button = QPushButton(T("Presunúť označené do koša…"))
+        self.trash_button.clicked.connect(self.trash)
+        close = QPushButton(T("Zavrieť"))
+        close.clicked.connect(self.reject)
+        for button in (self.mark_button, self.show_button, self.trash_button, close):
+            button.setAutoDefault(False)
+        bottom = QHBoxLayout()
+        bottom.addWidget(self.status, 1)
+        for button in (self.mark_button, self.show_button, self.trash_button, close):
+            bottom.addWidget(button)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(18, 18, 18, 18)
+        layout.addWidget(title)
+        layout.addWidget(place)
+        layout.addWidget(self.table, 1)
+        layout.addLayout(bottom)
+        self.found.connect(self._found)
+        self.progressed.connect(lambda run, text: run == self.run and self.status.setText(text))
+        self.update_buttons()
+        self.search()
+
+    def search(self) -> None:
+        self.run += 1
+        run = self.run
+        self.searching = True
+        threading.Thread(target=lambda: self.found.emit(run, Duplicates.find(
+            self.folder, lambda text: self.progressed.emit(run, text), lambda: run != self.run)), daemon=True).start()
+
+    def _found(self, run: int, groups) -> None:
+        if run != self.run:
+            return
+        self.searching = False
+        self.groups = groups
+        self.fill()
+
+    def relative(self, path: str) -> str:
+        return os.path.relpath(path, self.folder).replace(os.sep, "/")
+
+    def fill(self) -> None:
+        self.table.blockSignals(True)
+        self.table.setRowCount(0)
+        self.rows: list[tuple[int, int] | None] = []
+        for g, group in enumerate(self.groups):
+            row = self.table.rowCount()
+            self.table.insertRow(row)
+            header = QTableWidgetItem(f"{len(group)} × {human_size(group[0][1])}")
+            font = header.font()
+            font.setBold(True)
+            header.setFont(font)
+            header.setFlags(Qt.ItemFlag.ItemIsEnabled)
+            self.table.setItem(row, 0, header)
+            self.table.setSpan(row, 0, 1, 2)
+            self.rows.append(None)
+            for f, (path, _size, mtime) in enumerate(group):
+                row = self.table.rowCount()
+                self.table.insertRow(row)
+                item = QTableWidgetItem(self.relative(path))
+                item.setToolTip(path)
+                item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsUserCheckable)
+                item.setCheckState(Qt.CheckState.Checked if path in self.marked else Qt.CheckState.Unchecked)
+                self.table.setItem(row, 0, item)
+                date = QTableWidgetItem(QDateTime.fromSecsSinceEpoch(int(mtime)).toString("yyyy-MM-dd HH:mm"))
+                date.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
+                self.table.setItem(row, 1, date)
+                self.rows.append((g, f))
+        self.table.blockSignals(False)
+        self.update_status()
+        self.update_buttons()
+
+    def _item_changed(self, item: QTableWidgetItem) -> None:
+        place = self.rows[item.row()] if item.row() < len(self.rows) else None
+        if place is None or item.column() != 0:
+            return
+        path = self.groups[place[0]][place[1]][0]
+        if item.checkState() == Qt.CheckState.Checked:
+            self.marked.add(path)
+        else:
+            self.marked.discard(path)
+        self.update_status()
+        self.update_buttons()
+
+    def update_status(self) -> None:
+        if self.searching:
+            return
+        if not self.groups:
+            self.status.setText(T("Žiadne duplicity sa nenašli."))
+            return
+        text = T("Skupín: %d, navyše zaberajú %s") % (len(self.groups), human_size(Duplicates.wasted(self.groups)))
+        if self.marked:
+            size = sum(item[1] for g in self.groups for item in g if item[0] in self.marked)
+            text += " · " + T("označené: %d (%s)") % (len(self.marked), human_size(size))
+        self.status.setText(text)
+
+    def selected_place(self):
+        rows = self.table.selectionModel().selectedRows()
+        if not rows or rows[0].row() >= len(self.rows):
+            return None
+        return self.rows[rows[0].row()]
+
+    def update_buttons(self) -> None:
+        self.mark_button.setEnabled(bool(self.groups))
+        self.trash_button.setEnabled(bool(self.marked))
+        self.show_button.setEnabled(self.selected_place() is not None)
+
+    def mark_all(self) -> None:
+        self.marked = {item[0] for g in self.groups for item in g[1:]}
+        self.fill()
+
+    def show_file(self) -> None:
+        place = self.selected_place()
+        if place is None:
+            return
+        path = self.groups[place[0]][place[1]][0]
+        self.target = (os.path.dirname(path), os.path.basename(path))
+        self.accept()
+
+    def trash(self) -> None:
+        # Nikdy nezmizne celá skupina: aspoň jeden súbor z každej musí ostať.
+        if any(all(item[0] in self.marked for item in g) for g in self.groups):
+            QMessageBox.warning(self, T("V niektorej skupine sú označené všetky súbory"),
+                                T("Aspoň jeden súbor z každej skupiny musí ostať. Odznačte ho a skúste znova."))
+            return
+        box = QMessageBox(QMessageBox.Icon.Question, "Rsync Commander", T("Presunúť %d súborov do koša?") % len(self.marked), parent=self)
+        box.setInformativeText(T("Z koša ich ešte môžete vrátiť."))
+        go = box.addButton(T("Presunúť do koša"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(T("Zrušiť"), QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() is not go:
+            return
+        failed = {path for path in self.marked if not QFile.moveToTrash(path)}
+        gone = self.marked - failed
+        self.trashed = self.trashed or bool(gone)
+        self.groups = [g for g in ([item for item in g if item[0] not in gone] for g in self.groups) if len(g) > 1]
+        self.marked = failed
+        self.fill()
+        if failed:
+            self.status.setText(T("Do koša sa nepodarilo presunúť: %d") % len(failed))
+
+    def done(self, result: int) -> None:
+        self.run += 1
+        super().done(result)
+
+
 class Options(QWidget):
     """Voľby prenosu pod panelmi, tie isté ako na macOS; pamätajú sa medzi spusteniami."""
 
@@ -8330,6 +8614,7 @@ class MainWindow(QMainWindow):
         tools = bar.addMenu(T("Nástroje"))
         add(tools, "Porovnať priečinky…", self.compare_folders, "Ctrl+D")
         add(tools, "Hľadať súbory…", self.search_files, "Ctrl+Shift+F")
+        add(tools, "Hľadať duplicity…", self.find_duplicates, "Ctrl+Alt+Shift+F")
         add(tools, "Hromadne premenovať…", self.multi_rename, "Ctrl+Shift+R")
         add(tools, "Kontrolné súčty…", self.checksums, "Ctrl+Alt+K")
         add(tools, "Porovnať súbory…", self.diff_files, "Ctrl+Alt+D")
@@ -8577,6 +8862,23 @@ class MainWindow(QMainWindow):
 
     def open_settings(self, tab: str = "general") -> None:
         SettingsDialog(self, tab).exec()
+
+    def find_duplicates(self) -> None:
+        """Duplicity (rovnaký obsah) v priečinku aktívneho panela a jeho podpriečinkoch."""
+        pane = self.active
+        if pane.remote or pane.archive or not pane.path:
+            self.warn(T("Duplicity sa hľadajú na tomto počítači"), T("Otvorte v paneli priečinok na disku."))
+            return
+        dialog = DuplicatesDialog(self, pane.path)
+        self.duplicates_dialog = dialog
+        accepted = dialog.exec() == QDialog.DialogCode.Accepted
+        if dialog.trashed:
+            for each in (self.left, self.right):
+                if each.plain:
+                    each.reload()
+        if accepted and dialog.target:
+            pane.navigate(dialog.target[0], {dialog.target[1]})
+            pane.table.setFocus()
 
     def diff_files(self) -> None:
         """Dva súbory podľa obsahu: dva označené v aktívnom paneli, alebo súbor v aktívnom a v druhom paneli."""

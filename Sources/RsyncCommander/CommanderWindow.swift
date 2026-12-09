@@ -9,7 +9,7 @@ enum WindowCommand: Int {
     case back, forward, newTab, nextTab, previousTab
     case multiRename, search, terminal, toggleHidden
     case pauseJob, cancelJob
-    case connect, preview, checksums, askAI, aiAgent, diffFiles
+    case connect, preview, checksums, askAI, aiAgent, diffFiles, duplicates
 }
 
 /// Dvojpanelové okno: aktívny panel je zdroj, druhý panel je cieľ.
@@ -46,6 +46,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
     private var checksummer: ChecksumController?
     private var aiAsker: AskAIController?
     private var differ: FileDiffController?
+    private var duplicateFinder: DuplicatesController?
 
     var onClose: (() -> Void)?
     var onShowTransfers: (() -> Void)?
@@ -598,6 +599,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         case .search: searchFiles()
         case .checksums: checksums()
         case .diffFiles: diffFiles()
+        case .duplicates: findDuplicates()
         case .askAI: askAI()
         case .aiAgent: openAIAgent()
         case .terminal: openTerminalHere()
@@ -857,6 +859,26 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         let controller = ChecksumController(folder: pane.path, names: chosen.map(\.name),
                                             directories: Set(chosen.filter(\.isDirectory).map(\.name)))
         checksummer = controller
+        controller.begin(on: window)
+    }
+
+    /// Duplicity (rovnaký obsah) v priečinku aktívneho panela a jeho podpriečinkoch.
+    private func findDuplicates() {
+        let pane = active
+        guard !pane.isRemote, !pane.isArchive, !pane.path.isEmpty else {
+            warn(L("Duplicity sa hľadajú na tomto počítači"), L("Otvorte v paneli priečinok na disku."))
+            return
+        }
+        let controller = DuplicatesController(folder: pane.path)
+        controller.onShow = { folder, name in
+            pane.navigate(to: folder, select: [name])
+            pane.focus()
+        }
+        controller.onChange = { [weak self] in
+            self?.left.reloadIfLocal()
+            self?.right.reloadIfLocal()
+        }
+        duplicateFinder = controller
         controller.begin(on: window)
     }
 

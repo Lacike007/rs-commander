@@ -393,6 +393,19 @@ if CommandLine.arguments.contains("--tools-selftest") {
            FileDiff.pair(active: [paneA], passive: [], passiveFolder: diffDir.path).map { $0.1 } ?? "nič"],
           [db.path, db.path, "nič"], "porovnanie súborov: ktoré dva")
     try? FileManager.default.removeItem(at: diffDir)
+    let dupDir = FileManager.default.temporaryDirectory.appendingPathComponent("rsc-selftest-\(Platform.pid)-dup")
+    try? FileManager.default.createDirectory(at: dupDir.appendingPathComponent("pod"), withIntermediateDirectories: true)
+    let big = Data((0..<200_000).map { UInt8($0 % 251) })
+    var bigOther = big
+    bigOther[150_000] = 7
+    for (name, data) in [("a.txt", Data("rovnaké".utf8)), ("pod/b.txt", Data("rovnaké".utf8)), ("c.txt", Data("iné!!!!".utf8)),
+                         ("x.bin", big), ("pod/y.bin", big), ("z.bin", bigOther), ("prazdny", Data()), ("pod/prazdny2", Data())] {
+        try? data.write(to: dupDir.appendingPathComponent(name))
+    }
+    let groups = Duplicates.find(in: dupDir.path)
+    check(groups.map { $0.map { String($0.path.dropFirst(dupDir.path.count + 1)) }.sorted().joined(separator: "=") },
+          ["pod/y.bin=x.bin", "a.txt=pod/b.txt"], "duplicity")
+    try? FileManager.default.removeItem(at: dupDir)
     // Skript pre Terminál: priečinok s apostrofom prejde dvojitým obalením v úvodzovkách celý (overí sh).
     let script = AI.agentScript(.claude, folder: "/tmp/a'b")
     let quotedInner = script.components(separatedBy: "-l -c ").last?.trimmingCharacters(in: .newlines) ?? ""

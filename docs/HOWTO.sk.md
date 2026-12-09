@@ -27,6 +27,7 @@ Postupy pre bežné úlohy, krok za krokom.
 - [Schránka a ťahanie myšou](#schránka-a-ťahanie-myšou)
 - [Karty, história, filter a veľkosť priečinkov](#karty-história-filter-a-veľkosť-priečinkov)
 - [Hľadať súbory](#hľadať-súbory)
+- [Hľadať duplicity](#hľadať-duplicity)
 - [Kontrolné súčty (SHA-256, MD5 …) a VirusTotal](#kontrolné-súčty-sha-256-md5--a-virustotal)
 - [AI: Claude, ChatGPT, Gemini a AI agent](#ai-claude-chatgpt-gemini-a-ai-agent)
 - [Otvoriť archív ako priečinok](#otvoriť-archív-ako-priečinok)
@@ -506,6 +507,18 @@ nerozhodujú). Vyplňte obe, ak chcete hľadať len v súboroch s vyhovujúcim n
 názov prázdny a prehľadajú sa všetky súbory. Binárne súbory a súbory nad 50 MB sa preskakujú.
 Dvojklik na výsledok (alebo **Prejsť na súbor**) otvorí jeho priečinok
 v paneli a súbor označí. Na serveri sa na hľadanie spustí príkaz `find` a na text v súboroch `grep`.
+
+## Hľadať duplicity
+
+**Nástroje → Hľadať duplicity…** (`⌥⇧⌘F`, na Linuxe a Windowse `Ctrl+Alt+Shift+F`) nájde v priečinku
+aktívneho panela a v jeho podpriečinkoch súbory s **rovnakým obsahom** (bez ohľadu na názov). Porovnáva
+sa najprv veľkosť, potom začiatok súboru a nakoniec kontrolný súčet SHA-256 celého obsahu, takže
+výsledok je istý. Prázdne a skryté súbory sa preskakujú.
+
+Výsledky sú v skupinách, najväčšie plytvanie miestom navrchu. **Označiť všetky okrem najstaršieho**
+nechá v každej skupine originál; jednotlivé súbory sa dajú označiť alebo odznačiť zaškrtnutím.
+**Presunúť označené do koša…** ich presunie do koša (dajú sa vrátiť) – appka nedovolí označiť celú
+skupinu. **Ukázať v paneli** (alebo dvojklik) otvorí priečinok súboru a súbor v ňom označí.
 
 ## Kontrolné súčty (SHA-256, MD5 …) a VirusTotal
 
