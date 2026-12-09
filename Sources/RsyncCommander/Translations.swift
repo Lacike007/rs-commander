@@ -3,6 +3,8 @@
 // Súbor generuje scripts/l10n/wrap.py z scripts/l10n/en.py – needitovať ručne.
 enum Translations {
     static let en: [String: String] = [
+        "V priečinku je podpriečinok s menom „%@“ – zvoľte iný názov.":
+            "There is a subfolder named “%@” in the folder – choose another name.",
         "TFTP – zariadenie v sieti…":
             "TFTP – Network Device…",
         "TFTP pracuje s priečinkom na tomto počítači":

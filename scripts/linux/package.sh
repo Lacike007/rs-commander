@@ -120,6 +120,30 @@ for tool in bsdtar secret-tool; do
     command -v "$tool" > /dev/null || echo "Poznámka / Note: bez $tool budú niektoré funkcie obmedzené (pozri Pomocník → Pomocné nástroje)."
 done
 
+# Odporúčané pomocné nástroje: ponúkne ich doinštalovať (len pri inštalácii z terminálu, so súhlasom).
+# bsdtar = archívy, secret-tool = heslá v peňaženke, 7z = archívy 7z, heif-convert = fotky HEIC, pdfunite = spájanie PDF.
+if [ -t 0 ] && [ "${RSC_NO_TOOLS:-}" != 1 ]; then
+    MANAGER="" MISSING=""
+    if command -v apt-get > /dev/null; then MANAGER="sudo apt-get install -y"
+    elif command -v dnf > /dev/null; then MANAGER="sudo dnf install -y"
+    elif command -v pacman > /dev/null; then MANAGER="sudo pacman -S --needed"
+    fi
+    for pair in bsdtar:libarchive-tools:bsdtar:libarchive secret-tool:libsecret-tools:libsecret:libsecret \
+                7z:7zip:p7zip-plugins:7zip heif-convert:libheif-examples:libheif-tools:libheif pdfunite:poppler-utils:poppler-utils:poppler; do
+        tool="${pair%%:*}"; rest="${pair#*:}"; apt_pkg="${rest%%:*}"; rest="${rest#*:}"; dnf_pkg="${rest%%:*}"; pacman_pkg="${rest#*:}"
+        command -v "$tool" > /dev/null && continue
+        case "$MANAGER" in
+            *apt-get*) MISSING="$MISSING $apt_pkg" ;; *dnf*) MISSING="$MISSING $dnf_pkg" ;; *pacman*) MISSING="$MISSING $pacman_pkg" ;;
+        esac
+    done
+    if [ -n "$MANAGER" ] && [ -n "$MISSING" ]; then
+        echo "Odporúčané pomocné nástroje chýbajú / Recommended helper tools are missing:$MISSING"
+        printf "Doinštalovať ich teraz? / Install them now? [a/y/N] "
+        read -r answer || answer=""
+        case "$answer" in a|A|y|Y|ano|áno|yes) $MANAGER $MISSING || echo "Nepodarilo sa – spustite neskôr: $MANAGER$MISSING" ;; esac
+    fi
+fi
+
 mkdir -p "$LIB/emoji" "$(dirname "$BIN")" "$(dirname "$DESKTOP")" "$(dirname "$ICON")"
 install -m 755 "$HERE/lib/rsynccommander" "$LIB/rsynccommander"
 install -m 644 "$HERE/lib/rsync_commander.py" "$LIB/rsync_commander.py"

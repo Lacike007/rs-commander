@@ -467,6 +467,14 @@ OpenSSH from MSYS2, and a weekly check on GitHub looks up new CVEs for the versi
 release and opens an issue when one applies; a fix reaches Windows users with the next release
 through the one-click update.
 
+Tools the app only starts when they are installed (Homebrew rsync, 7-Zip, LibreOffice, heif-convert,
+pdfunite, diff tools such as VS Code, Meld, KDiff3 or WinMerge, the AI agents Claude Code, Gemini CLI and
+Codex) are not part of the app and keep their own licenses; **Help → Helper Tools** lists each with its
+purpose. The AI features only open the web pages of Claude, ChatGPT and Gemini, and the checksum window
+only the VirusTotal page – the app sends nothing to them by itself and uses none of their APIs.
+Claude, ChatGPT, Gemini, VirusTotal and other names are trademarks of their owners; Rsync Commander is
+not affiliated with them.
+
 Have an idea or found a problem?
 
 - [Suggestion or bug](https://github.com/Lacike007/rsync-commander/issues/new/choose) – via Issues

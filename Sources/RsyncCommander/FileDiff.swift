@@ -60,7 +60,10 @@ enum FileDiff {
 
     static func compare(_ left: String, _ right: String) -> Result {
         for path in [left, right] {
-            guard let size = (try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? Int else {
+            // Cez odkaz na skutočný súbor; FIFO či zariadenie by porovnanie zaseklo.
+            let real = (path as NSString).resolvingSymlinksInPath
+            guard Checksum.isRegular(path),
+                  let size = (try? FileManager.default.attributesOfItem(atPath: real))?[.size] as? Int else {
                 return .failed(L("Súbor „\((path as NSString).lastPathComponent)“ sa nedá prečítať."))
             }
             if size > sizeLimit { return .failed(L("Súbor „\((path as NSString).lastPathComponent)“ je na porovnanie priveľký (viac ako 50 MB).")) }

@@ -1,4 +1,5 @@
 EN = {
+"V priečinku je podpriečinok s menom „%@“ – zvoľte iný názov.": "There is a subfolder named “%@” in the folder – choose another name.",
 "TFTP – zariadenie v sieti…": "TFTP – Network Device…",
 "TFTP pracuje s priečinkom na tomto počítači": "TFTP Works with a Folder on This Computer",
 "súbor sa nenašiel": "file not found",

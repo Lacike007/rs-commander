@@ -422,7 +422,8 @@ final class AskAIController: NSObject, NSTextViewDelegate {
             target = AI.url(service, prompt: text, desktopApp: usesApp)
             if !inlined { AI.copyFiles(paths) }
         } else {
-            target = service == .custom ? URL(string: AI.customURL.replacingOccurrences(of: "{prompt}", with: ""))
+            target = service == .custom ? (AI.customURL.lowercased().hasPrefix("https://")
+                ? URL(string: AI.customURL.replacingOccurrences(of: "{prompt}", with: "")) : nil)
                 : (usesApp ? URL(string: "claude://claude.ai/new") : URL(string: service.home))
             if text.isEmpty { AI.copyFiles(paths) } else { AI.copyText(text) }
         }

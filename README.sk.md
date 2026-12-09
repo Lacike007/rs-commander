@@ -369,6 +369,9 @@ takže ďalšie aktualizácie už prídu cez Discover.
 Treba glibc 2.38 alebo novší (Ubuntu 24.04+, Debian 13+, Mint 22+) a procesor x86_64.
 Pre iné distribúcie (Fedora, Arch…) je na stránke vydaní `rsync-commander-<verzia>-linux-x86_64.tar.gz`:
 rozbaliť a spustiť `./install.sh` (bez sudo; `./install.sh --venv`, ak distribúcia nemá PySide6).
+Ak chýbajú odporúčané pomocné nástroje (archívy, heslá v peňaženke, HEIC, PDF), `install.sh` ich ponúkne
+doinštalovať cez apt, dnf alebo pacman (spýta sa; `RSC_NO_TOOLS=1` ponuku vypne). Pri prvom spustení
+appka ukáže Pomocné nástroje, ak niečo z nich chýba.
 
 ### Zostavenie zo zdrojákov
 
@@ -456,6 +459,14 @@ priečinku je každý z nich s verziou, textom licencie a adresou zdrojového k�
 HEIC číta Windows vlastnými rozšíreniami. Každé zostavenie berie najnovší rsync a OpenSSH z MSYS2
 a týždenná kontrola na GitHube hľadá nové CVE pre verzie v poslednom vydaní; keď sa niektoré týka,
 založí issue. Oprava sa k používateľom Windowsu dostane s ďalším vydaním cez aktualizáciu jedným klikom.
+
+Nástroje, ktoré appka len spúšťa, ak sú nainštalované (Homebrew rsync, 7-Zip, LibreOffice, heif-convert,
+pdfunite, nástroje na porovnávanie súborov ako VS Code, Meld, KDiff3 či WinMerge, AI agenti Claude Code,
+Gemini CLI a Codex), v appke nie sú a platia pre ne ich vlastné licencie; zoznam s účelom každého je
+v **Pomocník → Pomocné nástroje**. Funkcie AI len otvárajú stránky služieb Claude, ChatGPT a Gemini
+a kontrola súčtov len stránku VirusTotal – appka do nich nič sama neposiela a nepoužíva ich API.
+Claude, ChatGPT, Gemini, VirusTotal a ďalšie názvy sú ochranné známky svojich vlastníkov; Rsync Commander
+s nimi nie je nijako spojený.
 
 Máte nápad, čo vylepšiť, alebo niečo nefunguje?
 

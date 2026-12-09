@@ -342,6 +342,12 @@ if CommandLine.arguments.contains("--tools-selftest") {
     check(Checksum.Algorithm.allCases.map { Checksum.file(abc.path, $0) ?? "-" }.map { String($0.prefix(16)) },
           ["ba7816bf8f01cfea", "a9993e364706816a", "900150983cd24fb0", "ddaf35a193617aba", "352441c2"], "kontrolné súčty")
     try? FileManager.default.removeItem(at: abc)
+    let fifo = FileManager.default.temporaryDirectory.appendingPathComponent("rsc-selftest-\(Platform.pid)-fifo").path
+    mkfifo(fifo, 0o600)
+    let fifoDiff: Bool
+    if case .failed = FileDiff.compare(fifo, fifo) { fifoDiff = true } else { fifoDiff = false }
+    check([Checksum.file(fifo, .sha256) ?? "nil", fifoDiff ? "zlyhá" : "-"], ["nil", "zlyhá"], "FIFO sa neotvára")
+    unlink(fifo)
     check([Checksum.normalize(" SHA256:BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD\n"), Checksum.normalize("abc"),
            Checksum.normalize("352441C2")].map { $0 ?? "nil" },
           ["ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "nil", "352441c2"], "súčet zo schránky")

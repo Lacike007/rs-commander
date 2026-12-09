@@ -1394,6 +1394,13 @@ check([(n, h[:6]) for h, n in listed] == [("a.txt", "900150"), ("bin/b.iso", "90
 check(C.parse_list(SHA + "\n", C.default_name("x.iso.sha256")) == [(SHA, "x.iso")] and C.is_list_file("SHA256SUMS")
       and C.is_list_file("a.iso.sha256") and not C.is_list_file("a.txt") and not C.is_list_file("sha256"),
       "súčty: holý súčet v súbor.iso.sha256")
+check([C.safe_name(n) for n in ("a.txt", "pod/b.iso", "a/\\\\server\\share\\x", "a/C:\\Windows\\win.ini", "../x", "/etc/x", "a//b")]
+      == [True, True, False, False, False, False, False], "súčty: názvy zo súboru so súčtami len vnútri priečinka")
+if not WIN:
+    os.mkfifo(base / "rura")
+    check(C.file(str(base / "rura"), "sha256") is None and rc.FileDiff.compare(str(base / "rura"), str(base / "rura"))[0] == "failed",
+          "súčty a porovnanie: FIFO sa neotvára")
+    os.unlink(base / "rura")
 command = C.remote_command("md5", "/srv/a b", ["x'y", "-z"])
 check(command.startswith("cd -- '/srv/a b' || exit 1;") and "md5sum -- 'x'\"'\"'y' -z" in command and "md5 -r --" in command
       and C.remote_command("crc32", ".", ["a"]) is None, "súčty: príkaz na serveri")

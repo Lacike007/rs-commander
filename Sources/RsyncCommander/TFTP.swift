@@ -187,8 +187,8 @@ enum TFTP {
             reply = try exchange(socket, ack, accept: { $0.count >= 4 && $0[1] == 3 && block($0) == next }, cancelled: cancelled)
         }
         try handle.close()
-        if FileManager.default.fileExists(atPath: path) { try FileManager.default.removeItem(atPath: path) }
-        try FileManager.default.moveItem(atPath: partial, toPath: path)
+        // rename(2) nahradí súbor (aj odkaz samotný) naraz; na priečinok nesiahne – zlyhá.
+        guard rename(partial, path) == 0 else { throw Failure(message: L("Súbor sa nedá zapísať.")) }
         finished = true
     }
 
@@ -326,6 +326,11 @@ final class TFTPController: NSObject {
                 return
             }
             target = (folder as NSString).appendingPathComponent(local)
+            var isDirectory: ObjCBool = false
+            if FileManager.default.fileExists(atPath: target, isDirectory: &isDirectory), isDirectory.boolValue {
+                status.stringValue = L("V priečinku je podpriečinok s menom „\(local)“ – zvoľte iný názov.")
+                return
+            }
             if FileManager.default.fileExists(atPath: target) {
                 let alert = NSAlert()
                 alert.messageText = L("„\(local)“ už v priečinku je")

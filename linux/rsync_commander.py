@@ -588,6 +588,7 @@ EN = {
     "Rsync Commander %s je nainštalovaný": "Rsync Commander %s Is Installed",
     "Nová verzia sa použije po opätovnom spustení.": "The new version is used after a restart.",
     "Spustiť znova": "Restart",
+    "V priečinku je podpriečinok s menom „%s“ – zvoľte iný názov.": "There is a subfolder named “%s” in the folder – choose another name.",
     "Adresa „%s“ sa nenašla.": "The address “%s” was not found.",
     "Na nahranie firmvéru alebo konfigurácie do switcha, routera, telefónu a pod. a na stiahnutie súboru z neho. TFTP nemá heslo ani šifrovanie – používajte ho len v miestnej sieti.": "For uploading firmware or a configuration to a switch, router, phone etc. and downloading a file from it. TFTP has no password and no encryption – use it only on your local network.",
     "Názov v zariadení:": "Name on the device:",
@@ -6167,6 +6168,8 @@ class Checksum:
     @staticmethod
     def file(path: str, algorithm: str, cancelled=lambda: False) -> str | None:
         """Súčet súboru po kúskoch; None pri chybe alebo zrušení."""
+        if not Checksum.regular(path):
+            return None
         digest = None if algorithm == "crc32" else hashlib.new(algorithm, usedforsecurity=False)
         crc = 0
         try:
@@ -6219,6 +6222,20 @@ class Checksum:
         quoted = " ".join(shlex.quote(n) for n in names)
         return (f"cd -- {shlex.quote(directory)} || exit 1; if command -v {tools[0]} >/dev/null 2>&1; then "
                 f"{tools[0]} -- {quoted}; else {tools[1]} -- {quoted}; fi")
+
+    @staticmethod
+    def safe_name(name: str) -> bool:
+        """Relatívny názov bez „..“, disku, koreňa či sieťovej cesty v ktorejkoľvek časti (zo súboru so súčtami)."""
+        parts = re.split(r"[/\\]", name)
+        return bool(name) and not any(p in ("", ".", "..") or ":" in p or "\0" in p for p in parts)
+
+    @staticmethod
+    def regular(path: str) -> bool:
+        """Obyčajný súbor (aj cez odkaz) – nie FIFO, zariadenie či /dev/zero, ktoré by vlákno zasekli."""
+        try:
+            return stat.S_ISREG(os.stat(path).st_mode)
+        except (OSError, ValueError):
+            return False
 
     @staticmethod
     def virustotal_url(value: str) -> str:
@@ -6320,6 +6337,14 @@ class ChecksumDialog(QDialog):
 
     def local_path(self, name: str) -> str:
         return os.path.join(self.folder, *name.split("/"))
+
+    def inside(self, name: str) -> bool:
+        """Cesta zo súboru so súčtami musí ostať v priečinku panela (aj po spojení na Windowse)."""
+        try:
+            folder = os.path.normcase(os.path.abspath(self.folder))
+            return os.path.commonpath([folder, os.path.normcase(os.path.abspath(self.local_path(name)))]) == folder
+        except ValueError:
+            return False
 
     def expand(self, names: list[str], directories: set[str]) -> list[str]:
         """Lokálne priečinky sa prejdú aj s podpriečinkami (skryté a odkazy sa preskočia); na serveri len označené súbory."""
@@ -6540,8 +6565,7 @@ class ChecksumDialog(QDialog):
     def _apply_list(self, name: str, text: str) -> None:
         items = Checksum.parse_list(text, Checksum.default_name(name))
         # Názvy s „..“ alebo absolútnou cestou nepreberáme – overujú sa len súbory v tomto priečinku.
-        items = [(h, n) for h, n in items if not n.startswith(("/", "\\")) and ".." not in re.split(r"[/\\]", n)
-                 and not re.match(r"^[A-Za-z]:", n)]
+        items = [(h, n) for h, n in items if Checksum.safe_name(n) and self.inside(n)]
         if not items:
             self.rows = []
             self.fill()
@@ -6727,7 +6751,9 @@ class AI:
         if ON_WINDOWS:
             # Celá cesta nájdená mimo otvoreného priečinka: cmd by inak spustil podstrčený claude.exe z neho.
             found = AI.windows_agent(agent)
-            return ["cmd.exe", "/k", subprocess.list2cmdline([found]) if found else "echo " + re.sub(r'[&|<>^%"]', "", missing)]
+            # Premenná aj priamo v príkaze: Windows Terminal nemusí zdediť prostredie appky (npm shim spúšťa „node“).
+            return ["cmd.exe", "/k", "set NoDefaultCurrentDirectoryInExePath=1&& " + (subprocess.list2cmdline([found]) if found
+                                     else "echo " + re.sub(r'[&|<>^%"]', "", missing))]
         inner = (f"cd -- {shlex.quote(folder)} || exit 1; if command -v {agent} >/dev/null 2>&1; then {agent}; "
                  f"else printf '%s\\n' {shlex.quote(missing)}; fi; exec \"${{SHELL:-sh}}\" -l")
         return [os.environ.get("SHELL") or "/bin/sh", "-l", "-c", inner]
@@ -7037,6 +7063,8 @@ class FileDiff:
     def compare(left: str, right: str) -> tuple[str, str]:
         """("same" | "text" | "binary" | "failed", text)."""
         for path in (left, right):
+            if not Checksum.regular(path):
+                return "failed", T("Súbor „%s“ sa nedá prečítať.") % os.path.basename(path)
             try:
                 size = os.path.getsize(path)
             except OSError:
@@ -7086,6 +7114,10 @@ class FileDiff:
                       ("Visual Studio Code", "code", ["--diff"])]
         for name, command, extra in candidates:
             path = shutil.which(command)
+            if path and ON_WINDOWS and path.lower().endswith((".cmd", ".bat")):
+                # Dávkový súbor by názvy súborov rozobral cez cmd (napr. „x&calc“) – VS Code sa spustí priamo cez Code.exe.
+                exe = os.path.join(os.path.dirname(os.path.dirname(path)), "Code.exe") if command == "code" else ""
+                path = exe if exe and os.path.isfile(exe) else None
             if path:
                 found.append((name, [path] + extra))
         if ON_WINDOWS:
@@ -7173,6 +7205,8 @@ class FileDiffDialog(QDialog):
             self.status.setStyleSheet("color: #d0342c")
 
     def open_in(self, command: list[str]) -> None:
+        if ON_WINDOWS and command[0].lower().endswith((".cmd", ".bat")):
+            return
         subprocess.Popen(command + [self.left, self.right], start_new_session=not ON_WINDOWS)  # noqa: S603
 
 
@@ -7682,6 +7716,9 @@ class TFTPDialog(QDialog):
                 self.status.setText(T("Zadajte názov súboru v zariadení."))
                 return
             self.target = os.path.join(self.folder, local)
+            if os.path.isdir(self.target) and not os.path.islink(self.target):
+                self.status.setText(T("V priečinku je podpriečinok s menom „%s“ – zvoľte iný názov.") % local)
+                return
             if os.path.exists(self.target) and QMessageBox.question(
                     self, T("„%s“ už v priečinku je") % local, T("Prepísať ho súborom zo zariadenia?")) != QMessageBox.StandardButton.Yes:
                 return
@@ -8645,6 +8682,15 @@ class DependenciesDialog(QDialog):
         layout.addWidget(buttons)
         self.resize(560, 10)
         self.fill()
+
+    @staticmethod
+    def check_at_first_launch(parent: QWidget) -> None:
+        settings = Favorites.settings()
+        if settings.value("dependenciesShown") is not None:
+            return
+        settings.setValue("dependenciesShown", True)
+        if any(not t["found"] or t.get("warning") for t in DependenciesDialog.tools()):
+            DependenciesDialog(parent).exec()
 
     @staticmethod
     def missing_packages(tools: list[dict]) -> list[str]:
@@ -10674,6 +10720,8 @@ def main() -> int:
         window.apply_tray()
         # Najviac raz denne, potichu; ozve sa len pri novšej verzii (dá sa vypnúť v Nastaveniach).
         QTimer.singleShot(3000, lambda: WINDOWS and WINDOWS[0].check_updates(manual=False))
+        # Pri prvom spustení (raz) ukáže Pomocné nástroje, ak niečo odporúčané chýba – ako na macOS.
+        QTimer.singleShot(1500, lambda: WINDOWS and DependenciesDialog.check_at_first_launch(WINDOWS[0]))
     # Len na kontrolu vzhľadu bez obrazovky: --screenshot <súbor.png> (napr. s QT_QPA_PLATFORM=offscreen).
     if "--screenshot" in sys.argv:
         target = sys.argv[sys.argv.index("--screenshot") + 1]

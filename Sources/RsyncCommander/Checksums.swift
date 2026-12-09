@@ -96,8 +96,14 @@ enum Checksum {
     }
 
     /// Súčet súboru po kúskoch (aj pre veľké súbory); nil pri chybe alebo zrušení.
+    /// Obyčajný súbor (aj cez odkaz) – nie FIFO, zariadenie či /dev/zero, ktoré by vlákno zasekli.
+    static func isRegular(_ path: String) -> Bool {
+        var info = stat()
+        return stat(path, &info) == 0 && (info.st_mode & S_IFMT) == S_IFREG
+    }
+
     static func file(_ path: String, _ algorithm: Algorithm, cancelled: () -> Bool = { false }) -> String? {
-        guard let handle = FileHandle(forReadingAtPath: path) else { return nil }
+        guard isRegular(path), let handle = FileHandle(forReadingAtPath: path) else { return nil }
         defer { try? handle.close() }
         var sha256 = SHA256(), sha512 = SHA512(), sha1 = Insecure.SHA1(), md5 = Insecure.MD5(), crc: UInt32 = 0
         while true {
