@@ -711,8 +711,11 @@ Either way, transfers keep running after you close the window.
 ## Change the language
 
 App menu → **Settings…** → *Jazyk / Language*, or menu bar icon → **Jazyk / Language** →
-*System Default*, *Slovenčina* or *English*. The windows rebuild immediately. The items in
-Finder's context menu follow the system language.
+*System Default*, *Slovenčina*, *English*, *Français*, *Español*, *Čeština* or *Polski*. The windows
+rebuild immediately. The items in Finder's context menu follow the system language. On Linux and
+Windows the choice is in **Settings → General**; the Windows installer speaks the same languages.
+French, Spanish, Czech and Polish were translated by AI – if you find clumsy wording, please tell us
+through Issues. This guide is in Slovak and English.
 
 ## Check for updates
 

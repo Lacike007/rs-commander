@@ -188,6 +188,7 @@ pozastaviť, zrušiť, zmeniť jej limit rýchlosti alebo otvoriť okno Terminá
   len na čítanie: dá sa v nich prechádzať, otvárať súbory a kopírovať položky von cez F5,
   ťahaním myšou alebo ⌘C/⌘V. Pozri [návod](docs/HOWTO.sk.md#otvoriť-archív-ako-priečinok).
 - **Hľadať súbory** (`⇧⌘F`) hľadá podľa názvu a voliteľne aj text vnútri súborov.
+- **Jazyky**: slovenčina, angličtina, francúzština, španielčina, čeština a poľština (posledné štyri preložila AI).
 - **AI** (`⌥⌘J`): označené súbory do Claude, ChatGPT alebo Gemini s hotovou či vlastnou otázkou (bez kľúča,
   appka nič neodosiela sama) a AI agent (Claude Code, Gemini CLI, Codex) v Termináli v priečinku; Nastavenia → AI.
 - **TFTP** (Nástroje): odoslať firmvér či konfiguráciu do switcha, routera a pod. alebo stiahnuť súbor z neho.

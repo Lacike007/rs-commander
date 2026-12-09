@@ -37,6 +37,9 @@ RestartApplications=no
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "sk"; MessagesFile: "compiler:Languages\Slovak.isl"
 Name: "cs"; MessagesFile: "compiler:Languages\Czech.isl"
+Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
+Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -71,15 +74,27 @@ Filename: "ms-windows-store://pdp/?ProductId=9NMZLZ57R3T7"; Description: "{cm:He
 en.HeifStore=HEIC photos: get "HEIF Image Extensions" from the Microsoft Store (free)
 sk.HeifStore=Fotky HEIC: stiahnuť „HEIF Image Extensions“ z Microsoft Store (zadarmo)
 cs.HeifStore=Fotky HEIC: stáhnout „HEIF Image Extensions“ z Microsoft Store (zdarma)
+fr.HeifStore=Photos HEIC : obtenir « HEIF Image Extensions » dans le Microsoft Store (gratuit)
+es.HeifStore=Fotos HEIC: obtener “HEIF Image Extensions” en Microsoft Store (gratis)
+pl.HeifStore=Zdjęcia HEIC: pobierz „HEIF Image Extensions” ze sklepu Microsoft Store (bezpłatnie)
 en.HevcStore=HEIC photos: get "HEVC Video Extensions" from the Microsoft Store (may be paid)
 sk.HevcStore=Fotky HEIC: stiahnuť „HEVC Video Extensions“ z Microsoft Store (môže byť platené)
 cs.HevcStore=Fotky HEIC: stáhnout „HEVC Video Extensions“ z Microsoft Store (může být placené)
+fr.HevcStore=Photos HEIC : obtenir « HEVC Video Extensions » dans le Microsoft Store (peut être payant)
+es.HevcStore=Fotos HEIC: obtener “HEVC Video Extensions” en Microsoft Store (puede ser de pago)
+pl.HevcStore=Zdjęcia HEIC: pobierz „HEVC Video Extensions” ze sklepu Microsoft Store (może być płatne)
 en.AppRunning=Rsync Commander is running. Setup will close it – transfers in progress will be interrupted.%n%nContinue?
 sk.AppRunning=Rsync Commander je spustený. Inštalácia ho zavrie – prebiehajúce prenosy sa prerušia.%n%nPokračovať?
 cs.AppRunning=Rsync Commander je spuštěný. Instalace ho zavře – probíhající přenosy se přeruší.%n%nPokračovat?
+fr.AppRunning=Rsync Commander est en cours d’exécution. L’installation va le fermer – les transferts en cours seront interrompus.%n%nContinuer ?
+es.AppRunning=Rsync Commander se está ejecutando. La instalación lo cerrará y se interrumpirán las transferencias en curso.%n%n¿Continuar?
+pl.AppRunning=Rsync Commander jest uruchomiony. Instalator go zamknie – trwające transfery zostaną przerwane.%n%nKontynuować?
 en.AppStillRunning=Rsync Commander is still running. Close it and try again.
 sk.AppStillRunning=Rsync Commander stále beží. Zavrite ho a skúste to znova.
 cs.AppStillRunning=Rsync Commander stále běží. Zavřete ho a zkuste to znovu.
+fr.AppStillRunning=Rsync Commander est toujours en cours d’exécution. Fermez-le et réessayez.
+es.AppStillRunning=Rsync Commander sigue en ejecución. Ciérrelo y vuelva a intentarlo.
+pl.AppStillRunning=Rsync Commander nadal działa. Zamknij go i spróbuj ponownie.
 
 [Code]
 const

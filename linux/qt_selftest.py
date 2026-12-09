@@ -1562,6 +1562,19 @@ if tftp_script.is_file():
 check(rc.TFTP.local_name("../../etc/passwd") == "passwd" and rc.TFTP.local_name("..") is None and rc.TFTP.local_name("a\\b.bin") == "b.bin",
       "TFTP: bezpečný názov súboru")
 
+# Ďalšie jazyky: preklad podľa kľúča s %@, zástupné znaky %s/%d sa vrátia v poradí, chýbajúci → angličtina
+saved = (rc.LANG_CODE, rc.SLOVAK, dict(rc._TRANSLATIONS))
+rc._TRANSLATIONS.clear()
+rc._TRANSLATIONS.update({"fr": {"Zatvoriť": "Fermer", "Skupín: %@, navyše zaberajú %@": "Groupes : %@, 100 % perdu : %@",
+                                "Pomer %@ k %@": "Rapport %2$@ / %1$@"}})
+rc.LANG_CODE, rc.SLOVAK = "fr", False
+check(rc.T("Zatvoriť") == "Fermer" and rc.T("Skupín: %d, navyše zaberajú %s") % (3, "1 MB") == "Groupes : 3, 100 % perdu : 1 MB"
+      and rc.T("Vymazať") == rc.EN["Vymazať"] and rc.T("Pomer %s k %s") == "Pomer %s k %s", "jazyky: francúzština s angličtinou namiesto chýbajúcich")
+check(rc.language_code("cs_CZ.UTF-8") == "cs" and rc.language_code("de_DE") == "en" and rc.language_code(None) == "en", "jazyky: kód z prostredia")
+rc.LANG_CODE, rc.SLOVAK = saved[0], saved[1]
+rc._TRANSLATIONS.clear()
+rc._TRANSLATIONS.update(saved[2])
+
 # Jedna bežiaca appka
 if WIN:
     listening = rc.single_instance()

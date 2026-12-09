@@ -1,0 +1,5 @@
+"NSDesktopFolderUsageDescription" = "Rsync Commander copie les fichiers que vous choisissez.";
+"NSDocumentsFolderUsageDescription" = "Rsync Commander copie les fichiers que vous choisissez.";
+"NSDownloadsFolderUsageDescription" = "Rsync Commander copie les fichiers que vous choisissez.";
+"NSRemovableVolumesUsageDescription" = "Rsync Commander copie des fichiers vers les disques externes que vous choisissez.";
+"NSNetworkVolumesUsageDescription" = "Rsync Commander copie des fichiers vers les volumes réseau que vous choisissez.";

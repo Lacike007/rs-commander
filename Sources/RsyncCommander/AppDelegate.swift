@@ -603,7 +603,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private func languageMenuItem() -> NSMenuItem {
         let entry = NSMenuItem(title: "Jazyk / Language", action: nil, keyEquivalent: "")
         let sub = NSMenu()
-        for (code, title) in [("system", L("Podľa systému")), ("sk", "Slovenčina"), ("en", "English")] {
+        for (code, title) in [("system", L("Podľa systému"))] + Lang.codes.map({ ($0, Lang.titles[$0] ?? $0) }) {
             let option = NSMenuItem(title: title, action: #selector(setLanguage(_:)), keyEquivalent: "")
             option.target = self
             option.representedObject = code

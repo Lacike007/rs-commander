@@ -193,6 +193,7 @@ or cancel each job, change its speed limit, or open a Terminal window with the p
   read-only: browse, open files, and copy items out with F5, drag and drop or ⌘C/⌘V. See the
   [guide](docs/HOWTO.md#open-an-archive-like-a-folder).
 - **Find Files** (`⇧⌘F`) searches by name and, optionally, for text inside files.
+- **Languages**: Slovak, English, French, Spanish, Czech and Polish (the last four translated by AI).
 - **AI** (`⌥⌘J`): selected files to Claude, ChatGPT or Gemini with a ready-made or your own question (no key,
   the app sends nothing by itself) and an AI agent (Claude Code, Gemini CLI, Codex) in Terminal in the folder; Settings → AI.
 - **TFTP** (Tools): send firmware or a configuration to a switch, router etc., or get a file from it.

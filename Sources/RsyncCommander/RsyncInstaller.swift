@@ -5,7 +5,7 @@ import AppKit
 /// Ponúkne inštaláciu moderného rsyncu (cez Homebrew), ak je v systéme len vstavaný openrsync.
 enum RsyncInstaller {
     static var guideURL: URL {
-        Lang.current == "sk"
+        ["sk", "cs"].contains(Lang.current)
             ? URL(string: "https://github.com/Lacike007/rsync-commander/blob/main/README.sk.md#in%C5%A1tal%C3%A1cia-rsyncu")!
             : URL(string: "https://github.com/Lacike007/rsync-commander#installing-rsync")!
     }

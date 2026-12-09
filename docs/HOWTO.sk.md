@@ -695,8 +695,11 @@ V oboch prípadoch prenosy po zatvorení okna bežia ďalej.
 ## Zmeniť jazyk
 
 Menu appky → **Nastavenia…** → *Jazyk / Language*, alebo ikona v menu lište →
-**Jazyk / Language** → *Podľa systému*, *Slovenčina* alebo *English*. Okná sa hneď prestavia.
-Položky v kontextovom menu Findera sa riadia jazykom systému.
+**Jazyk / Language** → *Podľa systému*, *Slovenčina*, *English*, *Français*, *Español*, *Čeština*
+alebo *Polski*. Okná sa hneď prestavia. Položky v kontextovom menu Findera sa riadia jazykom systému.
+Na Linuxe a Windowse je výber v **Nastavenia → Všeobecné**; inštalátor pre Windows sa pýta v tých istých
+jazykoch. Francúzštinu, španielčinu, češtinu a poľštinu preložila AI – ak nájdete neobratný text,
+dajte vedieť cez Issues. Návod je po slovensky a po anglicky.
 
 ## Skontrolovať aktualizácie
 

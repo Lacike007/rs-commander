@@ -74,7 +74,27 @@ out = ('// Anglické preklady. Kľúčom je slovenský zdrojový text, kde každ
 for k, v in EN.items():
     if k in keys:
         out += f'        "{esc(k)}":\n            "{esc(v)}",\n'
-out += '    ]\n}\n'
+out += '    ]\n'
+# Ďalšie jazyky zo scripts/l10n/<jazyk>.json (kľúč = slovenský text s %@); chýbajúci text sa zobrazí po anglicky.
+others = {}
+for language in ("fr", "es", "cs", "pl"):
+    path = os.path.join('scripts', 'l10n', f'{language}.json')
+    table = json.load(open(path, encoding='utf-8')) if os.path.exists(path) else {}
+    others[language] = table
+    entries = ''.join(f'        "{esc(k)}": "{esc(v)}",\n' for k, v in table.items() if k in keys)
+    out += f'    static let {language}: [String: String] = ' + (f'[\n{entries}    ]\n' if entries else '[:]\n')
+out += """
+    static func table(_ language: String) -> [String: String] {
+        switch language {
+        case "fr": return fr
+        case "es": return es
+        case "cs": return cs
+        case "pl": return pl
+        default: return en
+        }
+    }
+}
+"""
 open('Sources/RsyncCommander/Translations.swift', 'w').write(out)
 print(len(keys), 'texts,', len(missing), 'missing English')
 for k in missing:

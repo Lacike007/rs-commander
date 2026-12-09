@@ -16,16 +16,15 @@ enum Lang {
         }
     }
 
-    /// Skutočne použitý jazyk: "sk" alebo "en".
+    /// Jazyky rozhrania a ich názvy v ponuke (v ich vlastnom jazyku).
+    static let codes = ["sk", "en", "fr", "es", "cs", "pl"]
+    static let titles = ["sk": "Slovenčina", "en": "English", "fr": "Français", "es": "Español", "cs": "Čeština", "pl": "Polski"]
+
+    /// Skutočne použitý jazyk: zvolený, inak prvý jazyk systému, ktorý appka pozná, inak angličtina.
     static var current: String {
-        switch setting {
-        case "sk", "en":
-            return setting
-        default:
-            // Slovenčina aj pre češtinu, inak angličtina.
-            let preferred = Locale.preferredLanguages.first?.lowercased() ?? "en"
-            return preferred.hasPrefix("sk") || preferred.hasPrefix("cs") ? "sk" : "en"
-        }
+        if codes.contains(setting) { return setting }
+        let preferred = String((Locale.preferredLanguages.first ?? "en").lowercased().prefix(2))
+        return codes.contains(preferred) ? preferred : "en"
     }
 }
 
@@ -71,7 +70,9 @@ struct LocalizableText: ExpressibleByStringInterpolation {
 
 /// Preloží text do aktuálneho jazyka. Chýbajúci preklad vráti pôvodný slovenský text.
 func L(_ text: LocalizableText) -> String {
-    guard Lang.current == "en", let template = Translations.en[text.key] else { return text.plain }
+    let language = Lang.current
+    guard language != "sk",
+          let template = Translations.table(language)[text.key] ?? Translations.en[text.key] else { return text.plain }
     guard !text.arguments.isEmpty else { return template }
     // Šablóna používa %@ v poradí argumentov, alebo %1$@, %2$@ pri zmenenom poradí.
     var result = ""
@@ -99,6 +100,6 @@ func L(_ text: LocalizableText) -> String {
 enum Help {
     static var url: URL {
         URL(string: "https://github.com/Lacike007/rsync-commander/blob/main/docs/"
-            + (Lang.current == "sk" ? "HOWTO.sk.md" : "HOWTO.md"))!
+            + (["sk", "cs"].contains(Lang.current) ? "HOWTO.sk.md" : "HOWTO.md"))!
     }
 }

@@ -7,7 +7,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     let window: NSWindow
     private let iconToggle = NSButton(checkboxWithTitle: L("Zobrazovať ikonu v menu lište"), target: nil, action: nil)
     private let language = NSPopUpButton()
-    private let codes = ["system", "sk", "en"]
+    private let codes = ["system"] + Lang.codes
     private let editor = NSPopUpButton()
     private let appearance = NSPopUpButton()
     private let overwriteToggle = NSButton(checkboxWithTitle: L("Pred prepísaním súborov v cieli sa opýtať"), target: nil, action: nil)
@@ -49,7 +49,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         note.textColor = .secondaryLabelColor
         note.preferredMaxLayoutWidth = 410
 
-        language.addItems(withTitles: [L("Podľa systému"), "Slovenčina", "English"])
+        language.addItems(withTitles: [L("Podľa systému")] + Lang.codes.map { Lang.titles[$0] ?? $0 })
         language.selectItem(at: codes.firstIndex(of: Lang.setting) ?? 0)
         language.target = self
         language.action = #selector(languageChosen)

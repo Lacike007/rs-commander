@@ -22,6 +22,7 @@ payload() {
     mkdir -p "$1/emoji"
     install -m 755 "$ENGINE" "$1/rsynccommander"
     install -m 644 "$ROOT/linux/rsync_commander.py" "$1/rsync_commander.py"
+    install -m 644 "$ROOT/linux/l10n.json" "$1/l10n.json"
     install -m 644 "$ROOT"/Resources/Emoji/*.png "$1/emoji/"
     install -m 644 "$ROOT/Resources/Emoji/LICENSE" "$1/emoji/LICENSE"
 }
@@ -147,6 +148,7 @@ fi
 mkdir -p "$LIB/emoji" "$(dirname "$BIN")" "$(dirname "$DESKTOP")" "$(dirname "$ICON")"
 install -m 755 "$HERE/lib/rsynccommander" "$LIB/rsynccommander"
 install -m 644 "$HERE/lib/rsync_commander.py" "$LIB/rsync_commander.py"
+install -m 644 "$HERE/lib/l10n.json" "$LIB/l10n.json"
 install -m 644 "$HERE"/lib/emoji/* "$LIB/emoji/"
 install -m 644 "$HERE/rsync-commander.png" "$ICON"
 mkdir -p "$HOME/.local/share/metainfo"

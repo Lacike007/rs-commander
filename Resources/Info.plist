@@ -45,6 +45,10 @@
 	<array>
 		<string>en</string>
 		<string>sk</string>
+		<string>fr</string>
+		<string>es</string>
+		<string>cs</string>
+		<string>pl</string>
 	</array>
 	<key>CFBundleName</key>
 	<string>Rsync Commander</string>

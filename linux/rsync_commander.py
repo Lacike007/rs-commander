@@ -118,14 +118,25 @@ def _system_language() -> str:
         try:
             import ctypes
             primary = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF
-            return {0x1B: "sk", 0x05: "cs"}.get(primary, "en")
+            return {0x1B: "sk", 0x05: "cs", 0x0C: "fr", 0x0A: "es", 0x15: "pl"}.get(primary, "en")
         except (OSError, AttributeError):
             pass
     return "en"
 
 
-_LANG = (os.environ.get("RSYNCCOMMANDER_LANG") or os.environ.get("LANGUAGE") or os.environ.get("LANG") or _system_language()).lower()
-SLOVAK = _LANG.startswith(("sk", "cs"))
+LANGUAGES = ("sk", "en", "fr", "es", "cs", "pl")
+LANGUAGE_TITLES = {"sk": "Slovenčina", "en": "English", "fr": "Français", "es": "Español", "cs": "Čeština", "pl": "Polski"}
+
+
+def language_code(value: str | None) -> str:
+    """„cs_CZ.UTF-8“ → „cs“; jazyk, ktorý appka nepozná, je angličtina."""
+    code = (value or "").lower()[:2]
+    return code if code in LANGUAGES else "en"
+
+
+LANG_CODE = language_code(os.environ.get("RSYNCCOMMANDER_LANG") or os.environ.get("LANGUAGE") or os.environ.get("LANG")
+                          or _system_language())
+SLOVAK = LANG_CODE == "sk"
 
 EN = {
     "Názov": "Name", "Veľkosť": "Size", "Zmenené": "Modified",
@@ -752,8 +763,33 @@ EN = {
 }
 
 
+_TRANSLATIONS: dict = {}
+
+
+def _translations() -> dict:
+    """Preklady do ďalších jazykov (francúzština, španielčina, čeština, poľština) z l10n.json vedľa okna;
+    kľúč je slovenský text s %@ namiesto %s a %d. Generuje ho scripts/l10n/catalog.py --build."""
+    if not _TRANSLATIONS:
+        try:
+            _TRANSLATIONS.update(json.loads((HERE / "l10n.json").read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            _TRANSLATIONS["_"] = {}
+    return _TRANSLATIONS
+
+
 def T(text: str) -> str:
-    return text if SLOVAK else EN.get(text, text)
+    if SLOVAK:
+        return text
+    if LANG_CODE != "en":
+        template = _translations().get(LANG_CODE, {}).get(re.sub(r"%[sd]", "%@", text))
+        if template and not re.search(r"%\d\$@", template):
+            specifiers = re.findall(r"%[sd]", text)
+            if not specifiers:
+                return template
+            # Text sa ďalej formátuje cez %: iné % v preklade sa zdvoja, zástupné znaky sa vrátia v pôvodnom poradí.
+            chosen = iter(specifiers)
+            return re.sub(r"%@", lambda _m: next(chosen, "%s"), template.replace("%", "%%").replace("%%@", "%@"))
+    return EN.get(text, text)
 
 
 # MARK: - Cesty ------------------------------------------------------------------------------------
@@ -968,7 +1004,7 @@ TRASH_TOOLS: tuple[list[str], ...] = ((["ktrash6", "--empty"], ["ktrash5", "--em
                                       else (["gio", "trash", "--empty"], ["ktrash6", "--empty"]))
 # Jadro hovorí tým istým jazykom ako okno (prepínač -language číta UserDefaults jadra). Ide vždy na začiatok:
 # jadro berie všetko za svojím prepínačom ako cesty.
-ENGINE_LANGUAGE = ["-language", "sk" if SLOVAK else "en"]
+ENGINE_LANGUAGE = ["-language", LANG_CODE]
 
 
 class Servers:
@@ -2011,10 +2047,12 @@ class Recents:
 
 def apply_language() -> None:
     """Jazyk okna aj jadra: premenná RSYNCCOMMANDER_LANG, potom Nastavenia, inak jazyk systému."""
-    global SLOVAK
-    forced = os.environ.get("RSYNCCOMMANDER_LANG") or {"sk": "sk", "en": "en"}.get(Prefs.text("language", "system"))
-    SLOVAK = (forced or os.environ.get("LANGUAGE") or os.environ.get("LANG") or "en").lower().startswith(("sk", "cs"))
-    ENGINE_LANGUAGE[1] = "sk" if SLOVAK else "en"
+    global SLOVAK, LANG_CODE
+    chosen = Prefs.text("language", "system")
+    forced = os.environ.get("RSYNCCOMMANDER_LANG") or (chosen if chosen in LANGUAGES else None)
+    LANG_CODE = language_code(forced or os.environ.get("LANGUAGE") or os.environ.get("LANG") or _system_language())
+    SLOVAK = LANG_CODE == "sk"
+    ENGINE_LANGUAGE[1] = LANG_CODE
 
 
 _SETUP_MUTEX = None
@@ -8360,8 +8398,8 @@ class SettingsDialog(QDialog):
         self.setWindowTitle(T("Nastavenia"))
 
         self.language = QComboBox()
-        self.language.addItems([T("Podľa systému"), "Slovenčina", "English"])
-        self.codes = ["system", "sk", "en"]
+        self.codes = ["system", *LANGUAGES]
+        self.language.addItems([T("Podľa systému")] + [LANGUAGE_TITLES[c] for c in LANGUAGES])
         self.language.setCurrentIndex(max(0, self.codes.index(Prefs.text("language", "system"))
                                           if Prefs.text("language", "system") in self.codes else 0))
         self.language.activated.connect(self._language_chosen)
@@ -9882,7 +9920,7 @@ class MainWindow(QMainWindow):
 
     def open_help(self) -> None:
         open_external("https://github.com/Lacike007/rsync-commander/blob/main/docs/HOWTO"
-                                      + (".sk" if SLOVAK else "") + ".md")
+                                      + (".sk" if LANG_CODE in ("sk", "cs") else "") + ".md")
 
     def server_problem(self, pane: "Pane", path: str, message: str) -> None:
         """Server sa neozval alebo výpis zlyhal: okno s dôvodom po ľudsky a „Skúsiť znova“."""
