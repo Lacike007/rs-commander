@@ -7949,11 +7949,25 @@ class Attributes:
                 elif executable == "off":
                     mode &= ~0o111
             try:
-                # Dátum ešte kým sa smie zapisovať, potom práva.
-                if new_time is not None:
-                    os.utime(path, (info.st_atime, new_time))
-                if mode != original:
-                    os.chmod(path, mode)
+                # Cez otvorený súbor bez nasledovania odkazu: podstrčený odkaz nič mimo nezmení. Dátum skôr než práva.
+                if (new_time is not None or mode != original) and hasattr(os, "O_NOFOLLOW"):
+                    handle = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0))
+                    try:
+                        now = os.fstat(handle)
+                        if (now.st_dev, now.st_ino) != (info.st_dev, info.st_ino) or not (
+                                stat.S_ISREG(now.st_mode) or stat.S_ISDIR(now.st_mode)):
+                            raise OSError(T("Súbor sa nedá zapísať."))
+                        if new_time is not None:
+                            os.utime(handle, (info.st_atime, new_time))
+                        if mode != original:
+                            os.fchmod(handle, mode)
+                    finally:
+                        os.close(handle)
+                elif new_time is not None or mode != original:
+                    if new_time is not None:
+                        os.utime(path, (info.st_atime, new_time))
+                    if mode != original:
+                        os.chmod(path, mode)
                 if hidden != "keep":
                     Attributes.set_hidden(path, hidden == "on")
             except OSError:

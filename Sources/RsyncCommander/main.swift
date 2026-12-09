@@ -422,7 +422,14 @@ if CommandLine.arguments.contains("--tools-selftest") {
     attrOptions.date = .fixed(fixed)
     attrOptions.executable = .on
     attrOptions.recursive = true
+    let outsideFile = FileManager.default.temporaryDirectory.appendingPathComponent("rsc-selftest-\(Platform.pid)-mimo.txt")
+    try? Data("x".utf8).write(to: outsideFile)
+    try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: outsideFile.path)
+    try? FileManager.default.createSymbolicLink(atPath: attrDir.appendingPathComponent("odkaz").path, withDestinationPath: outsideFile.path)
     let attrOutcome = Attributes.apply([attrDir.path], attrOptions)
+    let outsideMode = (try? FileManager.default.attributesOfItem(atPath: outsideFile.path))?[.posixPermissions] as? Int ?? 0
+    check([String(format: "%o", outsideMode)], ["644"], "atribúty: odkaz von z priečinka sa nemení")
+    try? FileManager.default.removeItem(at: outsideFile)
     let attrInfo = try? FileManager.default.attributesOfItem(atPath: attrFile.path)
     attrOptions = Attributes.Options()
     attrOptions.readOnly = .on

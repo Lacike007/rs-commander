@@ -1597,6 +1597,14 @@ check(abs(os.path.getmtime(attr_dir / "foto.jpg") - expected) < 1 and outcome["w
 outcome = rc.Attributes.apply([str(attr_dir)], "fixed", 1_600_000_000, executable="on", recursive=True)
 check(abs(os.path.getmtime(script_file) - 1_600_000_000) < 1 and outcome["changed"] == 4
       and (WIN or rc.stat.S_IMODE(os.stat(script_file).st_mode) == 0o755), f"atribúty: dátum a spustiteľný {outcome}")
+if not WIN:
+    outside = base / "mimo.txt"
+    outside.write_text("x")
+    os.chmod(outside, 0o644)
+    os.symlink(outside, attr_dir / "odkaz")
+    rc.Attributes.apply([str(attr_dir)], "fixed", 1_500_000_000, executable="on", recursive=True)
+    check(rc.stat.S_IMODE(os.stat(outside).st_mode) == 0o644 and abs(os.path.getmtime(outside) - 1_500_000_000) > 10,
+          "atribúty: odkaz von z priečinka sa nemení")
 rc.Attributes.apply([str(script_file)], read_only="on")
 check(not os.access(script_file, os.W_OK) or (not WIN and os.getuid() == 0), "atribúty: len na čítanie")
 rc.Attributes.apply([str(script_file)], read_only="off")

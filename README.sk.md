@@ -45,6 +45,19 @@ pri prvom spustení sa okno otvorí samo, ak niečo odporúčané chýba.
 
 ## Inštalácia
 
+### Jedným príkazom (macOS a Linux)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Lacike007/rsync-commander/main/scripts/get.sh | sh
+```
+
+Na Macu stiahne appku z posledného vydania, overí jej SHA-256 a uloží ju do Aplikácií (spustená
+cez curl nemá značku karantény, takže sa otvorí bez blokovania). Na Linuxe s apt (Ubuntu, Debian,
+KDE neon, Mint) pridá podpísaný repozitár a nainštaluje balík – ďalšie verzie prídu s aktualizáciami
+systému. Na Fedore, RHEL (dnf/yum), openSUSE (zypper) a Arch Linuxe (pacman) doinštaluje závislosti
+správcom balíkov a appku z tar.gz do `~/.local` (spúšťajte ako bežný používateľ, heslo sa pýta cez sudo).
+Skript si pred spustením môžete prečítať: [`scripts/get.sh`](scripts/get.sh).
+
 ### Hotová appka
 
 1. Stiahnite `RsyncCommander.zip` z [posledného vydania](https://github.com/Lacike007/rsync-commander/releases/latest)

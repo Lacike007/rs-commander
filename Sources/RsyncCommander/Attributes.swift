@@ -49,8 +49,8 @@ enum Attributes {
         for path in paths {
             result.append(path)
             guard recursive else { continue }
-            var isDirectory: ObjCBool = false
-            guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue,
+            // attributesOfItem nenasleduje odkaz: do priečinka cez odkaz sa nevchádza.
+            guard (try? FileManager.default.attributesOfItem(atPath: path))?[.type] as? FileAttributeType == .typeDirectory,
                   let walker = FileManager.default.enumerator(atPath: path) else { continue }
             for case let inner as String in walker {
                 result.append((path as NSString).appendingPathComponent(inner))
@@ -92,21 +92,30 @@ enum Attributes {
                 }
             }
             if mode != original { changes[.posixPermissions] = mode }
-            var ok = true
-            do {
-                // Pri „len na čítanie“ sa najprv mení dátum (kým sa ešte smie), potom práva.
-                if let date = changes[.modificationDate] { try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: path) }
-                if let mode = changes[.posixPermissions] { try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: path) }
-                if options.hidden != .keep {
-                    var url = URL(fileURLWithPath: path)
-                    var values = URLResourceValues()
-                    values.isHidden = options.hidden == .on
-                    try url.setResourceValues(values)
+            // Všetko cez súbor otvorený bez nasledovania odkazu (podstrčený odkaz nič mimo nezmení);
+            // dátum skôr než práva, kým sa ešte smie.
+            var ok = !changes.isEmpty || options.hidden != .keep ? false : true
+            let fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+            if fd >= 0 {
+                var now = stat()
+                let kind = fstat(fd, &now) == 0 ? now.st_mode & S_IFMT : 0
+                if kind == S_IFREG || kind == S_IFDIR {
+                    ok = true
+                    if let date = changes[.modificationDate] as? Date {
+                        let seconds = date.timeIntervalSince1970
+                        var times = [timespec(tv_sec: 0, tv_nsec: Int(UTIME_OMIT)),
+                                     timespec(tv_sec: Int(seconds.rounded(.down)), tv_nsec: Int((seconds - seconds.rounded(.down)) * 1e9))]
+                        if futimens(fd, &times) != 0 { ok = false }
+                    }
+                    if ok, let mode = changes[.posixPermissions] as? Int, fchmod(fd, mode_t(mode)) != 0 { ok = false }
+                    if ok, options.hidden != .keep {
+                        let flags = options.hidden == .on ? now.st_flags | UInt32(UF_HIDDEN) : now.st_flags & ~UInt32(UF_HIDDEN)
+                        if fchflags(fd, flags) != 0 { ok = false }
+                    }
                 }
-            } catch {
-                ok = false
-                outcome.failed.append(path)
+                close(fd)
             }
+            if !ok, !changes.isEmpty || options.hidden != .keep { outcome.failed.append(path) }
             if ok, !changes.isEmpty || options.hidden != .keep { outcome.changed += 1 }
         }
         return outcome

@@ -46,6 +46,20 @@ opens by itself on first launch if something recommended is missing.
 
 ## Installation
 
+### One command (macOS and Linux)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Lacike007/rsync-commander/main/scripts/get.sh | sh
+```
+
+On the Mac it downloads the app from the latest release, verifies its SHA-256 and puts it into
+Applications (fetched by curl it carries no quarantine flag, so it opens without being blocked). On
+Linux with apt (Ubuntu, Debian, KDE neon, Mint) it adds the signed repository and installs the package
+– later versions come with system updates. On Fedora, RHEL (dnf/yum), openSUSE (zypper) and Arch Linux
+(pacman) it installs the dependencies with the package manager and the app from the tar.gz into
+`~/.local` (run it as a normal user; sudo asks for the password). Read the script first if you like:
+[`scripts/get.sh`](scripts/get.sh).
+
 ### Prebuilt app
 
 1. Download `RsyncCommander.zip` from the [latest release](https://github.com/Lacike007/rsync-commander/releases/latest)
