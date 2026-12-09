@@ -112,12 +112,13 @@ enum QuickActions {
         return made
     }
 
-    /// Voľná cesta v priečinku: „meno.ext“, inak „meno 2.ext“, „meno 3.ext“… ako Finder.
+    /// Voľná cesta v priečinku: „meno.ext“, inak „meno 2.ext“, „meno 3.ext“… ako Finder. Obsadené je aj meno
+    /// mŕtveho odkazu (fileExists by ho prešiel a zápis by išiel tam, kam odkaz mieri).
     static func freePath(folder: String, base: String, ext: String) -> String {
         let fm = FileManager.default
         var candidate = (folder as NSString).appendingPathComponent(base + "." + ext)
         var n = 2
-        while fm.fileExists(atPath: candidate) {
+        while (try? fm.attributesOfItem(atPath: candidate)) != nil {
             candidate = (folder as NSString).appendingPathComponent("\(base) \(n).\(ext)")
             n += 1
         }
@@ -313,18 +314,28 @@ enum QuickActions {
 
     /// Zbalí súbory a priečinky do archívu vedľa nich ako „Komprimovať“ vo Finderi: jedna položka → „meno.zip“,
     /// viac → „Archív.zip“. Systémový tar (libarchive) zapíše mená v UTF-8 a odkazy ako odkazy; bez --no-mac-metadata
-    /// by pridal súbory ._meno, ktoré na Windowse a Linuxe len zavadzajú.
+    /// by pridal súbory ._meno a rozšírené atribúty (aj adresu, odkiaľ bol súbor stiahnutý). Vlastník sa neukladá,
+    /// aby archív neprezradil meno účtu. Archív vzniká v skrytom priečinku vedľa a až hotový dostane voľné meno
+    /// bez prepisovania (podstrčený odkaz s rovnakým menom ho nepresmeruje).
     static func pack(_ paths: [String], as format: PackFormat = .zip) throws -> String {
         guard let first = paths.first else { throw Failure(message: L("Nie je čo zbaliť.")) }
         let folder = (first as NSString).deletingLastPathComponent
         let names = paths.map { ($0 as NSString).lastPathComponent }
-        let target = freePath(folder: folder, base: names.count == 1 ? names[0] : L("Archív"), ext: format.ext)
+        let base = names.count == 1 ? names[0] : L("Archív")
+        var template = Array(((folder as NSString).appendingPathComponent(".rsc-pack-XXXXXX")).utf8CString)
+        guard let made = mkdtemp(&template) else {
+            throw Failure(message: L("Archív \(format.title) sa nepodarilo vytvoriť.") + "\n\n" + String(cString: strerror(errno)))
+        }
+        let work = String(cString: made)
+        defer { try? FileManager.default.removeItem(atPath: work) }
+        let built = (work as NSString).appendingPathComponent("archive." + format.ext)
         let p = Process()
         // Meno začínajúce „@“ by bsdtar aj za „--“ bral ako archív, ktorého obsah má pribaliť: dostane „./“
         // a -s ho z mien v archíve zase odstráni.
         let operands = names.map { $0.hasPrefix("@") ? "./" + $0 : $0 }
         p.setExact(tool: "/usr/bin/tar", arguments: ["-c"] + format.tarOptions
-                   + ["--no-mac-metadata", "-s", "|^\\./||", "-f", target, "-C", folder, "--"] + operands)
+                   + ["--no-mac-metadata", "--uid", "0", "--gid", "0", "--uname", "", "--gname", "",
+                      "-s", "|^\\./||", "-f", built, "-C", folder, "--"] + operands)
         let errors = Pipe()
         p.standardOutput = FileHandle.nullDevice
         p.standardError = errors
@@ -332,11 +343,23 @@ enum QuickActions {
         let data = errors.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
         guard p.terminationStatus == 0 else {
-            try? FileManager.default.removeItem(atPath: target)
             let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             throw Failure(message: L("Archív \(format.title) sa nepodarilo vytvoriť.") + (text.isEmpty ? "" : "\n\n" + text))
         }
-        return target
+        return try placeFree(built, folder: folder, base: base, ext: format.ext)
+    }
+
+    /// Presunie hotový súbor na voľné meno tak, aby nič neprepísal: keď sa meno medzitým obsadí, skúsi ďalšie.
+    static func placeFree(_ source: String, folder: String, base: String, ext: String) throws -> String {
+        for _ in 0..<100 {
+            let target = freePath(folder: folder, base: base, ext: ext)
+            if renamex_np(source, target, UInt32(RENAME_EXCL)) == 0 { return target }
+            if errno == EEXIST { continue }
+            // Disk bez RENAME_EXCL (niektoré sieťové a FAT): obyčajný presun, meno je overené tesne predtým.
+            if errno == ENOTSUP || errno == EINVAL, rename(source, target) == 0 { return target }
+            break
+        }
+        throw Failure(message: L("Súbor sa nepodarilo uložiť do „\(folder)“.") + "\n\n" + String(cString: strerror(errno)))
     }
 
     /// Spojí obrázky, PDF a dokumenty (v danom poradí) do jedného PDF pomenovaného po prvom súbore.

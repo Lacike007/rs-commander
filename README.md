@@ -260,6 +260,10 @@ or cancel each job, change its speed limit, or open a Terminal window with the p
   page visit). It downloads and installs nothing – it only offers to open the release page.
   Turn it off in Settings ("Check once a day whether a new version is out"); **Check for
   Updates…** in the menu then still works on request.
+- **Compress to ZIP / 7z / tar.gz** does not store your account or group name in the archive,
+  nor macOS extended attributes (such as the address a file was downloaded from). The archive
+  is written into a hidden folder first and then gets a free name without overwriting
+  anything, so a link planted under that name in a shared folder cannot redirect it.
 - **The app is not signed** with an Apple certificate. If you would rather not run a
   downloaded binary, build it from source.
 

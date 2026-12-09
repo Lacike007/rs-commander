@@ -491,6 +491,7 @@ EN = {
     "Zbaliť do %s": "Compress to %s", "Zbaliť do %s (%d)": "Compress to %s (%d)", "Archív": "Archive",
     "Archív %s sa nepodarilo vytvoriť.": "The %s archive could not be created.",
     "balenie do 7z": "packing into 7z",
+    "Súbor sa nepodarilo uložiť do „%s“.": "The file could not be saved to “%s”.",
     "Konvertovať obrázok…": "Convert Image…", "Konvertovať obrázok": "Convert Image",
     "Konvertovať %d obrázkov": "Convert %d Images", "Vytvoriť PDF z %d súborov": "Create PDF from %d Files",
     "Na prevod dokumentov do PDF treba LibreOffice (z balíkov systému, Flatpak, Snap alebo AppImage).":
@@ -1415,57 +1416,89 @@ def seven_zip_writer() -> list[str] | None:
     return [bsdtar] if bsdtar else None
 
 
+def place_free(source: str, folder: str, base: str, ext: str) -> str:
+    """Presunie hotový súbor na voľné meno tak, aby nič neprepísal (ani cez podstrčený odkaz s rovnakým menom):
+    na Windowse rename prepisovať nevie, inde sa robí pevný odkaz a zdroj sa zmaže. Disk bez pevných odkazov
+    (FAT, niektoré sieťové) dostane obyčajný presun na meno overené tesne predtým."""
+    for _ in range(100):
+        target = free_path(folder, base, ext)
+        try:
+            if ON_WINDOWS:
+                os.rename(source, target)
+            else:
+                os.link(source, target, follow_symlinks=False)
+                os.remove(source)
+            return target
+        except FileExistsError:
+            continue
+        except OSError:
+            if ON_WINDOWS or os.path.lexists(target):
+                raise
+            os.rename(source, target)
+            return target
+    raise RuntimeError(T("Súbor sa nepodarilo uložiť do „%s“.") % folder)
+
+
 def make_archive(paths: list[str], kind: str = "zip") -> str:
     """Zbalí súbory a priečinky vedľa nich ako na macOS: jedna položka → „meno.zip“, viac → „Archív.zip“.
-    Mená idú v UTF-8, odkazy sa uložia ako odkazy (na Windowse sa nasledujú), skryté súbory sa balia tiež.
-    ZIP a tar.gz robí Python, 7z 7-Zip alebo bsdtar. Kým archív nie je hotový, má meno s .rsc-tmp."""
+    Mená idú v UTF-8, odkazy sa uložia ako odkazy (na Windowse sa nasledujú, slučky sa preskočia), skryté súbory
+    sa balia tiež, vlastník (meno účtu) sa neukladá. ZIP a tar.gz robí Python, 7z 7-Zip alebo bsdtar. Archív vzniká
+    v skrytom priečinku vedľa a hotový dostane voľné meno cez place_free."""
     folder = os.path.dirname(paths[0])
     names = [os.path.basename(p) for p in paths]
-    target = free_path(folder, names[0] if len(names) == 1 else T("Archív"), kind)
-    temp = target + ".rsc-tmp"
+    base = names[0] if len(names) == 1 else T("Archív")
+    work = tempfile.mkdtemp(prefix=".rsc-pack-", dir=folder)
+    built = os.path.join(work, "archive." + kind)
 
-    def add(archive: zipfile.ZipFile, path: str, name: str) -> None:
+    def add(archive: zipfile.ZipFile, path: str, name: str, parents: frozenset) -> None:
         if os.path.islink(path) and not ON_WINDOWS:
             info = zipfile.ZipInfo(name, time.localtime(os.lstat(path).st_mtime)[:6])
             info.create_system = 3
             info.external_attr = (stat.S_IFLNK | 0o777) << 16
             archive.writestr(info, os.readlink(path))
         elif os.path.isdir(path):
+            real = os.path.realpath(path)
             archive.write(path, name)
+            if real in parents:  # odkaz alebo junction späť na nadradený priečinok
+                return
             for entry in sorted(os.listdir(path)):
-                add(archive, os.path.join(path, entry), name + "/" + entry)
+                add(archive, os.path.join(path, entry), name + "/" + entry, parents | {real})
         else:
             archive.write(path, name)
 
+    def anonymous(info: tarfile.TarInfo) -> tarfile.TarInfo:
+        info.uid = info.gid = 0
+        info.uname = info.gname = ""
+        return info
+
     try:
         if kind == "zip":
-            with zipfile.ZipFile(temp, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as archive:
+            with zipfile.ZipFile(built, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as archive:
                 for path, name in zip(paths, names):
-                    add(archive, path, name)
+                    add(archive, path, name, frozenset())
         elif kind == "tar.gz":
-            with tarfile.open(temp, "w:gz", format=tarfile.PAX_FORMAT) as archive:
+            with tarfile.open(built, "w:gz", format=tarfile.PAX_FORMAT) as archive:
                 for path, name in zip(paths, names):
-                    archive.add(path, name)
+                    archive.add(path, name, filter=anonymous)
         else:
             tool = seven_zip_writer()
             if not tool:
                 raise RuntimeError(T("Na %s treba balík %s") % (T("balenie do 7z"), "7zip"))
             if os.path.basename(tool[0]).lower().startswith("bsdtar"):
                 # Meno začínajúce „@“ by bsdtar bral ako archív na pribalenie: dostane „./“, -s ho z archívu odstráni.
-                command = tool + ["-c", "--format", "7zip", "--options", "7zip:compression=lzma2", "-s", r"|^\./||", "-f", temp, "--"] \
+                command = tool + ["-c", "--format", "7zip", "--options", "7zip:compression=lzma2", "--uid", "0", "--gid", "0",
+                                  "--uname", "", "--gname", "", "-s", r"|^\./||", "-f", built, "--"] \
                     + [("./" + n if n.startswith("@") else n) for n in names]
             else:
-                command = tool + ["a", "-t7z", "-mx=5", "-y", "-bd"] + ([] if ON_WINDOWS else ["-snl"]) + ["--", temp] + names
+                # -spd: „*“ a „?“ v mene súboru nie sú maska (inak by „foto*“ pribalilo aj iné súbory).
+                command = tool + ["a", "-t7z", "-mx=5", "-y", "-bd", "-spd"] + ([] if ON_WINDOWS else ["-snl"]) + ["--", built] + names
             done = subprocess.run(command, cwd=folder, capture_output=True, text=True, errors="replace", **NO_WINDOW)
-            if done.returncode != 0 or not os.path.isfile(temp):
+            if done.returncode != 0 or not os.path.isfile(built):
                 detail = (done.stderr or done.stdout).strip()
                 raise RuntimeError(T("Archív %s sa nepodarilo vytvoriť.") % "7z" + ("\n\n" + detail[-800:] if detail else ""))
-        os.replace(temp, target)
-    except BaseException:
-        if os.path.exists(temp):
-            os.remove(temp)
-        raise
-    return target
+        return place_free(built, folder, base, kind)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 def make_pdf(paths: list[str]) -> str:

@@ -466,6 +466,17 @@ func imageSelfTest() -> Bool {
         check(atNames.trimmingCharacters(in: .whitespacesAndNewlines) == "@zoznam.txt", "ZIP: meno so zavináčom je obyčajný súbor")
         try FileManager.default.removeItem(atPath: atZip)
         try FileManager.default.removeItem(atPath: at)
+        // Podstrčený mŕtvy odkaz s menom archívu: archív dostane iné meno a cieľ odkazu nevznikne.
+        let victim = (folder as NSString).appendingPathComponent("obeť.txt")
+        try FileManager.default.createSymbolicLink(atPath: (folder as NSString).appendingPathComponent("Fotky á.zip"),
+                                                   withDestinationPath: victim)
+        let dodged = try QuickActions.pack([sub])
+        check((dodged as NSString).lastPathComponent == "Fotky á 2.zip" && !FileManager.default.fileExists(atPath: victim),
+              "ZIP: podstrčený odkaz sa neprepíše")
+        try FileManager.default.removeItem(atPath: dodged)
+        try FileManager.default.removeItem(atPath: (folder as NSString).appendingPathComponent("Fotky á.zip"))
+        let leftovers = (try? FileManager.default.contentsOfDirectory(atPath: folder))?.filter { $0.hasPrefix(".rsc-pack-") } ?? []
+        check(leftovers.isEmpty, "ZIP: nezostal pracovný priečinok")
         let one = try QuickActions.pack([sub])
         check((one as NSString).lastPathComponent == "Fotky á.zip", "ZIP z priečinka: meno")
         let listing = ArchiveReader.run("/usr/bin/tar", ["-tf", one]).output
@@ -475,6 +486,8 @@ func imageSelfTest() -> Bool {
         check((two as NSString).lastPathComponent == L("Archív") + ".zip", "ZIP z viacerých položiek")
         for format in [QuickActions.PackFormat.sevenZip, .tarGz] {
             let made = try QuickActions.pack([sub, source], as: format)
+            let verbose = String(decoding: ArchiveReader.run("/usr/bin/tar", ["-tvf", made]).output, as: UTF8.self)
+            check(!verbose.contains(NSUserName()), "\(format.title): bez mena účtu")
             let inside = String(decoding: ArchiveReader.run("/usr/bin/tar", ["-tf", made]).output, as: UTF8.self)
             check((made as NSString).lastPathComponent == L("Archív") + "." + format.ext
                   && inside.contains("Fotky á/žltý.txt") && inside.contains("fotka č. 1.png"), "\(format.title) z viacerých položiek")

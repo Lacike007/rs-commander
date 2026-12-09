@@ -1157,8 +1157,31 @@ import tarfile  # noqa: E402
 gz = rc.make_archive([str(packed), str(pics / "fotka č. 1.png")], "tar.gz")
 with tarfile.open(gz) as archive:
     check(os.path.basename(gz) == rc.T("Archív") + ".tar.gz" and "Fotky á/žltý.txt" in archive.getnames(), "tar.gz z viacerých položiek")
+    check(all(m.uname == "" and m.uid == 0 for m in archive.getmembers()), "tar.gz: bez mena účtu")
 os.remove(gz)
+check(not [n for n in os.listdir(pics) if n.startswith(".rsc-pack-")], "balenie: nezostal pracovný priečinok")
+if not WIN:
+    # Podstrčený mŕtvy odkaz s menom archívu: archív dostane iné meno a cieľ odkazu nevznikne.
+    os.symlink(str(base / "obeť.txt"), str(pics / "Fotky á 2.zip"))  # „Fotky á.zip“ už existuje
+    dodged = rc.make_archive([str(packed)])
+    check(os.path.basename(dodged) == "Fotky á 3.zip" and not os.path.lexists(base / "obeť.txt"), "ZIP: podstrčený odkaz sa neprepíše")
+    os.remove(dodged)
+    os.remove(pics / "Fotky á 2.zip")
+    # Odkaz späť na nadradený priečinok sa nezacyklí.
+    os.symlink("..", str(packed / "hore"))
+    looped = rc.make_archive([str(packed)])
+    os.remove(looped)
+    os.remove(packed / "hore")
+    check(True, "ZIP: odkaz na nadradený priečinok")
 if rc.seven_zip_writer():
+    if not WIN:
+        # „*“ v mene nie je maska: zbalí sa len tento súbor, nie aj ostatné.
+        (pics / "foto*").write_text("x")
+        star = rc.make_archive([str(pics / "foto*")], "7z")
+        listed = subprocess.run(rc.seven_zip_writer() + ["l", "-slt", star], capture_output=True, text=True).stdout
+        check([l for l in listed.splitlines() if l.startswith("Path = ")][1:] == ["Path = foto*"], "7z: hviezdička v mene nie je maska")
+        os.remove(star)
+        os.remove(pics / "foto*")
     seven = rc.make_archive([str(packed), str(pics / "fotka č. 1.png")], "7z")
     with open(seven, "rb") as archive:
         check(os.path.basename(seven) == rc.T("Archív") + ".7z" and archive.read(6) == b"7z\xbc\xaf\x27\x1c", "7z z viacerých položiek")

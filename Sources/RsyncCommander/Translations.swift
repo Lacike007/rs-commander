@@ -1279,6 +1279,8 @@ enum Translations {
             "Compress to %@",
         "Archív %@ sa nepodarilo vytvoriť.":
             "The %@ archive could not be created.",
+        "Súbor sa nepodarilo uložiť do „%@“.":
+            "The file could not be saved to “%@”.",
         "Nie je čo zbaliť.":
             "There is nothing to compress.",
         "Archív":

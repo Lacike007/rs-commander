@@ -252,6 +252,10 @@ pozastaviť, zrušiť, zmeniť jej limit rýchlosti alebo otvoriť okno Terminá
   nesťahuje ani neinštaluje – len ponúkne otvoriť stránku vydania. Vypnete to v Nastaveniach
   („Raz denne skontrolovať, či vyšla nová verzia“); **Skontrolovať aktualizácie…** v menu
   funguje na požiadanie aj potom.
+- **Zbaliť do ZIP / 7z / tar.gz** neukladá do archívu meno vášho účtu ani skupiny, ani rozšírené
+  atribúty macOS (napríklad adresu, odkiaľ bol súbor stiahnutý). Archív vzniká najprv v skrytom
+  priečinku a potom dostane voľné meno bez prepisovania, takže ho odkaz podstrčený pod týmto
+  menom v zdieľanom priečinku nepresmeruje inam.
 - **Appka nie je podpísaná** certifikátom Apple. Ak ju nechcete spúšťať ako stiahnutý
   binárny súbor, zostavte si ju zo zdrojového kódu.
 
