@@ -320,7 +320,11 @@ enum QuickActions {
         let names = paths.map { ($0 as NSString).lastPathComponent }
         let target = freePath(folder: folder, base: names.count == 1 ? names[0] : L("Archív"), ext: format.ext)
         let p = Process()
-        p.setExact(tool: "/usr/bin/tar", arguments: ["-c"] + format.tarOptions + ["--no-mac-metadata", "-f", target, "-C", folder, "--"] + names)
+        // Meno začínajúce „@“ by bsdtar aj za „--“ bral ako archív, ktorého obsah má pribaliť: dostane „./“
+        // a -s ho z mien v archíve zase odstráni.
+        let operands = names.map { $0.hasPrefix("@") ? "./" + $0 : $0 }
+        p.setExact(tool: "/usr/bin/tar", arguments: ["-c"] + format.tarOptions
+                   + ["--no-mac-metadata", "-s", "|^\\./||", "-f", target, "-C", folder, "--"] + operands)
         let errors = Pipe()
         p.standardOutput = FileHandle.nullDevice
         p.standardError = errors

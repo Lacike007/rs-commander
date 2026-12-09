@@ -1451,7 +1451,9 @@ def make_archive(paths: list[str], kind: str = "zip") -> str:
             if not tool:
                 raise RuntimeError(T("Na %s treba balík %s") % (T("balenie do 7z"), "7zip"))
             if os.path.basename(tool[0]).lower().startswith("bsdtar"):
-                command = tool + ["-c", "--format", "7zip", "--options", "7zip:compression=lzma2", "-f", temp, "--"] + names
+                # Meno začínajúce „@“ by bsdtar bral ako archív na pribalenie: dostane „./“, -s ho z archívu odstráni.
+                command = tool + ["-c", "--format", "7zip", "--options", "7zip:compression=lzma2", "-s", r"|^\./||", "-f", temp, "--"] \
+                    + [("./" + n if n.startswith("@") else n) for n in names]
             else:
                 command = tool + ["a", "-t7z", "-mx=5", "-y", "-bd"] + ([] if ON_WINDOWS else ["-snl"]) + ["--", temp] + names
             done = subprocess.run(command, cwd=folder, capture_output=True, text=True, errors="replace", **NO_WINDOW)

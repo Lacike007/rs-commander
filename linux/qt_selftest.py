@@ -1165,6 +1165,19 @@ if rc.seven_zip_writer():
     os.remove(seven)
 else:
     print("skip  7z: chýba 7-Zip aj bsdtar")
+# 7z cez bsdtar (keď 7-Zip nie je): meno začínajúce „@“ sa zbalí ako súbor, nie ako archív na pribalenie
+bsdtar = None if WIN else shutil.which("bsdtar")
+if bsdtar:
+    (packed / "@zoznam.txt").write_text("x")
+    original = rc.seven_zip_writer
+    rc.seven_zip_writer = lambda: [bsdtar]
+    try:
+        seven = rc.make_archive([str(packed / "@zoznam.txt"), str(packed / "žltý.txt")], "7z")
+    finally:
+        rc.seven_zip_writer = original
+    listed = subprocess.run([bsdtar, "-tf", seven], capture_output=True, text=True).stdout.split()
+    check(sorted(listed) == ["@zoznam.txt", "žltý.txt"], "7z cez bsdtar: meno so zavináčom")
+    os.remove(seven)
 shutil.rmtree(packed)
 os.remove(one)
 os.remove(two)

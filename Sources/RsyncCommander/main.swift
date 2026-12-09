@@ -459,6 +459,13 @@ func imageSelfTest() -> Bool {
         let sub = (folder as NSString).appendingPathComponent("Fotky á")
         try FileManager.default.createDirectory(atPath: sub, withIntermediateDirectories: true)
         try "ahoj".write(toFile: sub + "/žltý.txt", atomically: true, encoding: .utf8)
+        let at = (folder as NSString).appendingPathComponent("@zoznam.txt")
+        try "x".write(toFile: at, atomically: true, encoding: .utf8)
+        let atZip = try QuickActions.pack([at])
+        let atNames = String(decoding: ArchiveReader.run("/usr/bin/tar", ["-tf", atZip]).output, as: UTF8.self)
+        check(atNames.trimmingCharacters(in: .whitespacesAndNewlines) == "@zoznam.txt", "ZIP: meno so zavináčom je obyčajný súbor")
+        try FileManager.default.removeItem(atPath: atZip)
+        try FileManager.default.removeItem(atPath: at)
         let one = try QuickActions.pack([sub])
         check((one as NSString).lastPathComponent == "Fotky á.zip", "ZIP z priečinka: meno")
         let listing = ArchiveReader.run("/usr/bin/tar", ["-tf", one]).output
