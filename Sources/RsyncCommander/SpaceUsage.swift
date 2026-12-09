@@ -184,7 +184,7 @@ final class SpaceUsageController: NSObject, NSTableViewDataSource, NSTableViewDe
             self.updateButtons()
         }
         if let remote {
-            SSH.run(host: remote.host, command: L("sh -c ") + SSH.quote(SpaceUsage.command(remote.path))) { _, output in finish(output) }
+            SSH.run(host: remote.host, command: "sh -c " + SSH.quote(SpaceUsage.command(remote.path))) { _, output in finish(output) }
             return
         }
         let process = Process()
