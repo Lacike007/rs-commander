@@ -1273,16 +1273,16 @@ enum Translations {
             "Rotate Left",
         "Otočiť doprava":
             "Rotate Right",
-        "Zbaliť do ZIP (%@)":
-            "Compress to ZIP (%@)",
-        "Zbaliť do ZIP":
-            "Compress to ZIP",
+        "Zbaliť do %@ (%@)":
+            "Compress to %@ (%@)",
+        "Zbaliť do %@":
+            "Compress to %@",
+        "Archív %@ sa nepodarilo vytvoriť.":
+            "The %@ archive could not be created.",
         "Nie je čo zbaliť.":
             "There is nothing to compress.",
         "Archív":
             "Archive",
-        "ZIP sa nepodarilo vytvoriť.":
-            "The ZIP file could not be created.",
         "Pracujem…":
             "Working…",
         "Rýchla akcia sa nepodarila":

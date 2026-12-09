@@ -347,7 +347,7 @@ označených súboroch sa otvoria všetky (najviac 20 naraz).
 
 Všetky tri možnosti sú aj v menu po pravom kliku.
 
-## Zbaliť do ZIP, konvertovať obrázok, otočiť ho alebo vytvoriť PDF
+## Zbaliť do ZIP / 7z / tar.gz, konvertovať obrázok, otočiť ho alebo vytvoriť PDF
 
 Ako *Rýchle akcie* vo Finderi: označte súbory alebo priečinky (napríklad fotky HEIC z iPhonu) → pravý klik →
 **Rýchle akcie**:
@@ -356,6 +356,10 @@ Ako *Rýchle akcie* vo Finderi: označte súbory alebo priečinky (napríklad fo
   položka dá „meno.zip“, viac položiek „Archív.zip“; ak taký už je, dostane číslo („Archív 2.zip“).
   Mená s diakritikou sa uložia v UTF-8, takže ich správne rozbalí Windows, Linux aj macOS; súbory
   `._meno` ani priečinok `__MACOSX` sa nepribalia. Funguje na každom systéme bez inštalácie.
+- **Zbaliť do 7z** a **Zbaliť do tar.gz** robia to isté, len v inom formáte: 7z menej miesta
+  (LZMA2), tar.gz pre Linux a servery. Na macOS ich vie systém sám; na Linuxe tar.gz tiež, 7z cez
+  7-Zip alebo bsdtar (ak ani jeden nie je, appka ponúkne doinštalovať balík `7zip`); na Windowse
+  cez nainštalovaný 7-Zip, inak cez nástroj pribalený k appke.
 - **Konvertovať obrázok…** otvorí okno s voľbou formátu (JPEG, PNG, HEIC, TIFF, PDF), kvality
   (posuvník 10–100 % pre JPEG a HEIC; 85 % je bežná kvalita, pod 70 % už môže byť vidieť straty)
   a veľkosti (pôvodná alebo najviac 3000 / 1600 / 800 px na dlhšej strane; menší obrázok sa

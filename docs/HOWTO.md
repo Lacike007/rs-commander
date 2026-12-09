@@ -356,7 +356,7 @@ files selected, all of them open (at most 20 at once).
 
 All three are also in the right-click menu.
 
-## Compress to ZIP, convert an image, rotate it or create a PDF
+## Compress to ZIP / 7z / tar.gz, convert an image, rotate it or create a PDF
 
 Like *Quick Actions* in Finder: select files or folders (for example HEIC photos from an iPhone) → right-click →
 **Quick Actions**:
@@ -366,6 +366,10 @@ Like *Quick Actions* in Finder: select files or folders (for example HEIC photos
   number ("Archive 2.zip"). Names with accents are stored as UTF-8, so Windows, Linux and macOS
   unpack them correctly; no `._name` files or `__MACOSX` folder are added. Works on every system
   without installing anything.
+- **Compress to 7z** and **Compress to tar.gz** do the same in another format: 7z is smaller
+  (LZMA2), tar.gz suits Linux and servers. macOS handles both by itself; Linux handles tar.gz and
+  writes 7z with 7-Zip or bsdtar (if neither is there, the app offers to install the `7zip`
+  package); Windows uses an installed 7-Zip, otherwise the tool bundled with the app.
 - **Convert Image…** opens a window with the format (JPEG, PNG, HEIC, TIFF, PDF), the quality
   (a 10–100 % slider for JPEG and HEIC; 85 % is normal quality, below 70 % the loss may show) and the
   size (original, or at most 3000 / 1600 / 800 px on the longer side; smaller images are not

@@ -371,7 +371,7 @@ The window is laid out like the macOS one:
 - transfers in parallel or queued, the Transfers window with a per-job speed limit, saved jobs
 - archives as folders, dragging between panes and to Dolphin, the clipboard, the trash with emptying
 - editing files on a server, file search, batch rename, folder sizes
-- quick actions: compress to ZIP, convert images with quality and size, PDF, rotate, transfers over SSH to a server without rsync
+- quick actions: compress to ZIP, 7z or tar.gz, convert images with quality and size, PDF, rotate, transfers over SSH to a server without rsync
 - the connect dialog (SSH with port and key; SMB, AFP and NFS through `gio`), import from FileZilla
 - favorites with colors and icons, export and import of `.rscfav` (the same file as on macOS)
 - server passwords in the system wallet (KWallet, GNOME Keyring through `secret-tool`)

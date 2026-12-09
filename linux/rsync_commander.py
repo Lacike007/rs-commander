@@ -30,6 +30,7 @@ import threading
 import time
 import uuid
 import unicodedata
+import tarfile
 import zipfile
 import urllib.parse
 import urllib.request
@@ -487,7 +488,9 @@ EN = {
     "Odobrať": "Remove", "Hore": "Up", "Dole": "Down", "Zavrieť": "Close",
     "Pomoc": "Help", "O úroveň vyššie": "Up one level", "Obnoviť": "Refresh", "Vymeniť panely": "Swap panes",
     "Rýchle akcie": "Quick Actions", "Konvertovať obrázky (%d)…": "Convert Images (%d)…",
-    "Zbaliť do ZIP": "Compress to ZIP", "Zbaliť do ZIP (%d)": "Compress to ZIP (%d)", "Archív": "Archive",
+    "Zbaliť do %s": "Compress to %s", "Zbaliť do %s (%d)": "Compress to %s (%d)", "Archív": "Archive",
+    "Archív %s sa nepodarilo vytvoriť.": "The %s archive could not be created.",
+    "balenie do 7z": "packing into 7z",
     "Konvertovať obrázok…": "Convert Image…", "Konvertovať obrázok": "Convert Image",
     "Konvertovať %d obrázkov": "Convert %d Images", "Vytvoriť PDF z %d súborov": "Create PDF from %d Files",
     "Na prevod dokumentov do PDF treba LibreOffice (z balíkov systému, Flatpak, Snap alebo AppImage).":
@@ -1392,12 +1395,33 @@ def rotate_images(paths: list[str], degrees: int) -> list[str]:
     return paths
 
 
-def make_zip(paths: list[str]) -> str:
-    """Zbalí súbory a priečinky do ZIP vedľa nich ako na macOS: jedna položka → „meno.zip“, viac → „Archív.zip“.
-    Mená idú v UTF-8, odkazy sa uložia ako odkazy (na Windowse sa nasledujú), skryté súbory sa balia tiež."""
+PACK_FORMATS = ("zip", "7z", "tar.gz")  # ZIP prvý: rozbalí ho každý systém bez ďalších programov
+
+
+def seven_zip_writer() -> list[str] | None:
+    """Čím sa dá zapísať 7z: 7-Zip (LZMA2, ako ho poznajú ľudia), inak bsdtar (libarchive, na Windowse pribalený)."""
+    if ON_WINDOWS:
+        for var in ("ProgramFiles", "ProgramFiles(x86)"):
+            seven = os.path.join(os.environ.get(var, ""), "7-Zip", "7z.exe")
+            if os.environ.get(var) and os.path.isfile(seven):
+                return [seven]
+        folder = os.environ.get("RSC_TOOLS_DIR") or (str(Path(ENGINE).parent / "tools" / "usr" / "bin") if ENGINE else "")
+        bsdtar = os.path.join(folder, "bsdtar.exe")
+        return [bsdtar] if folder and os.path.isfile(bsdtar) else None
+    seven = shutil.which("7zz") or shutil.which("7z") or shutil.which("7za")
+    if seven:
+        return [seven]
+    bsdtar = shutil.which("bsdtar")
+    return [bsdtar] if bsdtar else None
+
+
+def make_archive(paths: list[str], kind: str = "zip") -> str:
+    """Zbalí súbory a priečinky vedľa nich ako na macOS: jedna položka → „meno.zip“, viac → „Archív.zip“.
+    Mená idú v UTF-8, odkazy sa uložia ako odkazy (na Windowse sa nasledujú), skryté súbory sa balia tiež.
+    ZIP a tar.gz robí Python, 7z 7-Zip alebo bsdtar. Kým archív nie je hotový, má meno s .rsc-tmp."""
     folder = os.path.dirname(paths[0])
     names = [os.path.basename(p) for p in paths]
-    target = free_path(folder, names[0] if len(names) == 1 else T("Archív"), "zip")
+    target = free_path(folder, names[0] if len(names) == 1 else T("Archív"), kind)
     temp = target + ".rsc-tmp"
 
     def add(archive: zipfile.ZipFile, path: str, name: str) -> None:
@@ -1414,9 +1438,26 @@ def make_zip(paths: list[str]) -> str:
             archive.write(path, name)
 
     try:
-        with zipfile.ZipFile(temp, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as archive:
-            for path, name in zip(paths, names):
-                add(archive, path, name)
+        if kind == "zip":
+            with zipfile.ZipFile(temp, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as archive:
+                for path, name in zip(paths, names):
+                    add(archive, path, name)
+        elif kind == "tar.gz":
+            with tarfile.open(temp, "w:gz", format=tarfile.PAX_FORMAT) as archive:
+                for path, name in zip(paths, names):
+                    archive.add(path, name)
+        else:
+            tool = seven_zip_writer()
+            if not tool:
+                raise RuntimeError(T("Na %s treba balík %s") % (T("balenie do 7z"), "7zip"))
+            if os.path.basename(tool[0]).lower().startswith("bsdtar"):
+                command = tool + ["-c", "--format", "7zip", "--options", "7zip:compression=lzma2", "-f", temp, "--"] + names
+            else:
+                command = tool + ["a", "-t7z", "-mx=5", "-y", "-bd"] + ([] if ON_WINDOWS else ["-snl"]) + ["--", temp] + names
+            done = subprocess.run(command, cwd=folder, capture_output=True, text=True, errors="replace", **NO_WINDOW)
+            if done.returncode != 0 or not os.path.isfile(temp):
+                detail = (done.stderr or done.stdout).strip()
+                raise RuntimeError(T("Archív %s sa nepodarilo vytvoriť.") % "7z" + ("\n\n" + detail[-800:] if detail else ""))
         os.replace(temp, target)
     except BaseException:
         if os.path.exists(temp):
@@ -3068,6 +3109,12 @@ class Pane(QWidget):
             return
         self.run_quick(lambda: [make_pdf(sources)])
 
+    def quick_pack(self, paths: list[str], kind: str) -> None:
+        if kind == "7z" and not seven_zip_writer() and not ON_WINDOWS:
+            offer_packages(self, ["7zip"], T("balenie do 7z"), lambda: self.quick_pack(paths, kind))
+            return
+        self.run_quick(lambda: [make_archive(paths, kind)])
+
     def quick_rotate(self, images: list[str], degrees: int) -> None:
         if any(is_heic(p) for p in images) and not (heic_readable() and heic_writable()):
             offer_packages(self, ["libheif-examples"], T("úpravu obrázkov HEIC"), lambda: self.quick_rotate(images, degrees))
@@ -3355,8 +3402,10 @@ class Pane(QWidget):
         if self.plain and rows:
             quick = menu.addMenu(T("Rýchle akcie"))
             every = [e.path for e in rows]
-            quick.addAction(T("Zbaliť do ZIP (%d)") % len(every) if len(every) > 1 else T("Zbaliť do ZIP")) \
-                .triggered.connect(lambda _=False: self.run_quick(lambda: [make_zip(every)]))
+            for kind in PACK_FORMATS:
+                title = "ZIP" if kind == "zip" else kind
+                quick.addAction(T("Zbaliť do %s (%d)") % (title, len(every)) if len(every) > 1 else T("Zbaliť do %s") % title) \
+                    .triggered.connect(lambda _=False, kind=kind: self.quick_pack(every, kind))
             if pdf_sources:
                 quick.addSeparator()
         if self.plain and pdf_sources:

@@ -1731,8 +1731,10 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
             item.isEnabled = enabled
             target.addItem(item)
         }
-        add(selected.count > 1 ? L("Zbaliť do ZIP (\(selected.count))") : L("Zbaliť do ZIP"),
-            #selector(quickZip(_:)), selected.map { $0.path }, to: menu)
+        for format in QuickActions.PackFormat.allCases {
+            add(selected.count > 1 ? L("Zbaliť do \(format.title) (\(selected.count))") : L("Zbaliť do \(format.title)"),
+                #selector(quickPack(_:)), (format, selected.map { $0.path }), to: menu)
+        }
         if !pdfSources.isEmpty { menu.addItem(.separator()) }
         if !images.isEmpty {
             add(images.count > 1 ? L("Konvertovať obrázky (\(images.count))…") : L("Konvertovať obrázok…"),
@@ -1761,9 +1763,9 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
         }
     }
 
-    @objc private func quickZip(_ sender: NSMenuItem) {
-        guard let paths = sender.representedObject as? [String] else { return }
-        runQuickAction { [try QuickActions.makeZip(paths)] }
+    @objc private func quickPack(_ sender: NSMenuItem) {
+        guard let (format, paths) = sender.representedObject as? (QuickActions.PackFormat, [String]) else { return }
+        runQuickAction { [try QuickActions.pack(paths, as: format)] }
     }
 
     @objc private func quickMakePDF(_ sender: NSMenuItem) {

@@ -285,16 +285,42 @@ enum QuickActions {
         }
     }
 
-    /// Zbalí súbory a priečinky do ZIP vedľa nich ako „Komprimovať“ vo Finderi: jedna položka → „meno.zip“,
+    /// Formáty rýchlej akcie Zbaliť; ZIP je prvý, lebo ho rozbalí každý systém bez ďalších programov.
+    enum PackFormat: CaseIterable {
+        case zip, sevenZip, tarGz
+        var title: String {
+            switch self {
+            case .zip: return "ZIP"
+            case .sevenZip: return "7z"
+            case .tarGz: return "tar.gz"
+            }
+        }
+        var ext: String {
+            switch self {
+            case .zip: return "zip"
+            case .sevenZip: return "7z"
+            case .tarGz: return "tar.gz"
+            }
+        }
+        var tarOptions: [String] {
+            switch self {
+            case .zip: return ["--format", "zip"]
+            case .sevenZip: return ["--format", "7zip", "--options", "7zip:compression=lzma2"]
+            case .tarGz: return ["-z", "--format", "pax"]
+            }
+        }
+    }
+
+    /// Zbalí súbory a priečinky do archívu vedľa nich ako „Komprimovať“ vo Finderi: jedna položka → „meno.zip“,
     /// viac → „Archív.zip“. Systémový tar (libarchive) zapíše mená v UTF-8 a odkazy ako odkazy; bez --no-mac-metadata
     /// by pridal súbory ._meno, ktoré na Windowse a Linuxe len zavadzajú.
-    static func makeZip(_ paths: [String]) throws -> String {
+    static func pack(_ paths: [String], as format: PackFormat = .zip) throws -> String {
         guard let first = paths.first else { throw Failure(message: L("Nie je čo zbaliť.")) }
         let folder = (first as NSString).deletingLastPathComponent
         let names = paths.map { ($0 as NSString).lastPathComponent }
-        let target = freePath(folder: folder, base: names.count == 1 ? names[0] : L("Archív"), ext: "zip")
+        let target = freePath(folder: folder, base: names.count == 1 ? names[0] : L("Archív"), ext: format.ext)
         let p = Process()
-        p.setExact(tool: "/usr/bin/tar", arguments: ["-c", "--format", "zip", "--no-mac-metadata", "-f", target, "-C", folder, "--"] + names)
+        p.setExact(tool: "/usr/bin/tar", arguments: ["-c"] + format.tarOptions + ["--no-mac-metadata", "-f", target, "-C", folder, "--"] + names)
         let errors = Pipe()
         p.standardOutput = FileHandle.nullDevice
         p.standardError = errors
@@ -304,7 +330,7 @@ enum QuickActions {
         guard p.terminationStatus == 0 else {
             try? FileManager.default.removeItem(atPath: target)
             let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-            throw Failure(message: L("ZIP sa nepodarilo vytvoriť.") + (text.isEmpty ? "" : "\n\n" + text))
+            throw Failure(message: L("Archív \(format.title) sa nepodarilo vytvoriť.") + (text.isEmpty ? "" : "\n\n" + text))
         }
         return target
     }

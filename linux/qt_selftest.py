@@ -1144,15 +1144,27 @@ import zipfile  # noqa: E402
 packed = pics / "Fotky á"
 (packed / "prázdny").mkdir(parents=True)
 (packed / "žltý.txt").write_text("ahoj")
-one = rc.make_zip([str(packed)])
+one = rc.make_archive([str(packed)])
 with zipfile.ZipFile(one) as archive:
     listed = archive.namelist()
 check(os.path.basename(one) == "Fotky á.zip" and "Fotky á/žltý.txt" in listed and "Fotky á/prázdny/" in listed,
       "ZIP z priečinka")
-two = rc.make_zip([str(packed), str(pics / "fotka č. 1.png")])
+two = rc.make_archive([str(packed), str(pics / "fotka č. 1.png")])
 with zipfile.ZipFile(two) as archive:
     check(os.path.basename(two) == rc.T("Archív") + ".zip" and "fotka č. 1.png" in archive.namelist()
           and archive.read("Fotky á/žltý.txt") == b"ahoj", "ZIP z viacerých položiek")
+import tarfile  # noqa: E402
+gz = rc.make_archive([str(packed), str(pics / "fotka č. 1.png")], "tar.gz")
+with tarfile.open(gz) as archive:
+    check(os.path.basename(gz) == rc.T("Archív") + ".tar.gz" and "Fotky á/žltý.txt" in archive.getnames(), "tar.gz z viacerých položiek")
+os.remove(gz)
+if rc.seven_zip_writer():
+    seven = rc.make_archive([str(packed), str(pics / "fotka č. 1.png")], "7z")
+    with open(seven, "rb") as archive:
+        check(os.path.basename(seven) == rc.T("Archív") + ".7z" and archive.read(6) == b"7z\xbc\xaf\x27\x1c", "7z z viacerých položiek")
+    os.remove(seven)
+else:
+    print("skip  7z: chýba 7-Zip aj bsdtar")
 shutil.rmtree(packed)
 os.remove(one)
 os.remove(two)
