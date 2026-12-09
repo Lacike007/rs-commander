@@ -31,7 +31,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Runtime and build dependencies
-        run: ./scripts/linux/install-deps.sh --build --yes
+        # Zrkadlo Ubuntu sa občas práve synchronizuje („File has unexpected size“): skúsiť ešte dvakrát.
+        run: |
+          for attempt in 1 2 3; do
+            ./scripts/linux/install-deps.sh --build --yes && exit 0
+            echo "apt zlyhal (pokus $attempt), čakám…"; sleep 45
+          done
+          exit 1
       - name: Build the engine and test
         run: ./scripts/test.sh
       - name: Build the self-contained binary
