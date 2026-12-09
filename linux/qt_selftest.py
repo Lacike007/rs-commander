@@ -811,6 +811,46 @@ window.check_updates(manual=False)
 wait(lambda: False, 0.3)
 check(fetched == [], "aktualizácie: nie častejšie než raz denne a nie po vypnutí")
 
+# Aktualizácia cez apt (Linux z repozitára): namiesto pkexec apt-get falošný príkaz
+A = rc.AptUpdate
+check(not A.available(), "apt: okno spustené zo zdrojákov sa cez apt neaktualizuje")
+script = A.command()[-1]
+check(A.command()[:3] == ["pkexec", "/bin/sh", "-c"] and "install --only-upgrade" in script
+      and script.rstrip().endswith(" rsync-commander") and "apt-get upgrade" not in script and "dist-upgrade" not in script,
+      "apt: len náš repozitár a len náš balík")
+if not WIN:
+    # Proces, ktorý nie je naším dieťaťom (inak by po skončení ostal ako zombie a kill -0 by ho stále videl).
+    sleeper = int(subprocess.run(["/bin/sh", "-c", "sleep 0.6 > /dev/null 2>&1 & echo $!"], capture_output=True, text=True).stdout)
+    started = rc.time.time()
+    real_launcher, A.LAUNCHER = A.LAUNCHER, "/bin/true"
+    relaunch = subprocess.run(A.relaunch_arguments(sleeper), timeout=10)
+    A.LAUNCHER = real_launcher
+    check(relaunch.returncode == 0 and rc.time.time() - started >= 0.5, "apt: nová verzia sa spustí až po skončení starej")
+    real = (A.available, A.command, A.installed_version)
+    A.available = staticmethod(lambda: True)
+    A.installed_version = staticmethod(lambda: "99.1")
+    A.command = staticmethod(lambda: ["/bin/sh", "-c", 'echo "$0" > "$1"', "spustene", str(base / "apt-update.txt")])
+    answers["box"], answers["shown"] = "Aktualizovať teraz", []
+    window._update_checked("99.1", True)
+    wait(lambda: getattr(window, "apt_process", None) is None and any("99.1 je nainštalovaný" in t for t in answers["shown"]), 10)
+    check((base / "apt-update.txt").read_text().strip() == "spustene" and "Rsync Commander 99.1 je nainštalovaný" in answers["shown"],
+          f"apt: Aktualizovať teraz spustí apt a ponúkne opätovné spustenie {answers['shown']}")
+    told = []
+    QMessageBox.information = staticmethod(lambda parent, title, text="", *a, **k: told.append(title))
+    A.installed_version = staticmethod(lambda: rc.VERSION)
+    window.apt_finished(0, "")
+    check(told == ["Nová verzia ešte nie je v repozitári"], f"apt: repozitár ešte bez novej verzie {told}")
+    QMessageBox.information = info
+    warned = []
+    real_warn = window.warn
+    window.warn = lambda title, text="": warned.append(text)
+    window.apt_finished(100, "E: Unable to locate package")
+    window.apt_finished(126, "")
+    window.warn = real_warn
+    check(len(warned) == 1 and A.MANUAL in warned[0] and "Unable to locate" in warned[0], "apt: chyba ukáže príkaz pre Terminál; zavreté heslo nič")
+    answers["box"] = None
+    A.available, A.command, A.installed_version = (staticmethod(f) for f in real)
+
 # Disk zo siete: gio sa pýta na meno a heslo, pripojený disk sa otvorí v paneli (tu náhradný gio).
 # Na Windowse disk pripája systém sám (WNetAddConnection2) a bez skutočného servera sa to skúšať nedá.
 if not WIN:

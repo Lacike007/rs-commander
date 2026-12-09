@@ -341,7 +341,10 @@ sudo apt install rsync-commander
 
 Prvé dva príkazy stiahnu verejný kľúč, ktorým sú balíky podpísané, a pridajú zdroj do
 `/etc/apt/sources.list.d`. Potom je Rsync Commander v menu aplikácií aj v Discoveri a nové verzie
-prichádzajú s bežnými aktualizáciami systému (Discover, `sudo apt upgrade`).
+prichádzajú s bežnými aktualizáciami systému (Discover, `sudo apt upgrade`). Keď appka nájde novú verziu
+(Pomocník → Skontrolovať aktualizácie), tlačidlo **Aktualizovať teraz** ju nainštaluje cez apt priamo z okna
+(systém si vypýta heslo; aktualizuje sa len Rsync Commander) a appku znova spustí. Pri inštalácii z tar.gz
+appka len otvorí stránku vydania.
 Spolu s ním sa nainštalujú aj odporúčané nástroje (archívy, heslá v peňaženke, sieťové disky,
 fotky HEIC – `libheif-examples`, spájanie PDF – `poppler-utils`). Ak niektorý chýba, appka ho
 ponúkne doinštalovať, keď ho prvýkrát treba (systém si vypýta heslo), a v menu Pomocník →

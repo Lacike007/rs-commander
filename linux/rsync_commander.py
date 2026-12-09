@@ -578,6 +578,15 @@ EN = {
     "všetky funkcie appky": "All features of the app", "Nainštalovať chýbajúce": "Install Missing",
     "fotky HEIC v rýchlych akciách (konverzia, otočenie, PDF)": "HEIC photos in quick actions (convert, rotate, PDF)",
     "spájanie súborov PDF v rýchlej akcii Vytvoriť PDF": "combining PDF files in the Create PDF quick action",
+    "Máte verziu %s. Aktualizovať teraz ju nainštaluje cez apt z repozitára Rsync Commandera (systém si vypýta heslo správcu) a appku znova spustí. Ostatné balíky sa nemenia.":
+        "You have version %s. Update Now installs it through apt from the Rsync Commander repository (the system asks for the administrator password) and restarts the app. No other packages are changed.",
+    "Aktualizujem Rsync Commander na verziu %s cez apt…": "Updating Rsync Commander to version %s through apt…",
+    "Nová verzia ešte nie je v repozitári": "The New Version Is Not in the Repository Yet",
+    "apt zatiaľ nenašiel novšiu verziu než %s. Repozitár sa obnovuje spolu s vydaním, skúste to o chvíľu znova.":
+        "apt has not found a version newer than %s yet. The repository is refreshed together with the release; try again in a while.",
+    "Rsync Commander %s je nainštalovaný": "Rsync Commander %s Is Installed",
+    "Nová verzia sa použije po opätovnom spustení.": "The new version is used after a restart.",
+    "Spustiť znova": "Restart",
     
 }
 
@@ -2212,8 +2221,8 @@ def askpass_main(prompt: str) -> int:
 
 class UpdateCheck:
     """Kontrola novej verzie. Jediné spojenie okna mimo vašich serverov: jedna anonymná otázka na verejné API
-    GitHubu (číslo posledného vydania). Sťahuje sa až po kliknutí na Aktualizovať teraz (len Windows, pozri
-    SelfUpdate). Dá sa vypnúť v Nastaveniach."""
+    GitHubu (číslo posledného vydania). Sťahuje sa až po kliknutí na Aktualizovať teraz (Windows: SelfUpdate,
+    Linux z apt repozitára: AptUpdate). Dá sa vypnúť v Nastaveniach."""
     PAGE = "https://github.com/Lacike007/rsync-commander/releases/latest"
     API = "https://api.github.com/repos/Lacike007/rsync-commander/releases/latest"
 
@@ -2249,6 +2258,53 @@ class UpdateCheck:
                 return UpdateCheck.tag_version(json.loads(response.read(1024 * 1024)).get("tag_name"))
         except (OSError, ValueError, AttributeError):
             return None
+
+
+class AptUpdate:
+    """Linux nainštalovaný z apt repozitára (balík .deb): aktualizácia cez apt. Aktualizuje sa len balík
+    rsync-commander – nikdy celý systém. Heslo pýta systém (pkexec).
+    Ručná inštalácia (tar.gz, install.sh) ostáva pri stránke vydania."""
+    PACKAGE = "rsync-commander"
+    SOURCES = "/etc/apt/sources.list.d/rsync-commander.sources"
+    LIB = "/usr/lib/rsync-commander"
+    LAUNCHER = "/usr/bin/rsync-commander"
+    MANUAL = "sudo apt update && sudo apt install --only-upgrade rsync-commander"
+
+    @staticmethod
+    def installed_version() -> str | None:
+        """Verzia balíka podľa dpkg; None = balík nie je nainštalovaný."""
+        try:
+            done = subprocess.run(["dpkg-query", "-W", "-f=${Status}\t${Version}", AptUpdate.PACKAGE],
+                                  capture_output=True, text=True, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        status, _, version = done.stdout.partition("\t")
+        return version.strip() or None if done.returncode == 0 and status.endswith(" installed") else None
+
+    @staticmethod
+    def available() -> bool:
+        """Toto okno beží z balíka (/usr/lib/rsync-commander), repozitár je zapnutý a je pkexec aj apt-get."""
+        if ON_WINDOWS or sys.platform == "darwin" or HERE != Path(AptUpdate.LIB):
+            return False
+        return (os.path.isfile(AptUpdate.SOURCES) and bool(shutil.which("pkexec")) and os.path.exists("/usr/bin/apt-get")
+                and AptUpdate.installed_version() is not None)
+
+    @staticmethod
+    def command() -> list[str]:
+        """Jedno okno na heslo pre oba kroky; pevný text bez čohokoľvek z vonku. Obnovia sa zoznamy všetkých
+        repozitárov (ako v Discoveri) – obnova len nášho by rozbila háčiky distribúcie (KDE neon si po nej hľadá
+        svoje pripnutia). Keď cudzí repozitár zlyhá, inštalácia aj tak beží; či pribudla nová verzia, overí okno.
+        Upravený súbor repozitára (conffile) ostane, ako ho má používateľ."""
+        script = ("export DEBIAN_FRONTEND=noninteractive; cd /; /usr/bin/apt-get update; "
+                  "/usr/bin/apt-get install --only-upgrade -y -o Dpkg::Options::=--force-confold "
+                  f"{AptUpdate.PACKAGE}")
+        return ["pkexec", "/bin/sh", "-c", script]
+
+    @staticmethod
+    def relaunch_arguments(pid: int) -> list[str]:
+        """Spustí novú verziu až po skončení tejto (inak by ju zachytila ešte bežiaca appka)."""
+        return ["/bin/sh", "-c", 'while kill -0 "$0" 2>/dev/null; do sleep 0.2; done; exec "$1"',
+                str(pid), AptUpdate.LAUNCHER]
 
 
 class UpdateFailed(Exception):
@@ -7388,6 +7444,11 @@ class MainWindow(QMainWindow):
                                      "nainštaluje ho a Rsync Commander znova spustí.") % VERSION)
             install = box.addButton(T("Aktualizovať teraz"), QMessageBox.ButtonRole.AcceptRole)
             page = box.addButton(T("Otvoriť stránku vydania"), QMessageBox.ButtonRole.ActionRole)
+        elif AptUpdate.available():
+            box.setInformativeText(T("Máte verziu %s. Aktualizovať teraz ju nainštaluje cez apt z repozitára Rsync Commandera "
+                                     "(systém si vypýta heslo správcu) a appku znova spustí. Ostatné balíky sa nemenia.") % VERSION)
+            install = box.addButton(T("Aktualizovať teraz"), QMessageBox.ButtonRole.AcceptRole)
+            page = box.addButton(T("Otvoriť stránku vydania"), QMessageBox.ButtonRole.ActionRole)
         else:
             box.setInformativeText(T("Máte verziu %s. Appka nič nesťahuje sama – otvorí stránku vydania v prehliadači.") % VERSION)
             page = box.addButton(T("Otvoriť stránku vydania"), QMessageBox.ButtonRole.AcceptRole)
@@ -7408,6 +7469,9 @@ class MainWindow(QMainWindow):
     def install_update(self, version: str) -> None:
         if self.transfers.busy or self.transfers.queue or self.pending:
             self.warn(T("Najprv nechajte dobehnúť prenosy"), T("Počas aktualizácie sa appka zavrie a prenosy by sa prerušili."))
+            return
+        if not ON_WINDOWS:
+            self.apt_update(version)
             return
         self.update_cancelled = False
         dialog = QProgressDialog(T("Sťahujem Rsync Commander %s…") % version, T("Zrušiť"), 0, 100, self)
@@ -7451,6 +7515,58 @@ class MainWindow(QMainWindow):
             return
         # Inštalátor appku aj tak zavrie; takto sa zavrie hneď a po inštalácii sa spustí nová verzia.
         QApplication.quit()
+
+    # Aktualizácia cez apt (Linux z repozitára)
+
+    def apt_update(self, version: str) -> None:
+        dialog = QProgressDialog(T("Aktualizujem Rsync Commander na verziu %s cez apt…") % version, "", 0, 0, self)
+        dialog.setWindowTitle(T("Aktualizácia"))
+        dialog.setCancelButton(None)  # apt sa uprostred prerušiť nedá
+        dialog.setWindowModality(Qt.WindowModality.WindowModal)
+        dialog.setMinimumDuration(0)
+        dialog.setAutoClose(False)
+        dialog.setAutoReset(False)
+        dialog.show()
+        process = QProcess(self)
+        process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        self.apt_process = process
+
+        def finished(code, _status) -> None:
+            output = bytes(process.readAll()).decode("utf-8", "replace").strip()
+            process.deleteLater()
+            self.apt_process = None
+            dialog.close()
+            self.apt_finished(code, output)
+        process.finished.connect(finished)
+        process.errorOccurred.connect(lambda error: error == QProcess.ProcessError.FailedToStart and finished(127, ""))
+        command = AptUpdate.command()
+        process.start(command[0], command[1:])
+
+    def apt_finished(self, code: int, output: str) -> None:
+        if code in (126, 127):  # okno na heslo zavreté alebo pkexec chýba
+            return
+        if code != 0:
+            self.warn(T("Aktualizácia sa nepodarila"),
+                      T("Skúste to v Termináli:\n\n%s") % AptUpdate.MANUAL + ("\n\n" + output[-800:] if output else ""))
+            return
+        installed = AptUpdate.installed_version()
+        if installed is None or not UpdateCheck.is_newer(installed, VERSION):
+            QMessageBox.information(self, T("Nová verzia ešte nie je v repozitári"),
+                                    T("apt zatiaľ nenašiel novšiu verziu než %s. Repozitár sa obnovuje spolu s vydaním, "
+                                      "skúste to o chvíľu znova.") % VERSION)
+            return
+        box = QMessageBox(QMessageBox.Icon.Information, "Rsync Commander",
+                          T("Rsync Commander %s je nainštalovaný") % installed, parent=self)
+        box.setInformativeText(T("Nová verzia sa použije po opätovnom spustení."))
+        again = box.addButton(T("Spustiť znova"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(T("Neskôr"), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(again)
+        box.exec()
+        if box.clickedButton() is again:
+            arguments = AptUpdate.relaunch_arguments(os.getpid())
+            started = QProcess.startDetached(arguments[0], arguments[1:])
+            if started[0] if isinstance(started, tuple) else started:
+                self.quit_app()
 
     # Import z FileZilly
 

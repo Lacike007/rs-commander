@@ -621,6 +621,10 @@ nikdy nič nesťahuje ani neinštaluje. Hneď to skontrolujete cez **Skontrolova
 aktualizácie…** v menu appky alebo v menu ikony v lište. Dennú kontrolu vypnete v
 **Nastavenia → Raz denne skontrolovať, či vyšla nová verzia**.
 
+Na Windowse a na Linuxe nainštalovanom z apt repozitára je v okne aj **Aktualizovať teraz**.
+Windows stiahne podpísaný inštalátor a overí ho; Linux nainštaluje novú verziu cez apt (systém
+si vypýta heslo správcu, aktualizuje sa len Rsync Commander). Potom sa appka znova spustí.
+
 ## Keď niečo nejde
 
 **Appka sa nedá otvoriť („nedá sa overiť vývojár").** Nie je podpísaná certifikátom Apple.

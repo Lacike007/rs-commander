@@ -351,7 +351,10 @@ sudo apt install rsync-commander
 
 The first two commands download the public key the packages are signed with and add the source to
 `/etc/apt/sources.list.d`. Rsync Commander then appears in the application menu and in Discover, and new
-versions arrive with the regular system updates (Discover, `sudo apt upgrade`).
+versions arrive with the regular system updates (Discover, `sudo apt upgrade`). When the app finds a new
+version (Help → Check for Updates), **Update Now** installs it through apt right from the window (the system
+asks for the password; only Rsync Commander is updated) and restarts the app. With the tar.gz install the
+app only opens the release page.
 The recommended tools come along (archives, passwords in the wallet, network shares, HEIC photos –
 `libheif-examples`, combining PDFs – `poppler-utils`). If one is missing, the app offers to install
 it the first time it is needed (the system asks for the password), and Help → Helper Tools… has an

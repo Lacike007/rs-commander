@@ -635,6 +635,11 @@ downloads or installs anything by itself. To check right away use **Check for Up
 the app menu or the menu bar icon's menu. The daily check can be turned off in
 **Settings → Check once a day whether a new version is out**.
 
+On Windows and on Linux installed from the apt repository the window also has **Update Now**.
+Windows downloads the signed installer and verifies it; Linux installs the new version through apt
+(the system asks for the administrator password, only Rsync Commander is updated). Then the app
+restarts.
+
 ## When something doesn't work
 
 **The app won't open (“developer cannot be verified”).** It is not signed with an Apple
