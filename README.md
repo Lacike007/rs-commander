@@ -499,7 +499,7 @@ purpose. The AI features without a key only open the web pages of Claude, ChatGP
 window only the VirusTotal page – the app sends nothing to them by itself. The Anthropic, OpenAI and Google
 APIs are called only after you enter your own key in Settings → AI with Key, and only when you click Send;
 the service's terms apply.
-Claude, ChatGPT, Gemini, VirusTotal and other names are trademarks of their owners; Rsync Commander is
+Claude, Anthropic, ChatGPT, OpenAI, Gemini, Google, Ollama, LM Studio, VirusTotal and other names are trademarks of their owners; Rsync Commander is
 not affiliated with them.
 
 Have an idea or found a problem?
