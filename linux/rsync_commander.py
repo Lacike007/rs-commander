@@ -25,6 +25,7 @@ import signal
 import socket
 import subprocess
 import stat
+import struct
 import sys
 import tempfile
 import threading
@@ -599,6 +600,9 @@ EN = {
     "Rsync Commander %s je nainštalovaný": "Rsync Commander %s Is Installed",
     "Nová verzia sa použije po opätovnom spustení.": "The new version is used after a restart.",
     "Spustiť znova": "Restart",
+    "V sieti…": "Nearby…",
+    "Nájde počítače v miestnej sieti, ktoré ohlasujú SSH alebo zdieľanie súborov (Bonjour / mDNS)": "Finds computers on the local network that announce SSH or file sharing (Bonjour / mDNS)",
+    "V sieti sa nič nenašlo (SSH, SMB)": "Nothing found on the network (SSH, SMB)",
     "Aj všetko v označených priečinkoch": "Also everything inside the selected folders",
     "Atribúty sa menia na tomto počítači": "Attributes Are Changed on This Computer",
     "Dátum zmeny:": "Date modified:",
@@ -8061,6 +8065,174 @@ class AttributesDialog(QDialog):
         self.status.setText(text)
 
 
+class NearbySearch(QObject):
+    """Výsledok hľadania v sieti pre jedno okno „Pripojiť sa k serveru“ (zanikne s ním)."""
+    found = Signal(object)
+
+
+class Discovery:
+    """Počítače v miestnej sieti ohlásené cez mDNS / DNS-SD (SSH, SFTP, SMB) – malý klient bez ďalších knižníc.
+    Otázka ide z obyčajného portu, takže zariadenia odpovedajú priamo naň (RFC 6762, 6.7). To isté ako
+    Discovery.swift na macOS."""
+    TYPES = {"_ssh._tcp.local": "ssh", "_sftp-ssh._tcp.local": "ssh", "_smb._tcp.local": "smb"}
+    HOST_OK = re.compile(r"^[A-Za-z0-9._-]+$")
+
+    @staticmethod
+    def query() -> bytes:
+        packet = struct.pack("!HHHHHH", 0, 0, len(Discovery.TYPES), 0, 0, 0)
+        for name in Discovery.TYPES:
+            packet += b"".join(bytes([len(p)]) + p.encode() for p in name.split(".")) + b"\0" + struct.pack("!HH", 12, 1)
+        return packet
+
+    @staticmethod
+    def read_name(data: bytes, offset: int) -> tuple[str, int]:
+        """Meno z paketu aj so skrátením (kompresiou); vráti meno a pozíciu za ním."""
+        labels, end, jumps = [], None, 0
+        while offset < len(data):
+            length = data[offset]
+            if length == 0:
+                offset += 1
+                break
+            if length & 0xC0 == 0xC0:
+                if offset + 1 >= len(data) or jumps > 20:
+                    raise ValueError("bad name")
+                end = end if end is not None else offset + 2
+                offset = ((length & 0x3F) << 8) | data[offset + 1]
+                jumps += 1
+                continue
+            labels.append(data[offset + 1:offset + 1 + length].decode("utf-8", "replace"))
+            offset += 1 + length
+        else:
+            raise ValueError("bad name")
+        return ".".join(labels), end if end is not None else offset
+
+    @staticmethod
+    def parse(data: bytes, records: dict) -> None:
+        """Záznamy PTR, SRV a A z odpovede do `records` (ptr: typ → inštancie, srv: inštancia → (cieľ, port), a: meno → IP)."""
+        if len(data) < 12:
+            return
+        counts = struct.unpack("!HHHH", data[4:12])
+        offset = 12
+        for _ in range(counts[0]):
+            _name, offset = Discovery.read_name(data, offset)
+            offset += 4
+        for _ in range(counts[1] + counts[2] + counts[3]):
+            name, offset = Discovery.read_name(data, offset)
+            if offset + 10 > len(data):
+                return
+            kind, _klass, _ttl, length = struct.unpack("!HHIH", data[offset:offset + 10])
+            start = offset + 10
+            offset = start + length
+            if offset > len(data):
+                return
+            lower = name.lower()
+            if kind == 12:
+                records["ptr"].setdefault(lower, set()).add(Discovery.read_name(data, start)[0])
+            elif kind == 33 and length >= 7:
+                port = struct.unpack("!H", data[start + 4:start + 6])[0]
+                records["srv"][lower] = (Discovery.read_name(data, start + 6)[0], port)
+            elif kind == 1 and length == 4:
+                records["a"][lower] = socket.inet_ntoa(data[start:start + 4])
+
+    @staticmethod
+    def results(records: dict) -> list[tuple[str, str, int, str]]:
+        """(názov, adresa, port, „ssh“/„smb“), zoradené podľa názvu."""
+        found = set()
+        for service, kind in Discovery.TYPES.items():
+            for instance in records["ptr"].get(service, ()):
+                target = records["srv"].get(instance.lower())
+                if not target:
+                    continue
+                host = target[0].rstrip(".")
+                if not Discovery.HOST_OK.match(host):
+                    host = records["a"].get(target[0].lower(), "")
+                if host and Discovery.HOST_OK.match(host):
+                    label = instance[:-len(service) - 1] if instance.lower().endswith("." + service) else instance
+                    found.add((label, host, target[1], kind))
+        return sorted(found, key=lambda item: (folded(item[0]), item[3]))
+
+    @staticmethod
+    def avahi_unescape(text: str) -> str:
+        """avahi-browse -p píše bajty mimo ASCII ako \\DDD (desiatkovo) – napr. „u\\197\\190“ → „už“."""
+        raw = re.sub(rb"\\(\d{3})", lambda m: bytes([int(m.group(1))]), text.encode("utf-8", "surrogateescape"))
+        return raw.decode("utf-8", "replace")
+
+    @staticmethod
+    def parse_avahi(output: str) -> list[tuple[str, str, int, str]]:
+        """Riadky „=;rozhranie;IPv4;meno;typ;doména;počítač;adresa;port;txt“ z avahi-browse -rpkt."""
+        found = set()
+        for line in output.splitlines():
+            parts = line.split(";")
+            if len(parts) < 9 or parts[0] != "=":
+                continue
+            kind = Discovery.TYPES.get(parts[4] + ".local")
+            host = parts[6].rstrip(".")
+            if not Discovery.HOST_OK.match(host):
+                host = parts[7]
+            try:
+                port = int(parts[8])
+            except ValueError:
+                continue
+            if kind and Discovery.HOST_OK.match(host):
+                found.add((Discovery.avahi_unescape(parts[3]), host, port, kind))
+        return sorted(found, key=lambda item: (folded(item[0]), item[3]))
+
+    @staticmethod
+    def search(seconds: float = 2.5) -> list[tuple[str, str, int, str]]:
+        """Linux s avahi: systémový démon (firewall nevadí). Inak vlastná otázka mDNS: s portom 5353, keď sa dá
+        (odpovede chodia multicastom), inak z náhodného portu (odpoveď príde priamo, ak ju firewall pustí)."""
+        avahi = shutil.which("avahi-browse") if not ON_WINDOWS else None
+        if avahi:
+            found = []
+            for service in Discovery.TYPES:
+                try:
+                    done = subprocess.run([avahi, "-rpkt", service[:-len(".local")]], capture_output=True, text=True,
+                                          timeout=seconds + 3, errors="replace")
+                    found += Discovery.parse_avahi(done.stdout)
+                except (OSError, subprocess.SubprocessError):
+                    pass
+            if found:
+                return sorted(set(found), key=lambda item: (folded(item[0]), item[3]))
+        records = {"ptr": {}, "srv": {}, "a": {}}
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
+        try:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            if hasattr(socket, "SO_REUSEPORT"):
+                try:
+                    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+                except OSError:
+                    pass
+            try:
+                sock.bind(("", 5353))
+                sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP,
+                                socket.inet_aton("224.0.0.251") + socket.inet_aton("0.0.0.0"))
+            except OSError:
+                pass  # port 5353 má iný program – ostane náhodný port
+            sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 255)
+            sock.settimeout(0.3)
+            packet = Discovery.query()
+            deadline = time.monotonic() + seconds
+            sent = 0
+            while time.monotonic() < deadline:
+                if sent < 3 and time.monotonic() > deadline - seconds + sent * 0.8:
+                    try:
+                        sock.sendto(packet, ("224.0.0.251", 5353))
+                    except OSError:
+                        pass
+                    sent += 1
+                try:
+                    data, _sender = sock.recvfrom(9000)
+                except (socket.timeout, OSError):
+                    continue
+                try:
+                    Discovery.parse(data, records)
+                except (ValueError, struct.error, IndexError):
+                    continue
+        finally:
+            sock.close()
+        return Discovery.results(records)
+
+
 class Options(QWidget):
     """Voľby prenosu pod panelmi, tie isté ako na macOS; pamätajú sa medzi spusteniami."""
 
@@ -10736,6 +10908,36 @@ class MainWindow(QMainWindow):
             return
         self.warn(T("Terminál sa nenašiel"))
 
+    def _nearby_search(self, menu: QMenu, finder: "NearbySearch") -> None:
+        menu.clear()
+        menu.addAction(T("Hľadám…")).setEnabled(False)
+
+        def work() -> None:
+            found = Discovery.search()
+            try:
+                finder.found.emit(found)
+            except RuntimeError:  # okno sa medzitým zavrelo
+                pass
+        threading.Thread(target=work, daemon=True).start()
+
+    def _nearby_found(self, button, menu: QMenu, found: list, kind: QComboBox, server: QLineEdit, port: QLineEdit) -> None:
+        try:
+            menu.clear()
+        except RuntimeError:  # okno sa medzitým zavrelo
+            return
+        if not found:
+            menu.addAction(T("V sieti sa nič nenašlo (SSH, SMB)")).setEnabled(False)
+        for label, host, number, service in found:
+            title = f"{label} – {host}{'' if number in (22, 445) else f':{number}'} ({'SMB' if service == 'smb' else 'SSH'})"
+
+            def choose(_=False, host=host, number=number, service=service) -> None:
+                server.setText(host)
+                kind.setCurrentIndex(1 if service == "smb" else 0)
+                port.setText(str(number) if service == "ssh" and number != 22 else "")
+            menu.addAction(title).triggered.connect(choose)
+        if menu.isVisible():
+            menu.adjustSize()
+
     def connect_dialog(self) -> None:
         """Rovnaké polia ako na macOS: typ, server, používateľ, port, kľúč, priečinok, názov, obľúbené."""
         pane = self.active
@@ -10794,7 +10996,21 @@ class MainWindow(QMainWindow):
         form = QFormLayout()
         form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         form.addRow(T("Typ:"), kind)
-        form.addRow(T("Server:"), server)
+        # Počítače v sieti ohlásené cez mDNS (SSH, SMB) – výber vyplní server, port a typ.
+        nearby = QToolButton()
+        nearby.setText(T("V sieti…"))
+        nearby.setToolTip(T("Nájde počítače v miestnej sieti, ktoré ohlasujú SSH alebo zdieľanie súborov (Bonjour / mDNS)"))
+        nearby.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        nearby_menu = QMenu(nearby)
+        nearby.setMenu(nearby_menu)
+        finder = NearbySearch(dialog)
+        finder.found.connect(lambda found: self._nearby_found(nearby, nearby_menu, found, kind, server, port))
+        nearby_menu.aboutToShow.connect(lambda: self._nearby_search(nearby_menu, finder))
+        server_row = QHBoxLayout()
+        server_row.setContentsMargins(0, 0, 0, 0)
+        server_row.addWidget(server, 1)
+        server_row.addWidget(nearby)
+        form.addRow(T("Server:"), server_row)
         form.addRow(T("Používateľ:"), user)
         form.addRow(T("Port:"), port)
         form.addRow(T("Kľúčový súbor:"), key_row)

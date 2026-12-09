@@ -232,6 +232,9 @@ Server sa dá prehliadať priamo v paneli a súbory naň aj z neho prenášať �
 v klientoch SFTP.
 
 1. Kliknite na tlačidlo s ikonou siete (glóbus) nad panelom, v ktorom chcete server otvoriť.
+   Tlačidlo **V sieti…** vedľa poľa Server nájde počítače v miestnej sieti, ktoré ohlasujú SSH
+   alebo zdieľanie súborov (Bonjour / mDNS – Macy so zapnutým Vzdialeným prihlásením, NAS, Linux
+   s avahi); výber vyplní server, port a typ. Na Macu sa systém prvýkrát spýta na prístup k miestnej sieti.
 2. Typ nechajte **SSH / SFTP** a vyplňte **Server**. Podľa potreby aj **Používateľ**, **Port**
    (ak nie je 22) a **Priečinok** (prázdne = domovský priečinok).
 3. Ak sa prihlasujete kľúčom, ktorý nie je v `~/.ssh` pod bežným názvom, vyberte ho

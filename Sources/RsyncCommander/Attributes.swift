@@ -99,7 +99,10 @@ enum Attributes {
             if fd >= 0 {
                 var now = stat()
                 let kind = fstat(fd, &now) == 0 ? now.st_mode & S_IFMT : 0
-                if kind == S_IFREG || kind == S_IFDIR {
+                // Ten istý súbor ako pri prvom pohľade (zariadenie a inode) – inak ho medzitým niekto podstrčil.
+                let same = (info[.systemNumber] as? Int).map { Int(now.st_dev) == $0 } ?? false
+                    && (info[.systemFileNumber] as? Int).map { Int(now.st_ino) == $0 } ?? false
+                if same, kind == S_IFREG || kind == S_IFDIR {
                     ok = true
                     if let date = changes[.modificationDate] as? Date {
                         let seconds = date.timeIntervalSince1970

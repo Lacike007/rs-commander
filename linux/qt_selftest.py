@@ -1615,6 +1615,40 @@ dialog.apply()
 check(dialog.changed_any and abs(os.path.getmtime(script_file) - rc.time.time()) < 5, "atribúty: okno nastaví čas na teraz")
 dialog.done(0)
 
+# Hľadanie v sieti (mDNS): odpoveď so skrátenými menami, PTR + SRV + A
+import struct as _struct
+
+
+def _name(text: str) -> bytes:
+    return b"".join(bytes([len(p)]) + p.encode() for p in text.split(".")) + b"\0"
+
+
+answer = _struct.pack("!HHHHHH", 0, 0x8400, 0, 3, 0, 0)
+ptr_name_at = len(answer)
+answer += _name("_ssh._tcp.local") + _struct.pack("!HHIH", 12, 1, 120, len(_name("mini._ssh._tcp.local")))
+instance_at = len(answer)
+answer += _name("mini._ssh._tcp.local")
+target = b"\x04mini\xc0" + bytes([ptr_name_at + 1 + 4 + 1 + 4])  # „mini“ + odkaz na „local“
+target = b"\x04mini" + _name("local")
+answer += b"\xc0" + bytes([instance_at]) + _struct.pack("!HHIH", 33, 1, 120, 6 + len(target)) + _struct.pack("!HHH", 0, 0, 822) + target
+answer += _name("mini.local") + _struct.pack("!HHIH", 1, 1, 120, 4) + bytes([192, 168, 0, 100])
+records = {"ptr": {}, "srv": {}, "a": {}}
+rc.Discovery.parse(answer, records)
+check(rc.Discovery.results(records) == [("mini", "mini.local", 822, "ssh")], f"v sieti: odpoveď mDNS {rc.Discovery.results(records)}")
+check(rc.Discovery.query()[4:6] == b"\x00\x03" and b"_sftp-ssh" in rc.Discovery.query(), "v sieti: otázka na SSH, SFTP a SMB")
+records = {"ptr": {}, "srv": {}, "a": {}}
+for bad in (b"\x00" * 5, answer[:30], b"\x00\x00\x84\x00\x00\x00\x00\x01\x00\x00\x00\x00\xc0\x0c"):
+    try:
+        rc.Discovery.parse(bad, records)
+    except (ValueError, _struct.error, IndexError):
+        pass
+check(rc.Discovery.results(records) == [], "v sieti: pokazený paket nič nepridá ani nezhodí")
+avahi_out = ("+;wlp3s0;IPv4;MacBook\\032Air\\032u\\197\\190\\195\\173vate\\196\\190a;_ssh._tcp;local\n"
+             "=;wlp3s0;IPv4;MacBook\\032Air\\032u\\197\\190\\195\\173vate\\196\\190a;_ssh._tcp;local;MacBook-Air.local;192.168.0.124;22;\n"
+             "=;enp1s0;IPv4;NAS;_smb._tcp;local;nas.local;192.168.0.5;445;\n=;x;IPv4;zlé;_ssh._tcp;local;a b;c d;22;\n")
+check(rc.Discovery.parse_avahi(avahi_out) == [("MacBook Air užívateľa", "MacBook-Air.local", 22, "ssh"), ("NAS", "nas.local", 445, "smb")],
+      f"v sieti: výpis avahi-browse {rc.Discovery.parse_avahi(avahi_out)}")
+
 # Jedna bežiaca appka
 if WIN:
     listening = rc.single_instance()

@@ -41,6 +41,14 @@
 	<string>local.rsynccommander</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_ssh._tcp</string>
+		<string>_sftp-ssh._tcp</string>
+		<string>_smb._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Rsync Commander looks for computers on your network that offer SSH or file sharing, so you can pick one when connecting.</string>
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>en</string>

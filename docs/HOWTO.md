@@ -241,6 +241,9 @@ You can browse a server right in a pane and transfer files to and from it – mu
 SFTP client.
 
 1. Click the network (globe) button above the pane where you want the server.
+   **Nearby…** next to the Server field finds computers on the local network that announce SSH or
+   file sharing (Bonjour / mDNS – Macs with Remote Login on, NAS boxes, Linux with avahi); picking
+   one fills in the server, port and type. On the Mac the system asks once for local network access.
 2. Leave the type on **SSH / SFTP** and fill in **Server**. Add **User**, **Port** (if not
    22) and **Folder** (empty = home folder) as needed.
 3. If you log in with a key that is not in `~/.ssh` under a standard name, pick it in the

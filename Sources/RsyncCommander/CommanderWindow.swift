@@ -39,6 +39,9 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
     private var expandedConstraints: [NSLayoutConstraint] = []
 
     private var keyField: NSTextField?
+    /// Polia okna „Pripojiť sa k serveru“, ktoré vyplní hľadanie v sieti.
+    private var discoveryFields: (kind: NSPopUpButton, server: NSTextField, port: NSTextField, button: NSButton)?
+    private var discovery: Discovery?
     private var compare: CompareController?
     private var jobsEditor: SavedJobsEditor?
     private var renamer: MultiRenameController?
@@ -1371,6 +1374,14 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         let keyRow = NSStackView(views: [key, chooseKey])
         keyRow.orientation = .horizontal
         keyRow.spacing = 6
+        // Počítače v sieti ohlásené cez Bonjour (SSH, SMB) – výber vyplní server, port a typ.
+        let nearby = NSButton(title: L("V sieti…"), target: self, action: #selector(findNearby(_:)))
+        nearby.bezelStyle = .rounded
+        nearby.toolTip = L("Nájde počítače v miestnej sieti, ktoré ohlasujú SSH alebo zdieľanie súborov (Bonjour / mDNS)")
+        let serverRow = NSStackView(views: [server, nearby])
+        serverRow.orientation = .horizontal
+        serverRow.spacing = 6
+        discoveryFields = (kind, server, port, nearby)
 
         if let current = RemoteLocation(pane.path) {
             let parts = current.host.split(separator: "@", maxSplits: 1).map(String.init)
@@ -1389,7 +1400,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         }
         let grid = NSGridView(views: [
             [label(L("Typ:")), kind],
-            [label("Server:"), server],
+            [label("Server:"), serverRow],
             [label(L("Používateľ:")), user],
             [label("Port:"), port],
             [label(L("Kľúčový súbor:")), keyRow],
@@ -1416,6 +1427,8 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         alert.beginKeyedSheet(for: window) { [weak self] response in
             guard let self else { return }
             self.keyField = nil
+            self.discoveryFields = nil
+            self.discovery = nil
             if response == .alertThirdButtonReturn {
                 DispatchQueue.main.async { self.importFromFileZilla() }
                 return
@@ -1497,6 +1510,41 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         } else {
             Editors.open(files.map { $0.url })
         }
+    }
+
+    @objc private func findNearby(_ sender: NSButton) {
+        guard discovery == nil else { return }
+        sender.isEnabled = false
+        sender.title = L("Hľadám…")
+        let search = Discovery()
+        discovery = search
+        search.search { [weak self, weak sender] found in
+            guard let self, let sender else { return }
+            self.discovery = nil
+            sender.isEnabled = true
+            sender.title = L("V sieti…")
+            let menu = NSMenu()
+            if found.isEmpty {
+                let none = NSMenuItem(title: L("V sieti sa nič nenašlo (SSH, SMB)"), action: nil, keyEquivalent: "")
+                none.isEnabled = false
+                menu.addItem(none)
+            }
+            for item in found {
+                let entry = NSMenuItem(title: "\(item.name) – \(item.host)\(item.port == 22 || item.port == 445 ? "" : ":\(item.port)") (\(item.kind == "smb" ? "SMB" : "SSH"))",
+                                       action: #selector(self.nearbyChosen(_:)), keyEquivalent: "")
+                entry.target = self
+                entry.representedObject = item
+                menu.addItem(entry)
+            }
+            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 4), in: sender)
+        }
+    }
+
+    @objc private func nearbyChosen(_ sender: NSMenuItem) {
+        guard let item = sender.representedObject as? Discovery.Found, let fields = discoveryFields else { return }
+        fields.server.stringValue = item.host
+        fields.kind.selectItem(at: item.kind == "smb" ? 1 : 0)
+        fields.port.stringValue = item.kind == "ssh" && item.port != 22 ? "\(item.port)" : ""
     }
 
     @objc private func chooseKeyFile() {

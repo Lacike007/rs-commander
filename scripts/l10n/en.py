@@ -1,4 +1,7 @@
 EN = {
+"V sieti…": "Nearby…",
+"Nájde počítače v miestnej sieti, ktoré ohlasujú SSH alebo zdieľanie súborov (Bonjour / mDNS)": "Finds computers on the local network that announce SSH or file sharing (Bonjour / mDNS)",
+"V sieti sa nič nenašlo (SSH, SMB)": "Nothing found on the network (SSH, SMB)",
 "Zmeniť dátum a atribúty…": "Change Date and Attributes…",
 "Zmeniť dátum a atribúty": "Change Date and Attributes",
 "Aj všetko v označených priečinkoch": "Also everything inside the selected folders",
