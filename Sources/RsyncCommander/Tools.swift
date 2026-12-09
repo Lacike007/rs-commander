@@ -64,6 +64,13 @@ final class MultiRenameController: NSObject, NSTableViewDataSource, NSTableViewD
     private let others: Set<String>
     private var results: [String] = []
     private var problems: [String?] = []
+    /// Názvy navrhnuté AI podľa obsahu (index → nový názov); pravidlá okna sa použijú na ne.
+    private var aiNames: [Int: String] = [:]
+    private let aiHint = NSTextField()
+    private let aiButton = NSButton()
+    private let aiSpinner = NSProgressIndicator()
+    private var aiTask: URLSessionDataTask?
+    private var aiCancelled = false
 
     /// Volá sa po premenovaní s novými názvami (na označenie v paneli) a prípadnou chybou.
     var onDone: ((Set<String>, String?) -> Void)?
@@ -130,8 +137,32 @@ final class MultiRenameController: NSObject, NSTableViewDataSource, NSTableViewD
         hint.textColor = .secondaryLabelColor
         hint.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
+        aiHint.placeholderString = L("pokyny pre AI, napr. dátum na začiatok (nepovinné)")
+        aiButton.bezelStyle = .rounded
+        aiButton.target = self
+        aiButton.action = #selector(aiTapped)
+        aiSpinner.style = .spinning
+        aiSpinner.controlSize = .small
+        aiSpinner.isHidden = true
+        if RemoteLocation(folder) != nil {
+            aiButton.title = L("Navrhnúť názvy cez AI")
+            aiButton.isEnabled = false
+            aiButton.toolTip = L("AI číta len súbory na tomto počítači.")
+            aiHint.isEnabled = false
+        } else if AIAPI.ready {
+            aiButton.title = L("Navrhnúť názvy cez AI")
+            aiButton.toolTip = L("Obsah označených súborov sa odošle do \(AIAPI.endpointHost(AIAPI.provider)); AI navrhne názvy a vy ich v tabuľke skontrolujete.")
+        } else {
+            aiButton.title = L("Navrhnúť názvy cez AI…")
+            aiButton.toolTip = L("Treba vlastný API kľúč: Nastavenia → AI s kľúčom.")
+        }
+        let aiRow = NSStackView(views: [aiHint, aiButton, aiSpinner])
+        aiRow.orientation = .horizontal
+        aiRow.spacing = 8
+
         let grid = NSGridView(views: [
             [label(L("Príklady:")), presets],
+            [label(L("AI:")), aiRow],
             [label(L("Maska názvu:")), mask],
             [label(L("Hľadať:")), findRow],
             [label(L("Nahradiť:")), replace],
@@ -322,6 +353,7 @@ final class MultiRenameController: NSObject, NSTableViewDataSource, NSTableViewD
         }
         guard presets.indexOfSelectedItem > 0, Self.presetList.indices.contains(index) else { return }
         let preset = Self.presetList[index]
+        if index == Self.presetList.count - 1 { aiNames = [:] }
         mask.stringValue = preset.mask
         find.stringValue = preset.find
         replace.stringValue = preset.replace
@@ -339,7 +371,8 @@ final class MultiRenameController: NSObject, NSTableViewDataSource, NSTableViewD
     @objc private func changed() { recompute() }
 
     private func recompute() {
-        results = RenameRule.apply(names, mask: mask.stringValue, find: find.stringValue, replace: replace.stringValue,
+        let base = names.indices.map { aiNames[$0] ?? names[$0] }
+        results = RenameRule.apply(base, mask: mask.stringValue, find: find.stringValue, replace: replace.stringValue,
                                    regex: regex.state == .on,
                                    counterStart: Int(counterStart.stringValue.trimmingCharacters(in: .whitespaces)) ?? 1,
                                    digits: Int(digits.stringValue.trimmingCharacters(in: .whitespaces)) ?? 1,
@@ -366,7 +399,80 @@ final class MultiRenameController: NSObject, NSTableViewDataSource, NSTableViewD
     }
 
     @objc private func cancelTapped() {
+        aiCancelled = true
+        aiTask?.cancel()
         parent?.endSheet(panel)
+    }
+
+    /// Názvy podľa obsahu od AI, po dávkach po 15 súboroch; výsledok ide do tabuľky, nič sa ešte nepremenuje.
+    @objc private func aiTapped() {
+        guard AIAPI.ready else {
+            parent?.endSheet(panel)
+            NotificationCenter.default.post(name: AI.showSettings, object: "api")
+            return
+        }
+        if !aiSpinner.isHidden {
+            aiCancelled = true
+            aiTask?.cancel()
+            return
+        }
+        aiCancelled = false
+        let provider = AIAPI.provider
+        let hint = aiHint.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let indices = Array(names.indices)
+        let batches = stride(from: 0, to: indices.count, by: 15).map { Array(indices[$0..<min($0 + 15, indices.count)]) }
+        aiSpinner.isHidden = false
+        aiSpinner.startAnimation(nil)
+        aiButton.title = L("Zastaviť")
+        var found = 0
+        var failure: String?
+        func finish() {
+            aiTask = nil
+            aiSpinner.stopAnimation(nil)
+            aiSpinner.isHidden = true
+            aiButton.title = L("Navrhnúť názvy cez AI")
+            recompute()
+            if let failure {
+                status.stringValue = failure
+            } else {
+                status.stringValue = L("AI navrhla \(found) názvov – skontrolujte ich v tabuľke a potom Premenovať.") + " " + status.stringValue
+            }
+        }
+        func run(_ next: Int) {
+            guard next < batches.count, !aiCancelled else {
+                if aiCancelled { failure = L("Zastavené.") }
+                return finish()
+            }
+            let batch = batches[next]
+            let batchNames = batch.map { names[$0] }
+            let paths = batchNames.map { (folder as NSString).appendingPathComponent($0) }
+            status.stringValue = L("AI číta súbory \(batch[0] + 1)–\(batch[batch.count - 1] + 1) z \(names.count)…")
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let attachments = AIAPI.attachments(paths, provider: provider)
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    guard attachments.contains(where: \.sent) else { return run(next + 1) }
+                    self.aiTask = AIAPI.send(system: "You name files by their content for a file manager.",
+                                             prompt: AIAPI.renamePrompt(names: batchNames, hint: hint),
+                                             attachments: attachments, schema: AIAPI.renameSchema) { [weak self] result in
+                        guard let self else { return }
+                        switch result {
+                        case .success(let text):
+                            for (offset, name) in AIAPI.renameResults(text, names: batchNames) {
+                                self.aiNames[batch[offset]] = name
+                                found += 1
+                            }
+                            self.recompute()
+                            run(next + 1)
+                        case .failure(let error):
+                            failure = error is CancellationError ? L("Zastavené.") : error.localizedDescription
+                            finish()
+                        }
+                    }
+                }
+            }
+        }
+        run(0)
     }
 
     @objc private func renameTapped() {

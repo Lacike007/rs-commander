@@ -38,6 +38,13 @@ check "cesty a servery (--path-selftest)" "$BIN" --path-selftest
 check "premenovanie, hľadanie, ikony (--tools-selftest)" "$BIN" --tools-selftest
 check "porovnanie verzií (--update-selftest)" "$BIN" --update-selftest
 check "výpis servera bez rsyncu (--shell-list-selftest)" "$BIN" --shell-list-selftest
+if (( MAC )); then
+    python3 "$ROOT/scripts/testing/fake_ai_server.py" "$WORK/ai-port" &
+    AI_SERVER=$!
+    for _ in {1..50}; do [[ -s "$WORK/ai-port" ]] && break; sleep 0.1; done
+    check "AI cez API proti skúšobnému serveru (--ai-api-selftest)" "$BIN" --ai-api-selftest "http://127.0.0.1:$(<"$WORK/ai-port")"
+    kill $AI_SERVER 2>/dev/null
+fi
 # Kľúčenka, vydávanie hesla a ikony obľúbených sú len v macOS appke.
 if (( MAC )); then
 check "šifrovaný export obľúbených (--favorites-selftest)" "$BIN" --favorites-selftest

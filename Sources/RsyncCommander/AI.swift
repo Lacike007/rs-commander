@@ -82,6 +82,20 @@ enum AI {
         set { UserDefaults.standard.set(newValue, forKey: "aiClaudeApp") }
     }
 
+    /// Posledná voľba v okne „Spýtať sa AI“: odpoveď priamo v appke cez API.
+    static var answerHere: Bool {
+        get { UserDefaults.standard.bool(forKey: "aiAnswerHere") }
+        set { UserDefaults.standard.set(newValue, forKey: "aiAnswerHere") }
+    }
+
+    /// Pokyn pre AI cez API pri otázke k súborom; odpovedá v jazyku otázky (bez otázky v jazyku appky).
+    static var systemPrompt: String {
+        let language = Lang.titles[Lang.current] ?? "English"
+        return "You are an assistant inside Rsync Commander, a file manager. The user selected files; each attached file is "
+            + "preceded by a line with its name. Do what the user asks with them. Answer in the language of the user's request; "
+            + "if there is no request text, answer in \(language). Use plain text or simple Markdown, no preamble."
+    }
+
     static var agent: Agent {
         get { Agent(rawValue: UserDefaults.standard.string(forKey: "aiAgent") ?? "") ?? .claude }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: "aiAgent") }
@@ -232,6 +246,7 @@ final class AskAIController: NSObject, NSTextViewDelegate {
     private let panel: NSWindow
     private let paths: [String]
     private let inline: String?
+    private lazy var attachments = AIAPI.attachments(paths, provider: AIAPI.provider)
     private let servicePopup = NSPopUpButton()
     private let presetPopup = NSPopUpButton()
     private let promptView = NSTextView()
@@ -267,8 +282,12 @@ final class AskAIController: NSObject, NSTextViewDelegate {
             servicePopup.addItem(withTitle: service == .custom ? (URL(string: AI.customURL)?.host ?? service.title) : service.title)
             servicePopup.lastItem?.representedObject = service.rawValue
         }
-        let current = AI.service
-        servicePopup.selectItem(at: max(0, servicePopup.itemArray.firstIndex { $0.representedObject as? String == current.rawValue } ?? 0))
+        // Odpoveď priamo v appke cez vlastný API kľúč; kým nie je nastavená, položka vedie do Nastavení.
+        servicePopup.menu?.addItem(.separator())
+        servicePopup.addItem(withTitle: AIAPI.ready ? L("Odpoveď tu – \(AIAPI.provider.short) (API)") : L("Odpoveď priamo tu (API kľúč)…"))
+        servicePopup.lastItem?.representedObject = AIAPI.ready ? "api" : "api-setup"
+        let current = AI.answerHere && AIAPI.ready ? "api" : AI.service.rawValue
+        servicePopup.selectItem(at: max(0, servicePopup.itemArray.firstIndex { $0.representedObject as? String == current } ?? 0))
         servicePopup.target = self
         servicePopup.action = #selector(changed)
         appToggle.state = AI.useClaudeApp ? .on : .off
@@ -364,7 +383,9 @@ final class AskAIController: NSObject, NSTextViewDelegate {
                    inline: inlineToggle.state == .on ? inline : nil)
     }
 
-    private var usesApp: Bool { chosen == .claude && AI.claudeAppInstalled && appToggle.state == .on }
+    private var isAPI: Bool { servicePopup.selectedItem?.representedObject as? String == "api" }
+
+    private var usesApp: Bool { !isAPI && chosen == .claude && AI.claudeAppInstalled && appToggle.state == .on }
 
     /// Ide otázka cez odkaz? (Nie pri Gemini a pri príliš dlhej otázke.)
     private var viaLink: Bool {
@@ -372,6 +393,20 @@ final class AskAIController: NSObject, NSTextViewDelegate {
     }
 
     private func update() {
+        if servicePopup.selectedItem?.representedObject as? String == "api-setup" {
+            servicePopup.selectItem(at: 0)
+            parent?.endSheet(panel)
+            NotificationCenter.default.post(name: AI.showSettings, object: "api")
+            return
+        }
+        if isAPI {
+            appToggle.isHidden = true
+            inlineToggle.isHidden = true
+            goButton.title = L("Odoslať")
+            hint.stringValue = AIAPI.summary(attachments, provider: AIAPI.provider) + " " + L("Odpoveď sa ukáže v novom okne.")
+            return
+        }
+        inlineToggle.isHidden = inline == nil
         let service = chosen
         appToggle.isHidden = service != .claude || !AI.claudeAppInstalled
         goButton.title = L("Otvoriť \(servicePopup.selectedItem?.title ?? service.title)")
@@ -412,6 +447,16 @@ final class AskAIController: NSObject, NSTextViewDelegate {
     }
 
     @objc private func goTapped() {
+        AI.answerHere = isAPI
+        if isAPI {
+            let question = promptView.string.trimmingCharacters(in: .whitespacesAndNewlines)
+            parent?.endSheet(panel)
+            let folder = ((paths.first ?? NSHomeDirectory()) as NSString).deletingLastPathComponent
+            let window = AIAnswerController(question: question, attachments: attachments, folder: folder)
+            window.start(system: AI.systemPrompt, prompt: question.isEmpty ? "Describe these files briefly." : question,
+                         attachments: attachments)
+            return
+        }
         let service = chosen
         AI.service = service
         if service == .claude, AI.claudeAppInstalled { AI.useClaudeApp = appToggle.state == .on }

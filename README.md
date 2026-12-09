@@ -210,6 +210,8 @@ or cancel each job, change its speed limit, or open a Terminal window with the p
 - **Languages**: Slovak, English, French, Spanish, Czech and Polish (the last four translated by AI).
 - **AI** (`⌥⌘J`): selected files to Claude, ChatGPT or Gemini with a ready-made or your own question (no key,
   the app sends nothing by itself) and an AI agent (Claude Code, Gemini CLI, Codex) in Terminal in the folder; Settings → AI.
+  With your own API key (Claude, OpenAI, Gemini) or your own server (Ollama, LM Studio) the AI answers right in the
+  app and suggests file names by content in Batch Rename; off by default, Settings → AI with Key.
 - **TFTP** (Tools): send firmware or a configuration to a switch, router etc., or get a file from it.
 - **Date and Attributes** (`⌥⌘A`): date modified (also from a photo's EXIF), read-only, hidden, executable – in bulk.
 - **Find Duplicates** (`⌥⇧⌘F`): files with identical content (SHA-256), mark the copies and move them to the Trash.
@@ -245,6 +247,12 @@ or cancel each job, change its speed limit, or open a Terminal window with the p
   In Settings you can also require **Touch ID or your Mac password** before every use of a
   saved password. The safest way to log in is still an SSH key instead of a password.
 - **The server's host key** is verified as with plain ssh; for an unknown server the app asks.
+- **AI API keys** (Settings → AI with Key) are stored in the Keychain (Linux: system keyring via
+  `secret-tool`, Windows: Credential Manager), never in the settings file. Files go to an AI service
+  only after you click Send, and the window shows which files go where first. A custom AI server must
+  be `https://`; plain `http://` is accepted only for this computer and private network addresses, so
+  neither the key nor the files travel unencrypted over the internet. Names suggested by the AI are only
+  shown in the Batch Rename table and pass its usual checks (no slash, no clash with existing names).
 - **A server name must be an ordinary name**: letters, digits, dots, hyphens, optionally
   `user@`. An address starting with a hyphen is refused everywhere (path field, Connect
   window, favorites, FileZilla import, saved jobs), because ssh would read it as an option.
@@ -486,8 +494,10 @@ through the one-click update.
 Tools the app only starts when they are installed (Homebrew rsync, 7-Zip, LibreOffice, heif-convert,
 pdfunite, diff tools such as VS Code, Meld, KDiff3 or WinMerge, the AI agents Claude Code, Gemini CLI and
 Codex) are not part of the app and keep their own licenses; **Help → Helper Tools** lists each with its
-purpose. The AI features only open the web pages of Claude, ChatGPT and Gemini, and the checksum window
-only the VirusTotal page – the app sends nothing to them by itself and uses none of their APIs.
+purpose. The AI features without a key only open the web pages of Claude, ChatGPT and Gemini, and the checksum
+window only the VirusTotal page – the app sends nothing to them by itself. The Anthropic, OpenAI and Google
+APIs are called only after you enter your own key in Settings → AI with Key, and only when you click Send;
+the service's terms apply.
 Claude, ChatGPT, Gemini, VirusTotal and other names are trademarks of their owners; Rsync Commander is
 not affiliated with them.
 

@@ -580,6 +580,28 @@ ktorý agent sa má spúšťať (karta ukáže, či je nainštalovaný, a dá od
 zobrazovať v menu po pravom kliku. Čo do AI vložíte, spracuje daná služba podľa svojich podmienok –
 citlivé a firemné súbory posielajte len tam, kde to smiete.
 
+### AI s vlastným kľúčom (odpovede priamo v appke)
+
+Ak máte API kľúč (Claude, OpenAI alebo Gemini) alebo vlastný server ako [Ollama](https://ollama.com)
+či LM Studio, AI môže odpovedať priamo v appke. Predvolene je to vypnuté.
+
+1. **Nastavenia → AI s kľúčom**: vyberte službu, vložte kľúč a **Uložiť** (kľúč ide do Kľúčenky,
+   na Linuxe do peňaženky systému cez `secret-tool`, na Windowse do Správcu poverení). Odkaz
+   **Kde získať kľúč** otvorí stránku služby. Pri vlastnom serveri zadajte adresu
+   (napr. `http://localhost:11434/v1`) – kľúč netreba.
+2. **Načítať zoznam** ukáže modely, ktoré služba ponúka; pre Claude je predvolený `claude-opus-5-5`.
+   **Vyskúšať** pošle krátku skúšobnú otázku.
+3. V okne **Spýtať sa AI** vyberte **Odpoveď tu – … (API)**. Pod otázkou vidíte, čo a kam sa odošle
+   (textové súbory do 200 kB, obrázky zmenšené na 1568 px, PDF do 20 MB; ostatné sa neodošle).
+   Odpoveď sa ukáže v samostatnom okne – dá sa skopírovať alebo uložiť ako `.md`.
+4. **Hromadné premenovanie → Navrhnúť názvy cez AI**: AI prečíta obsah označených súborov (po 15)
+   a navrhne názvy; pole vedľa tlačidla je na pokyny („dátum na začiatok“, „bez diakritiky“).
+   Prípona sa zachová a návrhy vidíte v tabuľke – premenuje sa až po **Premenovať**. Pravidlá okna
+   (maska, nahradenie, malé písmená) sa použijú na návrhy AI.
+
+Platíte službe podľa spotreby. Vlastný server (napr. Ollama na tomto počítači) nechá súbory doma.
+Adresa vlastného servera musí byť `https://`, `http://` je povolené len pre tento počítač a miestnu sieť.
+
 ## Otvoriť archív ako priečinok
 
 Stlačte **Enter** (alebo dvojklik) na archíve – zip, tar, tar.gz / bz2 / xz / zst, 7z, rar,

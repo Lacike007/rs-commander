@@ -126,9 +126,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         settings?.show()
     }
 
-    @objc private func showAISettings() {
+    @objc private func showAISettings(_ sender: Any? = nil) {
         prepareSettings()
-        settings?.showAI()
+        settings?.showAI(api: ((sender as? Notification)?.object as? String) == "api")
     }
 
     private func prepareSettings() {

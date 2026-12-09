@@ -27,6 +27,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private var editorChoices: [URL] = []
     private let tabs = NSTabView()
     private let aiPane = AISettingsPane()
+    private let apiPane = AIAPISettingsPane()
 
     var onMenuBarIconChange: (() -> Void)?
     var onLanguageChange: ((String) -> Void)?
@@ -187,9 +188,22 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             aiColumn.trailingAnchor.constraint(equalTo: aiContent.trailingAnchor, constant: -24),
             aiColumn.widthAnchor.constraint(equalToConstant: 412),
         ])
-        let fitting = [content.fittingSize, aiContent.fittingSize]
+        // Karta AI s kľúčom: odpovede priamo v appke cez API (Claude, OpenAI, Gemini, vlastný server).
+        let apiContent = NSView()
+        let apiColumn = apiPane.view
+        apiColumn.translatesAutoresizingMaskIntoConstraints = false
+        apiContent.addSubview(apiColumn)
+        NSLayoutConstraint.activate([
+            apiColumn.topAnchor.constraint(equalTo: apiContent.topAnchor, constant: 20),
+            apiColumn.bottomAnchor.constraint(lessThanOrEqualTo: apiContent.bottomAnchor, constant: -20),
+            apiColumn.leadingAnchor.constraint(equalTo: apiContent.leadingAnchor, constant: 24),
+            apiColumn.trailingAnchor.constraint(equalTo: apiContent.trailingAnchor, constant: -24),
+            apiColumn.widthAnchor.constraint(equalToConstant: 412),
+        ])
+        let fitting = [content.fittingSize, aiContent.fittingSize, apiContent.fittingSize]
         let size = NSSize(width: fitting.map(\.width).max() ?? 460, height: fitting.map(\.height).max() ?? 400)
-        for (view, id, label) in [(content, "general", L("Všeobecné")), (aiContent, "ai", "AI")] {
+        for (view, id, label) in [(content, "general", L("Všeobecné")), (aiContent, "ai", "AI"),
+                                  (apiContent, "aiapi", L("AI s kľúčom"))] {
             let item = NSTabViewItem(identifier: id)
             item.label = label
             item.view = view
@@ -215,8 +229,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
     }
 
-    func showAI() {
-        tabs.selectTabViewItem(withIdentifier: "ai")
+    func showAI(api: Bool = false) {
+        tabs.selectTabViewItem(withIdentifier: api || AIAPI.enabled ? "aiapi" : "ai")
         show()
     }
 

@@ -1479,11 +1479,125 @@ rc.open_external = real_open
 rc.Prefs.set("aiService", "claude")
 QApplication.clipboard().clear()
 settings_dialog = rc.SettingsDialog(window, "ai")
-check(settings_dialog.tabs.count() == 2 and settings_dialog.tabs.currentWidget() is settings_dialog.ai_tab, "AI: karta v Nastaveniach")
+check(settings_dialog.tabs.count() == 3 and settings_dialog.tabs.currentWidget() is settings_dialog.ai_tab, "AI: karta v Nastaveniach")
 settings_dialog.ai_tab.show_box.click()
 check(not rc.AI.show_in_menu(), "AI: skrytie z menu")
 settings_dialog.ai_tab.show_box.click()
 settings_dialog.done(0)
+
+# AI cez API: telo požiadaviek, odpovede, návrhy názvov; celé okná proti malému serveru ako Ollama na 127.0.0.1
+api_items = rc.AIAPI.attachments([note_path, bin_path], "anthropic")
+check([i[1] for i in api_items] == ["text", "skipped"], f"AI API: čo sa odošle {[i[1] for i in api_items]}")
+url, headers, body = rc.AIAPI.request("anthropic", "claude-opus-5-5", "k", "S", "Q", api_items, rc.AIAPI.RENAME_SCHEMA)
+content = body["messages"][0]["content"]
+check(url == "https://api.anthropic.com/v1/messages" and headers["x-api-key"] == "k" and headers["anthropic-beta"] == "server-side-fallback-2026-07-01"
+      and body["fallbacks"] == "default" and len(content) == 2 and content[-1]["text"] == "Q"
+      and body["output_config"]["format"]["type"] == "json_schema", "AI API: požiadavka pre Claude")
+_, haiku_headers, haiku_body = rc.AIAPI.request("anthropic", "claude-haiku-4-5", "k", "S", "Q", [])
+check("fallbacks" not in haiku_body and "output_config" not in haiku_body and "anthropic-beta" not in haiku_headers, "AI API: starší model bez fallbacks")
+openai_url, openai_headers, _ = rc.AIAPI.request("openai", "m", "k", "S", "Q", api_items)
+gemini_url, gemini_headers, _ = rc.AIAPI.request("gemini", "gemini-x", "g", "S", "Q", api_items)
+check(openai_url == "https://api.openai.com/v1/chat/completions" and openai_headers["Authorization"] == "Bearer k"
+      and gemini_url == "https://generativelanguage.googleapis.com/v1beta/models/gemini-x:generateContent" and gemini_headers["x-goog-api-key"] == "g",
+      "AI API: OpenAI a Gemini")
+check([rc.AIAPI.base_allowed(u) for u in ("https://x.example/v1", "http://localhost:11434/v1", "http://192.168.1.5:11434", "http://10.0.0.2",
+                                           "http://example.com/v1", "http://172.40.0.1", "ftp://localhost")]
+      == [True, True, True, True, False, False, False], "AI API: adresa vlastného servera")
+
+
+def parsed(provider, status, data):
+    try:
+        return rc.AIAPI.parse(provider, status, data.encode())
+    except rc.AIAPI.Failure:
+        return "chyba"
+
+
+check([parsed("anthropic", 200, '{"content":[{"type":"thinking","thinking":""},{"type":"text","text":"Ahoj"}],"stop_reason":"end_turn"}'),
+       parsed("anthropic", 200, '{"content":[],"stop_reason":"refusal"}'),
+       parsed("openai", 200, '{"choices":[{"message":{"content":"OK"},"finish_reason":"stop"}]}'),
+       parsed("gemini", 200, '{"candidates":[{"content":{"parts":[{"text":"x","thought":true},{"text":"G"}]}}]}'),
+       parsed("openai", 401, '{"error":{"message":"bad key"}}')] == ["Ahoj", "chyba", "OK", "G", "chyba"], "AI API: čítanie odpovede")
+renamed = rc.AIAPI.rename_results('```json\n{"names":[{"index":0,"name":"Faktúra 2026-03.pdf"},{"index":1,"name":"a/b: c"},'
+                                  '{"index":2,"name":"rovnaký"},{"index":9,"name":"x"}]}\n```', ["scan1.pdf", "IMG_1.JPG", "rovnaký"])
+check(renamed == {0: "Faktúra 2026-03.pdf", 1: "a b  c.JPG"}, f"AI API: návrhy názvov {renamed}")
+
+import http.server  # noqa: E402
+import json as json_module  # noqa: E402
+import threading  # noqa: E402
+api_requests = []
+
+
+class FakeAI(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def reply(self, value):
+        data = json_module.dumps(value).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if self.path.startswith("/redir/"):
+            api_requests.append({"redirect": self.headers.get("Authorization")})
+            self.send_response(302)
+            self.send_header("Location", f"http://127.0.0.1:{self.server.server_port}/v1/models")
+            self.end_headers()
+            return
+        api_requests.append({"models": self.headers.get("Authorization")})
+        self.reply({"data": [{"id": "b-model"}, {"id": "a-model"}]})
+
+    def do_POST(self):
+        request = json_module.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        api_requests.append(request)
+        prompt = request["messages"][-1]["content"][-1]["text"]
+        answer = '{"names": [{"index": 0, "name": "Poznámka o obsahu"}]}' if "Navrhni" in prompt else "Odpoveď zo servera"
+        self.reply({"choices": [{"message": {"content": answer}, "finish_reason": "stop"}]})
+
+
+fake = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeAI)
+threading.Thread(target=fake.serve_forever, daemon=True).start()
+for key, value in (("aiApiEnabled", True), ("aiApiProvider", "custom"), ("aiApiBaseURL", f"http://127.0.0.1:{fake.server_port}/v1"),
+                   ("aiApiModel.custom", "a-model")):
+    rc.Prefs.set(key, value)
+check(rc.AIAPI.ready() and rc.AIAPI.list_models("custom") == ["a-model", "b-model"], "AI API: vlastný server – zoznam modelov")
+rc.Prefs.set("aiApiBaseURL", f"http://127.0.0.1:{fake.server_port}/redir")
+api_requests.clear()
+try:
+    rc.AIAPI.list_models("custom")
+    redirected = "nasledoval"
+except rc.AIAPI.Failure as error:
+    redirected = str(error)
+check(redirected.startswith("HTTP 302") and not any("models" in r for r in api_requests), f"AI API: presmerovanie sa nenasleduje ({redirected})")
+rc.Prefs.set("aiApiBaseURL", f"http://127.0.0.1:{fake.server_port}/v1")
+dialog = rc.AskAIDialog(window, [note_path])
+dialog.service.setCurrentIndex(dialog.service.findData("api"))
+dialog.prompt.setPlainText("Zhrň")
+check(dialog.go_button.text() == rc.T("Odoslať") and "127.0.0.1" in dialog.hint.text(), f"AI API: okno ukáže, čo a kam sa odošle ({dialog.hint.text()})")
+dialog.go()
+answer_dialog = rc.AIAnswerDialog.open_dialogs[-1] if rc.AIAnswerDialog.open_dialogs else None
+wait(lambda: answer_dialog is not None and answer_dialog.answer.toPlainText() != "", 15)
+sent_text = api_requests[-1]["messages"][-1]["content"][0]["text"] if api_requests else ""
+check(answer_dialog is not None and answer_dialog.answer.toPlainText() == "Odpoveď zo servera" and "obsah súboru" in sent_text
+      and api_requests[-1]["model"] == "a-model" and rc.Prefs.flag("aiAnswerHere"),
+      f"AI API: odpoveď v okne appky ({answer_dialog.answer.toPlainText() if answer_dialog else None!r})")
+if answer_dialog:
+    answer_dialog.close()
+rename_dialog = rc.MultiRenameDialog(window, str(ai_dir), ["poznamka.txt", "obr.bin"], ["poznamka.txt", "obr.bin"])
+rename_dialog.ai_suggest()
+wait(lambda: not rename_dialog.ai_running, 15)
+check(rename_dialog.results == ["Poznámka o obsahu.txt", "obr.bin"] and rename_dialog.rename_button.isEnabled(),
+      f"AI API: názvy podľa obsahu v hromadnom premenovaní {rename_dialog.results} {rename_dialog.status.text()}")
+rename_dialog.done(0)
+settings_dialog = rc.SettingsDialog(window, "aiapi")
+check(settings_dialog.tabs.currentWidget() is settings_dialog.ai_api_tab and settings_dialog.ai_api_tab.base.isVisibleTo(settings_dialog.ai_api_tab),
+      "AI API: karta AI s kľúčom")
+settings_dialog.done(0)
+fake.shutdown()
+for key in ("aiApiEnabled", "aiApiProvider", "aiApiBaseURL", "aiApiModel.custom", "aiAnswerHere"):
+    rc.Favorites.settings().remove(key)
 
 # Porovnanie súborov podľa obsahu
 diff_dir = base / "diff"

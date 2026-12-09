@@ -593,6 +593,29 @@ ChatGPT), which agent to start (the tab shows whether it is installed and links 
 whether AI appears in the right-click menu. Whatever you put into an AI is processed by that
 service under its terms – send sensitive and company files only where you are allowed to.
 
+### AI with your own key (answers right in the app)
+
+With an API key (Claude, OpenAI or Gemini) or your own server such as [Ollama](https://ollama.com)
+or LM Studio, the AI can answer right in the app. It is off by default.
+
+1. **Settings → AI with Key**: choose the service, paste the key and **Save** (the key goes to the
+   Keychain; on Linux to the system keyring through `secret-tool`, on Windows to the Credential
+   Manager). **Where to get a key** opens the service's page. For your own server enter its address
+   (e.g. `http://localhost:11434/v1`) – no key needed.
+2. **Load List** shows the models the service offers; for Claude the default is `claude-opus-5-5`.
+   **Test** sends a short test question.
+3. In the **Ask AI** window choose **Answer Here – … (API)**. Below the question you see what is sent
+   and where (text files up to 200 kB, images scaled to 1568 px, PDF up to 20 MB; anything else is
+   not sent). The answer opens in its own window – copy it or save it as `.md`.
+4. **Batch Rename → Suggest Names with AI**: the AI reads the content of the selected files (15 at a
+   time) and suggests names; the field next to the button takes instructions ("date first", "no
+   accents"). The extension is kept and the suggestions show in the table – nothing is renamed until
+   **Rename**. The window's rules (mask, replace, lower case) apply on top of the AI's names.
+
+You pay the service for what you use. Your own server (e.g. Ollama on this computer) keeps the files
+at home. The own-server address must be `https://`; `http://` is allowed only for this computer and
+the local network.
+
 ## Open an archive like a folder
 
 Press **Enter** (or double-click) on an archive – zip, tar, tar.gz / bz2 / xz / zst, 7z, rar,

@@ -35,6 +35,7 @@ import unicodedata
 import tarfile
 import zipfile
 import zlib
+import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
@@ -783,6 +784,133 @@ EN = {
     "✓ zhoduje sa": "✓ matches",
     "✗ nezhoduje sa": "✗ does not match",
     
+    "(Odpoveď je skrátená – dosiahla najväčšiu dĺžku.)":
+        "(The answer is cut off – it reached the maximum length.)",
+    "(bez otázky)":
+        "(no question)",
+    "AI navrhla %s názvov – skontrolujte ich v tabuľke a potom Premenovať.":
+        "The AI suggested %s names – check them in the table, then Rename.",
+    "AI odmietla na túto otázku odpovedať.":
+        "The AI declined to answer this request.",
+    "AI s vlastným kľúčom":
+        "AI with Your Own Key",
+    "AI vrátila prázdnu odpoveď.":
+        "The AI returned an empty answer.",
+    "AI číta len súbory na tomto počítači.":
+        "The AI reads only files on this computer.",
+    "AI číta súbory %s–%s z %s…":
+        "The AI is reading files %s–%s of %s…",
+    "AI:":
+        "AI:",
+    "Adresa servera musí začínať https:// (http:// len pre tento počítač alebo miestnu sieť).":
+        "The server address must start with https:// (http:// only for this computer or the local network).",
+    "Kde získať kľúč":
+        "Where to get a key",
+    "Kľúč nebol prijatý (%s). Skontrolujte ho v Nastaveniach → AI s kľúčom.":
+        "The key was not accepted (%s). Check it in Settings → AI with Key.",
+    "Kľúč netreba (len ak ho server vyžaduje).":
+        "No key needed (only if the server requires one).",
+    "Kľúč sa nepodarilo uložiť (%s).":
+        "The key could not be stored (%s).",
+    "Kľúč sa nepodarilo uložiť – chýba secret-tool (sudo apt install libsecret-tools).":
+        "The key could not be stored – secret-tool is missing (sudo apt install libsecret-tools).",
+    "Kľúč zatiaľ nie je uložený.":
+        "No key stored yet.",
+    "Kľúč:":
+        "Key:",
+    "Model alebo adresa sa nenašli (404). Skontrolujte model v Nastaveniach.":
+        "Model or address not found (404). Check the model in Settings.",
+    "Model:":
+        "Model:",
+    "Modelov: %s. Vyberte jeden zo zoznamu.":
+        "Models: %s. Choose one from the list.",
+    "Najprv vyberte model.":
+        "Choose a model first.",
+    "Navrhnúť názvy cez AI":
+        "Suggest Names with AI",
+    "Navrhnúť názvy cez AI…":
+        "Suggest Names with AI…",
+    "Načítať zoznam":
+        "Load List",
+    "Neodošle sa: %s":
+        "Not sent: %s",
+    "Nepodarilo sa.":
+        "Failed.",
+    "Obsah označených súborov sa odošle do %s; AI navrhne názvy a vy ich v tabuľke skontrolujete.":
+        "The content of the selected files is sent to %s; the AI suggests names and you check them in the table.",
+    "Odošle sa len otázka do %s.":
+        "Only the question is sent to %s.",
+    "Odošle sa otázka a %s súb. (%s) do %s.":
+        "The question and %s file(s) (%s) are sent to %s.",
+    "Odpoveď AI":
+        "AI Answer",
+    "Odpoveď priamo tu (API kľúč)…":
+        "Answer Right Here (API Key)…",
+    "Odpoveď sa ukáže v novom okne.":
+        "The answer appears in a new window.",
+    "Odpoveď servera sa nedá prečítať.":
+        "The server's answer cannot be read.",
+    "Odpoveď tu – %s (API)":
+        "Answer Here – %s (API)",
+    "Odstrániť":
+        "Remove",
+    "Ollama: nainštalujte ju, stiahnite model (napr. ollama pull gemma3) a kliknite Načítať zoznam. Obrázky čítajú len modely, ktoré vedia pozerať (vision).":
+        "Ollama: install it, download a model (e.g. ollama pull gemma3) and click Load List. Only vision models can read images.",
+    "PDF je väčšie ako 20 MB":
+        "PDF is larger than 20 MB",
+    "PDF tento server nečíta":
+        "this server does not read PDF",
+    "Pýtam sa %s…":
+        "Asking %s…",
+    "S vlastným API kľúčom odpovedá AI priamo v appke: zhrnie či preloží označené súbory, popíše obrázky a navrhne názvy súborov podľa obsahu (Hromadné premenovanie → Navrhnúť názvy cez AI). Platíte službe podľa spotreby; kľúč je bezpečne uložený v systéme (%s). Pred každým odoslaním appka ukáže, ktoré súbory a kam pôjdu.":
+        "With your own API key the AI answers right in the app: it summarizes or translates the selected files, describes images and suggests file names by content (Batch Rename → Suggest Names with AI). You pay the service for what you use; the key is stored securely by the system (%s). Before anything is sent, the app shows which files go where.",
+    "Služba nevrátila žiadne modely.":
+        "The service returned no models.",
+    "Služba odmietla pre limit alebo minutý kredit (429). Skúste neskôr alebo skontrolujte účet.":
+        "The service refused because of a rate limit or used-up credit (429). Try later or check your account.",
+    "Spojenie so službou zlyhalo: %s":
+        "Connection to the service failed: %s",
+    "Správca poverení Windowsu":
+        "Windows Credential Manager",
+    "Stiahnuť Ollama":
+        "Download Ollama",
+    "Súbory sa posielajú len vtedy, keď kliknete na Odoslať, a len na adresu zvolenej služby. Vlastný server (napr. Ollama na tomto počítači) nechá súbory doma. Citlivé a firemné súbory posielajte len tam, kde to smiete.":
+        "Files are sent only when you click Send, and only to the chosen service's address. An own server (e.g. Ollama on this computer) keeps the files at home. Send sensitive and company files only where you are allowed to.",
+    "Treba vlastný API kľúč: Nastavenia → AI s kľúčom.":
+        "Needs your own API key: Settings → AI with Key.",
+    "Vlastný server (Ollama, LM Studio …)":
+        "Own server (Ollama, LM Studio …)",
+    "Vyskúšať":
+        "Test",
+    "Zapnúť AI priamo v appke (cez API)":
+        "Turn on AI right in the app (via API)",
+    "Zastavené.":
+        "Stopped.",
+    "Zastaviť":
+        "Stop",
+    "nie je súbor":
+        "not a file",
+    "obrázok sa nedá prečítať":
+        "image cannot be read",
+    "peňaženka systému cez secret-tool":
+        "system keyring via secret-tool",
+    "pokyny pre AI, napr. dátum na začiatok (nepovinné)":
+        "instructions for the AI, e.g. date first (optional)",
+    "spolu viac ako 30 MB":
+        "more than 30 MB in total",
+    "tento typ súboru AI neprečíta":
+        "AI cannot read this file type",
+    "vlastný server":
+        "own server",
+    "vložte kľúč":
+        "paste the key",
+    "Čakám na odpoveď…":
+        "Waiting for the answer…",
+    "✓ Funguje. Odpoveď: %s":
+        "✓ Works. Answer: %s",
+    "✓ Kľúč je uložený (%s).":
+        "✓ The key is stored (%s).",
+    "Adresa:": "Address:",
 }
 
 
@@ -5784,7 +5912,9 @@ def rename_steps(pairs: list[tuple[str, str]]) -> list[tuple[str, str]]:
 
 
 class MultiRenameDialog(QDialog):
-    """Hromadné premenovanie označených položiek: maska, nahradenie, počítadlo a náhľad výsledku."""
+    """Hromadné premenovanie označených položiek: maska, nahradenie, počítadlo a náhľad výsledku.
+    Voliteľne názvy podľa obsahu od AI (vlastný API kľúč); pravidlá okna sa potom použijú na ne."""
+    ai_batch = Signal(int, bool, object)
 
     PRESETS = (
         ("Očíslovať podľa poradia", "IMG_4821.jpg → Dovolenka 01.jpg", {"mask": "Názov [C]"}),
@@ -5803,7 +5933,12 @@ class MultiRenameDialog(QDialog):
         self.others = {n.lower() for n in existing} - {n.lower() for n in names}
         self.results: list[str] = list(names)
         self.problems: list[str | None] = [None] * len(names)
+        self.ai_names: dict[int, str] = {}
+        self.ai_running = False
+        self.ai_cancelled = False
+        self.wants_api_settings = False
         self.setWindowTitle(T("Hromadné premenovanie (%d)") % len(names))
+        self.ai_batch.connect(self._ai_batch_done)
         self.resize(760, 560)
 
         self.mask, self.find, self.replace = QLineEdit("[N]"), QLineEdit(), QLineEdit()
@@ -5845,6 +5980,27 @@ class MultiRenameDialog(QDialog):
         form = QFormLayout()
         form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         form.addRow(T("Príklady:"), self.presets)
+        self.ai_hint = QLineEdit()
+        self.ai_hint.setPlaceholderText(T("pokyny pre AI, napr. dátum na začiatok (nepovinné)"))
+        self.ai_button = QPushButton()
+        self.ai_button.setAutoDefault(False)
+        self.ai_button.clicked.connect(self.ai_suggest)
+        if is_remote(folder):
+            self.ai_button.setText(T("Navrhnúť názvy cez AI"))
+            self.ai_button.setEnabled(False)
+            self.ai_button.setToolTip(T("AI číta len súbory na tomto počítači."))
+            self.ai_hint.setEnabled(False)
+        elif AIAPI.ready():
+            self.ai_button.setText(T("Navrhnúť názvy cez AI"))
+            self.ai_button.setToolTip(T("Obsah označených súborov sa odošle do %s; AI navrhne názvy a vy ich v tabuľke skontrolujete.")
+                                      % AIAPI.endpoint_host(AIAPI.provider()))
+        else:
+            self.ai_button.setText(T("Navrhnúť názvy cez AI…"))
+            self.ai_button.setToolTip(T("Treba vlastný API kľúč: Nastavenia → AI s kľúčom."))
+        ai_row = QHBoxLayout()
+        ai_row.addWidget(self.ai_hint, 1)
+        ai_row.addWidget(self.ai_button)
+        form.addRow(T("AI:"), ai_row)
         form.addRow(T("Maska názvu:"), self.mask)
         form.addRow(T("Hľadať:"), find_row)
         form.addRow(T("Nahradiť:"), self.replace)
@@ -5927,6 +6083,8 @@ class MultiRenameDialog(QDialog):
             return
         if values is None:
             return
+        if not values:  # Vrátiť pôvodné nastavenie
+            self.ai_names = {}
         self.mask.setText(str(values.get("mask", "[N]")))
         self.find.setText(str(values.get("find", "")))
         self.replace.setText(str(values.get("replace", "")))
@@ -5942,11 +6100,12 @@ class MultiRenameDialog(QDialog):
         def number(field: QLineEdit, default: int, low: int, high: int) -> int:
             text = field.text().strip()
             return min(high, max(low, int(text))) if text.lstrip("-").isdigit() else default
-        results = rename_rule(self.names, self.mask.text(), self.find.text(), self.replace.text(), self.regex.isChecked(),
+        base = [self.ai_names.get(i, name) for i, name in enumerate(self.names)]
+        results = rename_rule(base, self.mask.text(), self.find.text(), self.replace.text(), self.regex.isChecked(),
                               number(self.counter_start, 1, -10**9, 10**9), number(self.digits, 2, 1, 12),
                               self.letter_case.currentIndex())
         invalid = results is None
-        self.results = list(self.names) if invalid else results
+        self.results = list(base) if invalid else results
         counts: dict[str, int] = {}
         for name in self.results:
             counts[name.lower()] = counts.get(name.lower(), 0) + 1
@@ -5977,6 +6136,73 @@ class MultiRenameDialog(QDialog):
         else:
             self.status.setText(T("Zmení sa %d z %d názvov.") % (changed, len(self.names)))
         self.rename_button.setEnabled(not invalid and bad == 0 and changed > 0)
+
+    # Názvy od AI
+
+    def ai_suggest(self) -> None:
+        """Názvy podľa obsahu, po dávkach po 15 súboroch; idú do tabuľky, nič sa ešte nepremenuje."""
+        if not AIAPI.ready():
+            self.wants_api_settings = True
+            self.reject()
+            return
+        if self.ai_running:
+            self.ai_cancelled = True
+            return
+        self.ai_running, self.ai_cancelled = True, False
+        self.ai_button.setText(T("Zastaviť"))
+        provider, hint = AIAPI.provider(), self.ai_hint.text().strip()
+        batches = [list(range(i, min(i + 15, len(self.names)))) for i in range(0, len(self.names), 15)]
+        self.ai_found = 0
+
+        def work() -> None:
+            for number, batch in enumerate(batches):
+                if self.ai_cancelled:
+                    break
+                names = [self.names[i] for i in batch]
+                try:
+                    self.ai_batch.emit(-1, True, (batch[0] + 1, batch[-1] + 1))
+                    items = AIAPI.attachments([os.path.join(self.folder, n) for n in names], provider)
+                    if not any(i[1] != "skipped" for i in items):
+                        continue
+                    text = AIAPI.send("You name files by their content for a file manager.", AIAPI.rename_prompt(names, hint),
+                                      items, AIAPI.RENAME_SCHEMA, provider)
+                    if self.ai_cancelled:
+                        break
+                    found = {batch[i]: name for i, name in AIAPI.rename_results(text, names).items()}
+                    self.ai_batch.emit(number, True, found)
+                except AIAPI.Failure as error:
+                    self.ai_batch.emit(number, False, str(error))
+                    return
+                except RuntimeError:
+                    return  # okno je zavreté
+            try:
+                self.ai_batch.emit(len(batches), True, None)
+            except RuntimeError:
+                pass
+        threading.Thread(target=work, daemon=True).start()
+
+    def _ai_batch_done(self, number: int, ok: bool, result) -> None:
+        if number == -1:
+            self.status.setText(T("AI číta súbory %s–%s z %s…") % (result[0], result[1], len(self.names)))
+            return
+        if ok and isinstance(result, dict):
+            self.ai_names.update(result)
+            self.ai_found += len(result)
+            self.preview()
+            return
+        self.ai_running = False
+        self.ai_button.setText(T("Navrhnúť názvy cez AI"))
+        self.preview()
+        if not ok:
+            self.status.setText(result)
+        elif self.ai_cancelled:
+            self.status.setText(T("Zastavené."))
+        else:
+            self.status.setText(T("AI navrhla %s názvov – skontrolujte ich v tabuľke a potom Premenovať.") % self.ai_found + " " + self.status.text())
+
+    def reject(self) -> None:
+        self.ai_cancelled = True
+        super().reject()
 
     # Premenovanie
 
@@ -6708,6 +6934,14 @@ class AI:
         return value if value in AI.SERVICES else "claude"
 
     @staticmethod
+    def system_prompt() -> str:
+        """Pokyn pre AI cez API pri otázke k súborom; odpovedá v jazyku otázky (bez otázky v jazyku appky)."""
+        language = LANGUAGE_TITLES.get(LANG_CODE, "English")
+        return ("You are an assistant inside Rsync Commander, a file manager. The user selected files; each attached file is "
+                "preceded by a line with its name. Do what the user asks with them. Answer in the language of the user's request; "
+                f"if there is no request text, answer in {language}. Use plain text or simple Markdown, no preamble.")
+
+    @staticmethod
     def agent() -> str:
         value = Prefs.text("aiAgent", "claude")
         return value if value in AI.AGENTS else "claude"
@@ -6854,6 +7088,7 @@ class AskAIDialog(QDialog):
         self.paths = paths
         self.inline = AI.inline_text(paths)
         self.wants_settings = False
+        self.wants_api_settings = False
         self.setWindowTitle(T("Spýtať sa AI"))
         self.resize(580, 440)
         title = QLabel(T("Spýtať sa AI"))
@@ -6868,7 +7103,14 @@ class AskAIDialog(QDialog):
         for name in AI.SERVICES:
             if name != "custom" or AI.custom_url():
                 self.service.addItem(AI.title(name), name)
-        self.service.setCurrentIndex(max(0, self.service.findData(AI.service())))
+        # Odpoveď priamo v appke cez vlastný API kľúč; kým nie je nastavená, položka vedie do Nastavení.
+        self.service.insertSeparator(self.service.count())
+        ready = AIAPI.ready()
+        self.service.addItem(T("Odpoveď tu – %s (API)") % AIAPI.short(AIAPI.provider()) if ready else T("Odpoveď priamo tu (API kľúč)…"),
+                             "api" if ready else "api-setup")
+        self.items: list | None = None
+        current = "api" if ready and Prefs.flag("aiAnswerHere") else AI.service()
+        self.service.setCurrentIndex(max(0, self.service.findData(current)))
         self.service.currentIndexChanged.connect(self.update_hint)
         self.app_box = QCheckBox(T("Otvoriť v appke Claude"))
         self.app_box.setChecked(AI.use_claude_app())
@@ -6942,7 +7184,26 @@ class AskAIDialog(QDialog):
         self.wants_settings = True
         self.reject()
 
+    def is_api(self) -> bool:
+        return self.service.currentData() == "api"
+
+    def api_items(self) -> list:
+        if self.items is None:
+            self.items = AIAPI.attachments(self.paths, AIAPI.provider())
+        return self.items
+
     def update_hint(self, *_args) -> None:
+        if self.service.currentData() == "api-setup":
+            self.wants_api_settings = True
+            self.reject()
+            return
+        if self.is_api():
+            self.app_box.setVisible(False)
+            self.inline_box.setVisible(False)
+            self.go_button.setText(T("Odoslať"))
+            self.hint.setText(AIAPI.summary(self.api_items(), AIAPI.provider()) + " " + T("Odpoveď sa ukáže v novom okne."))
+            return
+        self.inline_box.setVisible(self.inline is not None)
         service = self.chosen()
         self.app_box.setVisible(service == "claude" and AI.claude_app_installed())
         name = self.service.currentText()
@@ -6960,6 +7221,14 @@ class AskAIDialog(QDialog):
         self.hint.setText(text.replace("⌘V", "Ctrl+V") if sys.platform != "darwin" else text)
 
     def go(self) -> None:
+        Prefs.set("aiAnswerHere", self.is_api())
+        if self.is_api():
+            question = self.prompt.toPlainText().strip()
+            items = self.api_items()
+            self.accept()
+            dialog = AIAnswerDialog(self.parent(), question, items, os.path.dirname(self.paths[0]) if self.paths else str(Path.home()))
+            dialog.start(AI.system_prompt(), question or "Describe these files briefly.", items)
+            return
         service = self.chosen()
         Prefs.set("aiService", service)
         if service == "claude" and AI.claude_app_installed():
@@ -7090,6 +7359,677 @@ class AISettingsTab(QWidget):
         else:
             self.agent_status.setText(T("Nie je nainštalovaný."))
             self.agent_status.setStyleSheet("color: #c77700")
+
+
+class AIAPI:
+    """AI priamo v appke cez vlastný API kľúč (Claude, OpenAI, Gemini alebo vlastný server s rozhraním ako OpenAI,
+    napr. Ollama či LM Studio). Predvolene vypnuté; kľúč je v peňaženke systému (secret-tool) alebo v Správcovi
+    poverení Windowsu. Pred odoslaním appka vždy ukáže, čo a kam pôjde. To isté ako AIAPI.swift na macOS."""
+    PROVIDERS = ["anthropic", "openai", "gemini", "custom"]
+    TITLES = {"anthropic": "Claude (Anthropic)", "openai": "OpenAI", "gemini": "Gemini (Google)"}
+    SHORT = {"anthropic": "Claude", "openai": "OpenAI", "gemini": "Gemini"}
+    DEFAULT_MODELS = {"anthropic": "claude-opus-5-5"}
+    KEY_PAGES = {"anthropic": "https://platform.claude.com/settings/keys", "openai": "https://platform.openai.com/api-keys",
+                 "gemini": "https://aistudio.google.com/apikey", "custom": "https://ollama.com/download"}
+    HOSTS = {"anthropic": "api.anthropic.com", "openai": "api.openai.com", "gemini": "generativelanguage.googleapis.com"}
+    TEXT_LIMIT = 200_000
+    PDF_LIMIT = 20_000_000
+    TOTAL_LIMIT = 30_000_000
+    IMAGE_SIDE = 1568
+
+    class Failure(Exception):
+        pass
+
+    # Nastavenia (rovnaké kľúče ako na macOS)
+
+    @staticmethod
+    def enabled() -> bool:
+        return Prefs.flag("aiApiEnabled")
+
+    @staticmethod
+    def provider() -> str:
+        value = Prefs.text("aiApiProvider", "anthropic")
+        return value if value in AIAPI.PROVIDERS else "anthropic"
+
+    @staticmethod
+    def title(provider: str) -> str:
+        return AIAPI.TITLES.get(provider) or T("Vlastný server (Ollama, LM Studio …)")
+
+    @staticmethod
+    def short(provider: str) -> str:
+        return AIAPI.SHORT.get(provider) or (urllib.parse.urlsplit(AIAPI.custom_base()).hostname or T("vlastný server"))
+
+    @staticmethod
+    def model(provider: str) -> str:
+        return Prefs.text(f"aiApiModel.{provider}", "").strip() or AIAPI.DEFAULT_MODELS.get(provider, "")
+
+    @staticmethod
+    def custom_base() -> str:
+        return Prefs.text("aiApiBaseURL", "").strip() or "http://localhost:11434/v1"
+
+    @staticmethod
+    def needs_key(provider: str) -> bool:
+        return provider != "custom"
+
+    @staticmethod
+    def key_account(provider: str) -> str:
+        return f"ai-api:{provider}"
+
+    @staticmethod
+    def key(provider: str) -> str | None:
+        return Secrets.get(AIAPI.key_account(provider))
+
+    @staticmethod
+    def ready() -> bool:
+        provider = AIAPI.provider()
+        return AIAPI.enabled() and bool(AIAPI.model(provider)) and (not AIAPI.needs_key(provider) or AIAPI.key(provider) is not None)
+
+    @staticmethod
+    def base_allowed(text: str) -> bool:
+        """https kamkoľvek, http len na tento počítač alebo do miestnej siete (kľúč ani súbory nesmú ísť otvorene von)."""
+        parts = urllib.parse.urlsplit(text)
+        scheme, host = parts.scheme.lower(), (parts.hostname or "").lower()
+        if not host:
+            return False
+        if scheme == "https":
+            return True
+        if scheme != "http":
+            return False
+        if host in ("localhost", "::1") or host.endswith(".local") or host.startswith("127."):
+            return True
+        numbers = host.split(".")
+        if len(numbers) != 4 or not all(n.isdigit() for n in numbers):
+            return False
+        a, b = int(numbers[0]), int(numbers[1])
+        return a == 10 or (a == 192 and b == 168) or (a == 172 and 16 <= b <= 31)
+
+    @staticmethod
+    def endpoint_host(provider: str) -> str:
+        return AIAPI.HOSTS.get(provider) or (urllib.parse.urlsplit(AIAPI.custom_base()).hostname or AIAPI.custom_base())
+
+    # Prílohy: (cesta, druh, obsah) – druh text / image / pdf / skipped (obsah = dôvod)
+
+    @staticmethod
+    def image_data(path: str) -> bytes | None:
+        """Obrázok zmenšený na najviac 1568 px ako JPEG (aj HEIC, ak ho systém vie prečítať)."""
+        from PySide6.QtCore import QBuffer, QByteArray, QIODevice
+        try:
+            image = read_image(path)
+        except RuntimeError:
+            return None
+        if max(image.width(), image.height()) > AIAPI.IMAGE_SIDE:
+            image = image.scaled(AIAPI.IMAGE_SIDE, AIAPI.IMAGE_SIDE, Qt.AspectRatioMode.KeepAspectRatio,
+                                 Qt.TransformationMode.SmoothTransformation)
+        data = QByteArray()
+        buffer = QBuffer(data)
+        buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+        ok = image.convertToFormat(image.Format.Format_RGB32).save(buffer, "JPEG", 85)
+        buffer.close()
+        return bytes(data.data()) if ok else None
+
+    @staticmethod
+    def attachments(paths: list[str], provider: str) -> list[tuple[str, str, object]]:
+        result, total = [], 0
+        for path in paths:
+            ext = os.path.splitext(path)[1].lower()
+            if not os.path.isfile(path):
+                item = (path, "skipped", T("nie je súbor"))
+            elif is_image(path):
+                data = AIAPI.image_data(path)
+                item = (path, "image", data) if data else (path, "skipped", T("obrázok sa nedá prečítať"))
+            elif ext == ".pdf":
+                size = os.path.getsize(path)
+                if provider == "custom":
+                    item = (path, "skipped", T("PDF tento server nečíta"))
+                elif size > AIAPI.PDF_LIMIT:
+                    item = (path, "skipped", T("PDF je väčšie ako 20 MB"))
+                else:
+                    try:
+                        with open(path, "rb") as handle:
+                            item = (path, "pdf", handle.read())
+                    except OSError:
+                        item = (path, "skipped", T("nedá sa prečítať"))
+            else:
+                text = AI.text_of(path)
+                item = (path, "text", text) if text is not None else (path, "skipped", T("tento typ súboru AI neprečíta"))
+            size = AIAPI.size_of(item)
+            if item[1] != "skipped" and total + size > AIAPI.TOTAL_LIMIT:
+                item = (path, "skipped", T("spolu viac ako 30 MB"))
+                size = 0
+            total += size
+            result.append(item)
+        return result
+
+    @staticmethod
+    def size_of(item) -> int:
+        kind, content = item[1], item[2]
+        if kind == "text":
+            return len(content.encode("utf-8"))
+        return len(content) if kind in ("image", "pdf") else 0
+
+    @staticmethod
+    def summary(items: list, provider: str) -> str:
+        sent = [i for i in items if i[1] != "skipped"]
+        host = AIAPI.endpoint_host(provider)
+        text = (T("Odošle sa len otázka do %s.") % host) if not sent else \
+            T("Odošle sa otázka a %s súb. (%s) do %s.") % (len(sent), human_size(sum(AIAPI.size_of(i) for i in sent)), host)
+        skipped = [f"{os.path.basename(i[0])} ({i[2]})" for i in items if i[1] == "skipped"]
+        if skipped:
+            text += " " + T("Neodošle sa: %s") % (", ".join(skipped[:3]) + (" …" if len(skipped) > 3 else ""))
+        return text
+
+    # Požiadavka
+
+    @staticmethod
+    def claude_structured(model: str) -> bool:
+        return model.startswith(("claude-opus-5", "claude-sonnet-5", "claude-haiku-5", "claude-fable-5", "claude-opus-4-8", "claude-haiku-4-5"))
+
+    @staticmethod
+    def claude_fallbacks(model: str) -> bool:
+        return model.startswith(("claude-opus-5", "claude-sonnet-5-5", "claude-fable-5"))
+
+    @staticmethod
+    def request(provider: str, model: str, key: str | None, system: str, prompt: str, items: list,
+                schema: dict | None = None) -> tuple[str, dict, dict]:
+        """(adresa, hlavičky, telo) – bez odosielania, kvôli testom."""
+        sent = [i for i in items if i[1] != "skipped"]
+        b64 = lambda data: base64.b64encode(data).decode("ascii")  # noqa: E731
+        headers = {"Content-Type": "application/json"}
+        if provider == "anthropic":
+            url = "https://api.anthropic.com/v1/messages"
+            headers.update({"x-api-key": key or "", "anthropic-version": "2023-06-01"})
+            content = []
+            for path, kind, data in sent:
+                name = os.path.basename(path)
+                if kind == "text":
+                    content.append({"type": "text", "text": f"--- {name} ---\n{data}"})
+                elif kind == "image":
+                    content += [{"type": "text", "text": f"--- {name} ---"},
+                                {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": b64(data)}}]
+                else:
+                    content.append({"type": "document", "title": name,
+                                    "source": {"type": "base64", "media_type": "application/pdf", "data": b64(data)}})
+            content.append({"type": "text", "text": prompt})
+            body = {"model": model, "max_tokens": 16000, "system": system, "messages": [{"role": "user", "content": content}]}
+            if schema and AIAPI.claude_structured(model):
+                body["output_config"] = {"format": {"type": "json_schema", "schema": schema}}
+            if AIAPI.claude_fallbacks(model):
+                body["fallbacks"] = "default"
+                headers["anthropic-beta"] = "server-side-fallback-2026-07-01"
+        elif provider in ("openai", "custom"):
+            base = "https://api.openai.com/v1" if provider == "openai" else AIAPI.custom_base()
+            if provider == "custom" and not AIAPI.base_allowed(base):
+                raise AIAPI.Failure(T("Adresa servera musí začínať https:// (http:// len pre tento počítač alebo miestnu sieť)."))
+            url = base.rstrip("/") + "/chat/completions"
+            if key:
+                headers["Authorization"] = f"Bearer {key}"
+            content = []
+            for path, kind, data in sent:
+                name = os.path.basename(path)
+                if kind == "text":
+                    content.append({"type": "text", "text": f"--- {name} ---\n{data}"})
+                elif kind == "image":
+                    content += [{"type": "text", "text": f"--- {name} ---"},
+                                {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + b64(data)}}]
+                else:
+                    content.append({"type": "file", "file": {"filename": name, "file_data": "data:application/pdf;base64," + b64(data)}})
+            content.append({"type": "text", "text": prompt})
+            body = {"model": model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}]}
+            if schema and provider == "openai":
+                body["response_format"] = {"type": "json_schema", "json_schema": {"name": "answer", "strict": True, "schema": schema}}
+        else:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{urllib.parse.quote(model, safe='')}:generateContent"
+            headers["x-goog-api-key"] = key or ""
+            parts = []
+            for path, kind, data in sent:
+                name = os.path.basename(path)
+                if kind == "text":
+                    parts.append({"text": f"--- {name} ---\n{data}"})
+                else:
+                    parts += [{"text": f"--- {name} ---"},
+                              {"inline_data": {"mime_type": "image/jpeg" if kind == "image" else "application/pdf", "data": b64(data)}}]
+            parts.append({"text": prompt})
+            body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": [{"role": "user", "parts": parts}]}
+            if schema:
+                body["generationConfig"] = {"responseMimeType": "application/json"}
+        return url, headers, body
+
+    @staticmethod
+    def parse(provider: str, status: int, data: bytes) -> str:
+        try:
+            answer = json.loads(data.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            answer = None
+        if status != 200:
+            error = answer.get("error") if isinstance(answer, dict) else None
+            message = (error.get("message") if isinstance(error, dict) else error) or data[:300].decode("utf-8", "replace")
+            if status in (401, 403):
+                raise AIAPI.Failure(T("Kľúč nebol prijatý (%s). Skontrolujte ho v Nastaveniach → AI s kľúčom.") % status + "\n\n" + str(message))
+            if status == 404:
+                raise AIAPI.Failure(T("Model alebo adresa sa nenašli (404). Skontrolujte model v Nastaveniach.") + "\n\n" + str(message))
+            if status == 429:
+                raise AIAPI.Failure(T("Služba odmietla pre limit alebo minutý kredit (429). Skúste neskôr alebo skontrolujte účet.") + "\n\n" + str(message))
+            raise AIAPI.Failure(f"HTTP {status}: {message}")
+        if not isinstance(answer, dict):
+            raise AIAPI.Failure(T("Odpoveď servera sa nedá prečítať."))
+        truncated = False
+        if provider == "anthropic":
+            if answer.get("stop_reason") == "refusal":
+                raise AIAPI.Failure(T("AI odmietla na túto otázku odpovedať."))
+            truncated = answer.get("stop_reason") == "max_tokens"
+            text = "".join(b.get("text", "") for b in answer.get("content") or [] if isinstance(b, dict) and b.get("type") == "text")
+        elif provider in ("openai", "custom"):
+            choice = (answer.get("choices") or [{}])[0]
+            message = choice.get("message") or {}
+            if message.get("refusal"):
+                raise AIAPI.Failure(str(message["refusal"]))
+            truncated = choice.get("finish_reason") == "length"
+            text = message.get("content") or ""
+        else:
+            candidates = answer.get("candidates") or []
+            if not candidates and (answer.get("promptFeedback") or {}).get("blockReason"):
+                raise AIAPI.Failure(T("AI odmietla na túto otázku odpovedať.") + f" ({answer['promptFeedback']['blockReason']})")
+            candidate = candidates[0] if candidates else {}
+            truncated = candidate.get("finishReason") == "MAX_TOKENS"
+            text = "".join(p.get("text", "") for p in (candidate.get("content") or {}).get("parts") or []
+                           if isinstance(p, dict) and not p.get("thought"))
+        if not text:
+            raise AIAPI.Failure(T("AI vrátila prázdnu odpoveď."))
+        return text + ("\n\n" + T("(Odpoveď je skrátená – dosiahla najväčšiu dĺžku.)") if truncated else "")
+
+    class _NoRedirects(urllib.request.HTTPRedirectHandler):
+        """Presmerovania sa nenasledujú: kľúč v hlavičke by inak mohol odísť na inú adresu."""
+        def redirect_request(self, *_args, **_kwargs):
+            return None
+
+    @staticmethod
+    def _open(request: urllib.request.Request, timeout: int) -> tuple[int, bytes]:
+        opener = urllib.request.build_opener(AIAPI._NoRedirects)
+        try:
+            with opener.open(request, timeout=timeout) as response:  # noqa: S310 – adresa overená (https alebo miestna sieť)
+                return response.status, response.read(50 * 1024 * 1024)
+        except urllib.error.HTTPError as error:
+            return error.code, error.read(1024 * 1024)
+        except (OSError, ValueError) as error:
+            raise AIAPI.Failure(T("Spojenie so službou zlyhalo: %s") % (getattr(error, "reason", None) or error))
+
+    @staticmethod
+    def send(system: str, prompt: str, items: list, schema: dict | None = None, provider: str | None = None) -> str:
+        """Odošle otázku a vráti text odpovede (blokuje – volať mimo hlavného vlákna)."""
+        provider = provider or AIAPI.provider()
+        url, headers, body = AIAPI.request(provider, AIAPI.model(provider), AIAPI.key(provider), system, prompt, items, schema)
+        request = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
+        status, data = AIAPI._open(request, 600)
+        return AIAPI.parse(provider, status, data)
+
+    @staticmethod
+    def list_models(provider: str) -> list[str]:
+        key = AIAPI.key(provider) or ""
+        if provider == "anthropic":
+            request = urllib.request.Request("https://api.anthropic.com/v1/models?limit=100",
+                                             headers={"x-api-key": key, "anthropic-version": "2023-06-01"})
+        elif provider == "gemini":
+            request = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200",
+                                             headers={"x-goog-api-key": key})
+        else:
+            base = "https://api.openai.com/v1" if provider == "openai" else AIAPI.custom_base()
+            if provider == "custom" and not AIAPI.base_allowed(base):
+                raise AIAPI.Failure(T("Adresa servera musí začínať https:// (http:// len pre tento počítač alebo miestnu sieť)."))
+            request = urllib.request.Request(base.rstrip("/") + "/models", headers={"Authorization": f"Bearer {key}"} if key else {})
+        status, data = AIAPI._open(request, 30)
+        if status != 200:
+            AIAPI.parse(provider, status, data)
+        return AIAPI.model_names(provider, data)
+
+    @staticmethod
+    def model_names(provider: str, data: bytes) -> list[str]:
+        try:
+            answer = json.loads(data.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            return []
+        if provider == "gemini":
+            return [m["name"].replace("models/", "") for m in answer.get("models") or []
+                    if "generateContent" in (m.get("supportedGenerationMethods") or []) and isinstance(m.get("name"), str)]
+        names = [m["id"] for m in answer.get("data") or [] if isinstance(m, dict) and isinstance(m.get("id"), str)]
+        return names if provider == "anthropic" else sorted(names)
+
+    @staticmethod
+    def json_object(text: str) -> dict | None:
+        """JSON z odpovede, aj keď ho model obalil do ```json … ``` alebo textu."""
+        for candidate in (text, text[text.find("{"):text.rfind("}") + 1] if "{" in text else ""):
+            try:
+                value = json.loads(candidate)
+            except ValueError:
+                continue
+            if isinstance(value, dict):
+                return value
+        return None
+
+    # Premenovanie podľa obsahu
+
+    RENAME_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["names"],
+                     "properties": {"names": {"type": "array", "items": {
+                         "type": "object", "additionalProperties": False, "required": ["index", "name"],
+                         "properties": {"index": {"type": "integer"}, "name": {"type": "string"}}}}}}
+
+    @staticmethod
+    def rename_prompt(names: list[str], hint: str) -> str:
+        listing = "\n".join(f"{i}: {n}" for i, n in enumerate(names))
+        return ("Navrhni nový, výstižný názov každého súboru podľa jeho obsahu. Súbory (index: súčasný názov):\n"
+                f"{listing}\n\n"
+                "Pravidlá: názov bez prípony, najviac 80 znakov, bez znakov / \\ : * ? \" < > |, v jazyku obsahu súboru. "
+                "Súbory, ktorých obsah nevidíš, vynechaj. " + (f"Pokyny používateľa: {hint}" if hint else "") + "\n"
+                'Odpovedz len JSON v tvare {"names": [{"index": 0, "name": "nový názov"}]}.')
+
+    @staticmethod
+    def rename_results(text: str, names: list[str]) -> dict[int, str]:
+        """Nové názvy: pôvodná prípona sa zachová, zakázané znaky sa nahradia, prázdne a nezmenené sa vynechajú."""
+        items = (AIAPI.json_object(text) or {}).get("names")
+        result: dict[int, str] = {}
+        for item in items if isinstance(items, list) else []:
+            if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+                continue
+            try:
+                index = int(item.get("index"))
+            except (TypeError, ValueError):
+                continue
+            if not 0 <= index < len(names):
+                continue
+            original = names[index]
+            stem_original, ext = os.path.splitext(original)
+            hidden = original.startswith(".") and not stem_original.strip(".")
+            ext = "" if hidden else ext[1:]
+            stem = item["name"]
+            if ext and stem.lower().endswith("." + ext.lower()):
+                stem = stem[:-(len(ext) + 1)]
+            stem = re.sub(r'[/\\:*?"<>|\0\n\r\t]', " ", stem).strip(" .")[:120]
+            if not stem:
+                continue
+            name = f"{stem}.{ext}" if ext else stem
+            if name != original:
+                result[index] = name
+        return result
+
+
+class AIAnswerDialog(QDialog):
+    """Samostatné okno s odpoveďou AI: otázka, čo sa odoslalo, odpoveď; dá sa zastaviť, skopírovať a uložiť."""
+    done = Signal(bool, str)
+    open_dialogs: list = []
+
+    def __init__(self, parent: QWidget, question: str, items: list, folder: str) -> None:
+        super().__init__(parent)
+        self.folder = folder
+        self.cancelled = False
+        self.setWindowTitle(T("Odpoveď AI"))
+        self.setModal(False)
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.resize(660, 540)
+        provider = AIAPI.provider()
+        heading = QLabel(question or T("(bez otázky)"))
+        heading.setWordWrap(True)
+        font = heading.font()
+        font.setBold(True)
+        heading.setFont(font)
+        info = QLabel(f"{AIAPI.short(provider)} · {AIAPI.model(provider)} · " + AIAPI.summary(items, provider))
+        info.setWordWrap(True)
+        info.setStyleSheet("color: palette(placeholder-text)")
+        self.answer = QPlainTextEdit()
+        self.answer.setReadOnly(True)
+        self.status = QLabel()
+        self.status.setStyleSheet("color: palette(placeholder-text)")
+        self.stop_button = QPushButton(T("Zastaviť"))
+        self.stop_button.clicked.connect(self._stop)
+        self.copy_button = QPushButton(T("Kopírovať"))
+        self.copy_button.clicked.connect(lambda: QApplication.clipboard().setText(self.answer.toPlainText()))
+        self.save_button = QPushButton(T("Uložiť…"))
+        self.save_button.clicked.connect(self._save)
+        bottom = QHBoxLayout()
+        bottom.addWidget(self.status, 1)
+        for button in (self.stop_button, self.copy_button, self.save_button):
+            button.setAutoDefault(False)
+            bottom.addWidget(button)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(16, 16, 16, 16)
+        layout.addWidget(heading)
+        layout.addWidget(info)
+        layout.addWidget(self.answer, 1)
+        layout.addLayout(bottom)
+        self.done.connect(self._finished)
+
+    def start(self, system: str, prompt: str, items: list) -> None:
+        AIAnswerDialog.open_dialogs.append(self)
+        self.destroyed.connect(lambda *_: AIAnswerDialog.open_dialogs.remove(self) if self in AIAnswerDialog.open_dialogs else None)
+        self._busy(True)
+        self.status.setText(T("Čakám na odpoveď…"))
+        self.show()
+
+        def work() -> None:
+            try:
+                text, ok = AIAPI.send(system, prompt, items), True
+            except AIAPI.Failure as error:
+                text, ok = str(error), False
+            try:
+                self.done.emit(ok, text)
+            except RuntimeError:
+                pass  # okno je už zavreté
+        threading.Thread(target=work, daemon=True).start()
+
+    def _busy(self, on: bool) -> None:
+        self.stop_button.setVisible(on)
+        self.copy_button.setEnabled(not on)
+        self.save_button.setEnabled(not on)
+
+    def _stop(self) -> None:
+        self.cancelled = True
+        self._busy(False)
+        self.status.setText(T("Zastavené."))
+
+    def _finished(self, ok: bool, text: str) -> None:
+        if self.cancelled:
+            return
+        self._busy(False)
+        self.answer.setPlainText(text)
+        if ok:
+            self.status.setText("")
+        else:
+            self.status.setText(T("Nepodarilo sa."))
+            self.answer.setStyleSheet("color: #e5484d")
+
+    def _save(self) -> None:
+        target, _ = QFileDialog.getSaveFileName(self, T("Uložiť…"), os.path.join(self.folder, T("Odpoveď AI") + ".md"))
+        if target:
+            try:
+                Path(target).write_text(self.answer.toPlainText(), encoding="utf-8")
+            except OSError as error:
+                self.status.setText(str(error))
+
+
+class AIAPISettingsTab(QWidget):
+    """Karta „AI s kľúčom“ v Nastaveniach: služba, kľúč, model, vyskúšanie."""
+    finished = Signal(str, bool, object)
+
+    def __init__(self) -> None:
+        super().__init__()
+
+        def note(text: str) -> QLabel:
+            label = QLabel(text)
+            label.setWordWrap(True)
+            label.setStyleSheet("color: palette(placeholder-text)")
+            return label
+
+        heading = QLabel(T("AI s vlastným kľúčom"))
+        font = heading.font()
+        font.setBold(True)
+        heading.setFont(font)
+        intro = note(T("S vlastným API kľúčom odpovedá AI priamo v appke: zhrnie či preloží označené súbory, popíše obrázky a navrhne názvy súborov podľa obsahu (Hromadné premenovanie → Navrhnúť názvy cez AI). Platíte službe podľa spotreby; kľúč je bezpečne uložený v systéme (%s). Pred každým odoslaním appka ukáže, ktoré súbory a kam pôjdu.") % self.store())
+        self.enable_box = QCheckBox(T("Zapnúť AI priamo v appke (cez API)"))
+        self.enable_box.setChecked(AIAPI.enabled())
+        self.enable_box.clicked.connect(lambda on: Prefs.set("aiApiEnabled", bool(on)))
+        self.provider_box = QComboBox()
+        for name in AIAPI.PROVIDERS:
+            self.provider_box.addItem(AIAPI.title(name), name)
+        self.provider_box.setCurrentIndex(max(0, self.provider_box.findData(AIAPI.provider())))
+        self.provider_box.activated.connect(self._provider_chosen)
+        self.base = QLineEdit(AIAPI.custom_base())
+        self.base.setPlaceholderText("http://localhost:11434/v1")
+        self.base.textChanged.connect(lambda text: Prefs.set("aiApiBaseURL", text.strip()))
+        self.base_label = QLabel(T("Adresa:"))
+        self.key_field = QLineEdit()
+        self.key_field.setEchoMode(QLineEdit.EchoMode.Password)
+        self.key_field.setPlaceholderText(T("vložte kľúč"))
+        save = QPushButton(T("Uložiť"))
+        save.clicked.connect(self._save_key)
+        delete = QPushButton(T("Odstrániť"))
+        delete.clicked.connect(self._delete_key)
+        key_row = QHBoxLayout()
+        key_row.addWidget(self.key_field, 1)
+        key_row.addWidget(save)
+        key_row.addWidget(delete)
+        self.key_status = QLabel()
+        self.key_link = QLabel()
+        self.key_link.setTextFormat(Qt.TextFormat.RichText)
+        self.key_link.setTextInteractionFlags(Qt.TextInteractionFlag.LinksAccessibleByMouse)
+        self.key_link.linkActivated.connect(open_external)
+        status_row = QHBoxLayout()
+        status_row.addWidget(self.key_status)
+        status_row.addWidget(self.key_link)
+        status_row.addStretch(1)
+        self.model_box = QComboBox()
+        self.model_box.setEditable(True)
+        self.model_box.setMinimumWidth(240)
+        self.model_box.currentTextChanged.connect(lambda text: Prefs.set(f"aiApiModel.{self.chosen()}", text.strip()))
+        load = QPushButton(T("Načítať zoznam"))
+        load.clicked.connect(self._load_models)
+        model_row = QHBoxLayout()
+        model_row.addWidget(self.model_box, 1)
+        model_row.addWidget(load)
+        test = QPushButton(T("Vyskúšať"))
+        test.clicked.connect(self._test)
+        test_row = QHBoxLayout()
+        test_row.addWidget(test)
+        test_row.addStretch(1)
+        self.status = QLabel()
+        self.status.setWordWrap(True)
+        form = QFormLayout()
+        form.addRow(T("Služba:"), self.provider_box)
+        form.addRow(self.base_label, self.base)
+        form.addRow(T("Kľúč:"), key_row)
+        form.addRow("", status_row)
+        form.addRow(T("Model:"), model_row)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(18, 16, 18, 16)
+        layout.setSpacing(9)
+        layout.addWidget(heading)
+        layout.addWidget(intro)
+        layout.addWidget(self.enable_box)
+        layout.addLayout(form)
+        layout.addLayout(test_row)
+        layout.addWidget(self.status)
+        layout.addWidget(note(T("Súbory sa posielajú len vtedy, keď kliknete na Odoslať, a len na adresu zvolenej služby. Vlastný server (napr. Ollama na tomto počítači) nechá súbory doma. Citlivé a firemné súbory posielajte len tam, kde to smiete.")))
+        layout.addStretch(1)
+        self.finished.connect(self._finished)
+        self.refresh()
+
+    def chosen(self) -> str:
+        return self.provider_box.currentData() or "anthropic"
+
+    @staticmethod
+    def store() -> str:
+        return T("Správca poverení Windowsu") if ON_WINDOWS else T("peňaženka systému cez secret-tool")
+
+    def refresh(self) -> None:
+        provider = self.chosen()
+        custom = provider == "custom"
+        self.base.setVisible(custom)
+        self.base_label.setVisible(custom)
+        self.model_box.blockSignals(True)
+        self.model_box.clear()
+        if AIAPI.DEFAULT_MODELS.get(provider):
+            self.model_box.addItem(AIAPI.DEFAULT_MODELS[provider])
+        self.model_box.setCurrentText(AIAPI.model(provider))
+        self.model_box.blockSignals(False)
+        self.key_field.clear()
+        if AIAPI.key(provider) is not None:
+            self.key_status.setText(T("✓ Kľúč je uložený (%s).") % self.store())
+            self.key_status.setStyleSheet("color: #2e9d4a")
+        else:
+            self.key_status.setText(T("Kľúč zatiaľ nie je uložený.") if AIAPI.needs_key(provider) else T("Kľúč netreba (len ak ho server vyžaduje)."))
+            self.key_status.setStyleSheet("color: #c77700" if AIAPI.needs_key(provider) else "color: palette(placeholder-text)")
+        link = T("Stiahnuť Ollama") if custom else T("Kde získať kľúč")
+        self.key_link.setText(f'<a href="{AIAPI.KEY_PAGES[provider]}">{html.escape(link)}</a>')
+        self._status(T("Ollama: nainštalujte ju, stiahnite model (napr. ollama pull gemma3) a kliknite Načítať zoznam. Obrázky čítajú len modely, ktoré vedia pozerať (vision).") if custom else "")
+
+    def _status(self, text: str, color: str = "palette(placeholder-text)") -> None:
+        self.status.setText(text)
+        self.status.setStyleSheet(f"color: {color}")
+
+    def _provider_chosen(self, _index: int) -> None:
+        Prefs.set("aiApiProvider", self.chosen())
+        self.refresh()
+
+    def _save_key(self) -> None:
+        key = self.key_field.text().strip()
+        if not key:
+            return
+        if not Secrets.available():
+            self._status(T("Kľúč sa nepodarilo uložiť – chýba secret-tool (sudo apt install libsecret-tools)."), "#e5484d")
+            return
+        if Secrets.set(AIAPI.key_account(self.chosen()), key):
+            if not AIAPI.enabled():
+                Prefs.set("aiApiEnabled", True)
+                self.enable_box.setChecked(True)
+            self.refresh()
+        else:
+            self._status(T("Kľúč sa nepodarilo uložiť (%s).") % self.store(), "#e5484d")
+
+    def _delete_key(self) -> None:
+        Secrets.delete(AIAPI.key_account(self.chosen()))
+        self.refresh()
+
+    def _run(self, kind: str, job) -> None:
+        def work() -> None:
+            try:
+                result, ok = job(), True
+            except AIAPI.Failure as error:
+                result, ok = str(error), False
+            try:
+                self.finished.emit(kind, ok, result)
+            except RuntimeError:
+                pass
+        threading.Thread(target=work, daemon=True).start()
+
+    def _load_models(self) -> None:
+        provider = self.chosen()
+        self._status(T("Načítavam…"))
+        self._run("models:" + provider, lambda: AIAPI.list_models(provider))
+
+    def _test(self) -> None:
+        provider = self.chosen()
+        Prefs.set(f"aiApiModel.{provider}", self.model_box.currentText().strip())
+        if not AIAPI.model(provider):
+            self._status(T("Najprv vyberte model."))
+            return
+        self._status(T("Pýtam sa %s…") % AIAPI.short(provider))
+        self._run("test:" + provider, lambda: AIAPI.send("You are a connection test.", "Reply with the single word OK.", [], provider=provider))
+
+    def _finished(self, kind: str, ok: bool, result) -> None:
+        action, provider = kind.split(":", 1)
+        if provider != self.chosen():
+            return
+        if not ok:
+            self._status(result, "#e5484d")
+        elif action == "test":
+            self._status(T("✓ Funguje. Odpoveď: %s") % str(result)[:80], "#2e9d4a")
+        else:
+            current = self.model_box.currentText()
+            self.model_box.blockSignals(True)
+            self.model_box.clear()
+            self.model_box.addItems(result)
+            self.model_box.setCurrentText(current or (result[0] if result else ""))
+            self.model_box.blockSignals(False)
+            if not current and result:
+                Prefs.set(f"aiApiModel.{provider}", result[0])
+            self._status(T("Modelov: %s. Vyberte jeden zo zoznamu.") % len(result) if result else T("Služba nevrátila žiadne modely."))
 
 
 class FileDiff:
@@ -8955,7 +9895,11 @@ class SettingsDialog(QDialog):
         self.tabs.addTab(general, T("Všeobecné"))
         self.ai_tab = AISettingsTab()
         self.tabs.addTab(self.ai_tab, "AI")
-        if tab == "ai":
+        self.ai_api_tab = AIAPISettingsTab()
+        self.tabs.addTab(self.ai_api_tab, T("AI s kľúčom"))
+        if tab == "aiapi" or (tab == "ai" and AIAPI.enabled()):
+            self.tabs.setCurrentWidget(self.ai_api_tab)
+        elif tab == "ai":
             self.tabs.setCurrentWidget(self.ai_tab)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(10, 10, 10, 10)
@@ -9627,6 +10571,8 @@ class MainWindow(QMainWindow):
         dialog = MultiRenameDialog(self, pane.path, names, [e.name for e in pane.model.all_entries])
         self.rename_dialog = dialog
         if dialog.exec() != QDialog.DialogCode.Accepted:
+            if dialog.wants_api_settings:
+                self.open_settings("aiapi")
             return
         pane.navigate(pane.path, set(dialog.results), remember=False)
         if self.passive.plain:
@@ -9786,6 +10732,8 @@ class MainWindow(QMainWindow):
         dialog.exec()
         if dialog.wants_settings:
             self.open_settings("ai")
+        elif dialog.wants_api_settings:
+            self.open_settings("aiapi")
 
     def open_ai_agent(self) -> None:
         """Claude Code (alebo Gemini CLI, Codex) v termináli v priečinku aktívneho panela."""

@@ -204,6 +204,8 @@ pozastaviť, zrušiť, zmeniť jej limit rýchlosti alebo otvoriť okno Terminá
 - **Jazyky**: slovenčina, angličtina, francúzština, španielčina, čeština a poľština (posledné štyri preložila AI).
 - **AI** (`⌥⌘J`): označené súbory do Claude, ChatGPT alebo Gemini s hotovou či vlastnou otázkou (bez kľúča,
   appka nič neodosiela sama) a AI agent (Claude Code, Gemini CLI, Codex) v Termináli v priečinku; Nastavenia → AI.
+  S vlastným API kľúčom (Claude, OpenAI, Gemini) alebo vlastným serverom (Ollama, LM Studio) odpovedá AI priamo
+  v appke a navrhne názvy súborov podľa obsahu v Hromadnom premenovaní; predvolene vypnuté, Nastavenia → AI s kľúčom.
 - **TFTP** (Nástroje): odoslať firmvér či konfiguráciu do switcha, routera a pod. alebo stiahnuť súbor z neho.
 - **Dátum a atribúty** (`⌥⌘A`): dátum zmeny (aj podľa EXIF fotky), len na čítanie, skrytý, spustiteľný – hromadne.
 - **Hľadať duplicity** (`⌥⇧⌘F`): súbory s rovnakým obsahom (SHA-256), označenie kópií a presun do koša.
@@ -237,6 +239,12 @@ pozastaviť, zrušiť, zmeniť jej limit rýchlosti alebo otvoriť okno Terminá
   proces je jej vlastný potomok, takže kľúč odpozorovaný z iného procesu je nanič.
   V Nastaveniach sa dá navyše zapnúť **Touch ID alebo heslo k Macu** pred každým použitím
   uloženého hesla. Najbezpečnejšie prihlásenie je aj tak kľúč SSH namiesto hesla.
+- **API kľúče pre AI** (Nastavenia → AI s kľúčom) sú v Kľúčenke (Linux: peňaženka systému cez
+  `secret-tool`, Windows: Správca poverení), nikdy v súbore nastavení. Súbory idú do služby AI až po
+  kliknutí na Odoslať a okno vopred ukáže, ktoré a kam. Vlastný server AI musí byť `https://`; obyčajné
+  `http://` je povolené len pre tento počítač a súkromné adresy miestnej siete, takže kľúč ani súbory
+  nejdú internetom nešifrovane. Názvy navrhnuté AI sa len ukážu v tabuľke Hromadného premenovania
+  a prejdú jej bežnými kontrolami (žiadna lomka, žiadna zhoda s existujúcim názvom).
 - **Kľúč servera** sa overuje ako pri bežnom ssh; pri neznámom serveri sa appka opýta.
 - **Názov servera musí byť bežný názov**: písmená, číslice, bodky, pomlčky, prípadne
   `user@`. Adresu začínajúcu pomlčkou appka odmietne všade (pole s cestou, okno Pripojiť,
@@ -478,8 +486,10 @@ založí issue. Oprava sa k používateľom Windowsu dostane s ďalším vydaní
 Nástroje, ktoré appka len spúšťa, ak sú nainštalované (Homebrew rsync, 7-Zip, LibreOffice, heif-convert,
 pdfunite, nástroje na porovnávanie súborov ako VS Code, Meld, KDiff3 či WinMerge, AI agenti Claude Code,
 Gemini CLI a Codex), v appke nie sú a platia pre ne ich vlastné licencie; zoznam s účelom každého je
-v **Pomocník → Pomocné nástroje**. Funkcie AI len otvárajú stránky služieb Claude, ChatGPT a Gemini
-a kontrola súčtov len stránku VirusTotal – appka do nich nič sama neposiela a nepoužíva ich API.
+v **Pomocník → Pomocné nástroje**. Funkcie AI bez kľúča len otvárajú stránky služieb Claude, ChatGPT a Gemini
+a kontrola súčtov len stránku VirusTotal – appka do nich nič sama neposiela. API služieb Anthropic, OpenAI
+a Google appka volá len vtedy, keď v Nastaveniach → AI s kľúčom zadáte vlastný kľúč, a len po kliknutí na
+Odoslať; platia pre to podmienky danej služby.
 Claude, ChatGPT, Gemini, VirusTotal a ďalšie názvy sú ochranné známky svojich vlastníkov; Rsync Commander
 s nimi nie je nijako spojený.
 

@@ -378,6 +378,47 @@ if CommandLine.arguments.contains("--tools-selftest") {
     check([AI.inlineText([textFile.path]) ?? "nil", AI.inlineText([textFile.path, binFile.path]) ?? "nil",
            AI.compose("Zhrň", inline: "X"), AI.compose("", inline: nil)],
           ["--- \(textFile.lastPathComponent) ---\nobsah súboru", "nil", "Zhrň\n\nX", ""], "AI: obsah textových súborov")
+    // AI cez API: telo požiadavky pre každú službu, chyby, návrhy názvov, povolené adresy vlastného servera.
+    let apiFiles = AIAPI.attachments([textFile.path, binFile.path], provider: .anthropic)
+    check(apiFiles.map { $0.sent ? "ano" : "nie" }, ["ano", "nie"], "AI API: čo sa odošle")
+    func body(_ request: URLRequest?) -> [String: Any] {
+        (request?.httpBody).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+    }
+    let claudeRequest = try? AIAPI.request(provider: .anthropic, model: "claude-opus-5-5", key: "k", system: "S", prompt: "Q",
+                                           attachments: apiFiles, schema: AIAPI.renameSchema)
+    let claudeBody = body(claudeRequest)
+    let claudeContent = ((claudeBody["messages"] as? [[String: Any]])?.first?["content"] as? [[String: Any]]) ?? []
+    check([claudeRequest?.url?.absoluteString ?? "-", claudeRequest?.value(forHTTPHeaderField: "x-api-key") ?? "-",
+           claudeRequest?.value(forHTTPHeaderField: "anthropic-beta") ?? "-", claudeBody["fallbacks"] as? String ?? "-",
+           "\(claudeContent.count)", claudeContent.last?["text"] as? String ?? "-",
+           ((claudeBody["output_config"] as? [String: Any])?["format"] as? [String: Any])?["type"] as? String ?? "-"],
+          ["https://api.anthropic.com/v1/messages", "k", "server-side-fallback-2026-07-01", "default", "2", "Q", "json_schema"],
+          "AI API: požiadavka pre Claude")
+    let haikuBody = body(try? AIAPI.request(provider: .anthropic, model: "claude-haiku-4-5", key: "k", system: "S", prompt: "Q", attachments: []))
+    check([haikuBody["fallbacks"] == nil ? "bez" : "s", haikuBody["output_config"] == nil ? "bez" : "s"], ["bez", "bez"],
+          "AI API: starší model bez fallbacks")
+    let openAIRequest = try? AIAPI.request(provider: .openai, model: "m", key: "k", system: "S", prompt: "Q", attachments: apiFiles)
+    let geminiRequest = try? AIAPI.request(provider: .gemini, model: "gemini-x", key: "g", system: "S", prompt: "Q", attachments: apiFiles)
+    check([openAIRequest?.url?.absoluteString ?? "-", openAIRequest?.value(forHTTPHeaderField: "Authorization") ?? "-",
+           geminiRequest?.url?.absoluteString ?? "-", geminiRequest?.value(forHTTPHeaderField: "x-goog-api-key") ?? "-"],
+          ["https://api.openai.com/v1/chat/completions", "Bearer k",
+           "https://generativelanguage.googleapis.com/v1beta/models/gemini-x:generateContent", "g"], "AI API: OpenAI a Gemini")
+    check(["https://x.example/v1", "http://localhost:11434/v1", "http://192.168.1.5:11434", "http://10.0.0.2", "http://example.com/v1",
+           "http://172.40.0.1", "ftp://localhost"].map { AIAPI.baseAllowed($0) ? "ano" : "nie" },
+          ["ano", "ano", "ano", "ano", "nie", "nie", "nie"], "AI API: adresa vlastného servera")
+    func parsed(_ provider: AIAPI.Provider, _ status: Int, _ json: String) -> String {
+        do { return try AIAPI.parse(provider: provider, status: status, data: Data(json.utf8)) } catch { return "chyba" }
+    }
+    check([parsed(.anthropic, 200, #"{"content":[{"type":"thinking","thinking":""},{"type":"text","text":"Ahoj"}],"stop_reason":"end_turn"}"#),
+           parsed(.anthropic, 200, #"{"content":[],"stop_reason":"refusal"}"#),
+           parsed(.openai, 200, #"{"choices":[{"message":{"content":"OK"},"finish_reason":"stop"}]}"#),
+           parsed(.gemini, 200, #"{"candidates":[{"content":{"parts":[{"text":"x","thought":true},{"text":"G"}]}}]}"#),
+           parsed(.openai, 401, #"{"error":{"message":"bad key"}}"#)],
+          ["Ahoj", "chyba", "OK", "G", "chyba"], "AI API: čítanie odpovede")
+    let aiRenamed = AIAPI.renameResults("```json\n{\"names\":[{\"index\":0,\"name\":\"Faktúra 2026-03.pdf\"},{\"index\":1,\"name\":\"a/b: c\"},{\"index\":2,\"name\":\"rovnaký\"},{\"index\":9,\"name\":\"x\"}]}\n```",
+                                        names: ["scan1.pdf", "IMG_1.JPG", "rovnaký"])
+    check([aiRenamed[0] ?? "-", aiRenamed[1] ?? "-", aiRenamed[2] ?? "-", "\(aiRenamed.count)"],
+          ["Faktúra 2026-03.pdf", "a b  c.JPG", "-", "2"], "AI API: návrhy názvov")
     try? FileManager.default.removeItem(at: textFile)
     try? FileManager.default.removeItem(at: binFile)
     let diffDir = FileManager.default.temporaryDirectory.appendingPathComponent("rsc-selftest-\(Platform.pid)-diff")
@@ -562,6 +603,60 @@ if CommandLine.arguments.contains("--shell-list-selftest") {
     print(failed == 0 ? "all passed" : "\(failed) failed")
     exit(failed == 0 ? 0 : 1)
 }
+
+// AI cez API proti skúšobnému serveru (scripts/testing/fake_ai_server.py): --ai-api-selftest <adresa>
+#if canImport(AppKit)
+if let flag = CommandLine.arguments.firstIndex(of: "--ai-api-selftest"), flag + 1 < CommandLine.arguments.count {
+    let base = CommandLine.arguments[flag + 1]
+    let keys = ["aiApiBaseURL", "aiApiProvider", "aiApiModel.custom", "aiApiEnabled"]
+    AIAPI.customBase = base + "/v1"
+    AIAPI.provider = .custom
+    AIAPI.setModel("a-model", for: .custom)
+    var failed = 0
+    func expect(_ ok: Bool, _ what: String) {
+        if !ok { failed += 1 }
+        print(ok ? "ok  " : "FAIL", what)
+    }
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("rsc-ai-\(Platform.pid).txt")
+    try? Data("obsah súboru".utf8).write(to: file)
+    func wait(_ body: (@escaping () -> Void) -> Void) {
+        var done = false
+        body { done = true }
+        while !done { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+    }
+    wait { finish in
+        AIAPI.listModels(provider: .custom) { result in
+            expect((try? result.get()) == ["a-model", "b-model"], "zoznam modelov \(result)")
+            finish()
+        }
+    }
+    wait { finish in
+        AIAPI.send(system: "S", prompt: "Zhrň", attachments: AIAPI.attachments([file.path], provider: .custom)) { result in
+            expect((try? result.get()) == "Odpoveď zo servera", "odpoveď \(result)")
+            finish()
+        }
+    }
+    AIAPI.customBase = base + "/redir"
+    wait { finish in
+        AIAPI.listModels(provider: .custom) { result in
+            if case .failure(let error) = result { expect(error.localizedDescription.hasPrefix("HTTP 302"), "presmerovanie sa nenasleduje: \(error.localizedDescription)") }
+            else { expect(false, "presmerovanie sa nenasleduje") }
+            finish()
+        }
+    }
+    AIAPI.customBase = "http://example.com/v1"
+    wait { finish in
+        AIAPI.send(system: "S", prompt: "x", attachments: []) { result in
+            if case .failure = result { expect(true, "http mimo miestnej siete odmietnuté") } else { expect(false, "http mimo miestnej siete odmietnuté") }
+            finish()
+        }
+    }
+    try? FileManager.default.removeItem(at: file)
+    keys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
+    print(failed == 0 ? "all passed" : "\(failed) failed")
+    exit(failed == 0 ? 0 : 1)
+}
+#endif
 
 // Porovnanie čísel verzií pre kontrolu aktualizácií: --update-selftest
 if CommandLine.arguments.contains("--update-selftest") {
