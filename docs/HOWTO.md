@@ -363,6 +363,9 @@ closes it. With several files selected you can page through them in the preview.
 **Open in the default app:** double-click the file, or press `Enter` or `⌘O`. With several
 files selected, all of them open (at most 20 at once).
 
+**Open in another app:** right-click → *Open With* lists the apps that know the file type (the
+default one first) and *Other Application…*. On Windows it opens the system's "Open with" window.
+
 **Show in Finder:** right-click → *Show in Finder*.
 
 All three are also in the right-click menu.

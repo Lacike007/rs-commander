@@ -491,6 +491,9 @@ EN = {
     "Zbaliť do %s": "Compress to %s", "Zbaliť do %s (%d)": "Compress to %s (%d)", "Archív": "Archive",
     "Archív %s sa nepodarilo vytvoriť.": "The %s archive could not be created.",
     "balenie do 7z": "packing into 7z",
+    "Otvoriť pomocou": "Open With", "Otvoriť pomocou…": "Open With…", "%s (predvolená)": "%s (default)",
+    "Vyberte aplikáciu, v ktorej sa majú súbory otvoriť": "Choose the application to open the files with",
+    "Nedá sa otvoriť: %s": "Cannot open: %s",
     "Kľúč servera sa nezhoduje s tým, ktorý si ssh zapamätalo. Ak ste server nepreinštalovali ani nemenili, môže ísť o podvrhnutý server – nepripájajte sa, kým to neoveríte.":
         "The server's key does not match the one ssh remembered. If you have not reinstalled or changed the server, it may be an impostor – do not connect until you have checked.",
     "Server neodpovedá – vypršal čas na spojenie. Skontrolujte, či je zapnutý a dostupný v tejto sieti (alebo cez VPN) a či sedí adresa a port.":
@@ -3135,6 +3138,33 @@ class Pane(QWidget):
             return
         self.transferRequested.emit(sources, self.path, move)
 
+    def add_open_with(self, menu: QMenu, paths: list[str]) -> None:
+        """„Otvoriť pomocou“: na Linuxe aplikácie pre typ súboru (predvolená navrchu) a „Iná aplikácia…“,
+        na Windowse okno systému so zoznamom aplikácií."""
+        if ON_WINDOWS:
+            if len(paths) == 1:
+                menu.addAction(T("Otvoriť pomocou…")).triggered.connect(lambda _=False: windows_open_as(paths[0]))
+            return
+        submenu = menu.addMenu(T("Otvoriť pomocou"))
+        apps, default = open_with_apps(paths)
+        for app in apps:
+            title = T("%s (predvolená)") % app["title"] if app["id"] == default else app["title"]
+            action = submenu.addAction(QIcon.fromTheme(app.get("Icon", "")), title)
+            action.triggered.connect(lambda _=False, a=app: open_with(a, paths))
+            if app["id"] == default and len(apps) > 1:
+                submenu.addSeparator()
+        if apps:
+            submenu.addSeparator()
+        submenu.addAction(T("Iná aplikácia…")).triggered.connect(lambda _=False: self.open_with_other(paths))
+
+    def open_with_other(self, paths: list[str]) -> None:
+        program, _ = QFileDialog.getOpenFileName(self, T("Vyberte aplikáciu, v ktorej sa majú súbory otvoriť"), "/usr/bin")
+        if program:
+            try:
+                open_with(program, paths)
+            except OSError as error:
+                QMessageBox.warning(self, T("Nedá sa otvoriť: %s") % os.path.basename(program), str(error))
+
     # Veľkosť priečinkov
 
     sizesReady = Signal(int, dict, str)
@@ -3307,7 +3337,7 @@ class Pane(QWidget):
         elif self.remote:
             self.command.emit("edit")
         else:
-            QDesktopServices.openUrl(QUrl.fromLocalFile(entry.path))
+            open_external(entry.path)
 
     # Klávesnica
 
@@ -3461,6 +3491,9 @@ class Pane(QWidget):
         rows = self.selected_entries()
         single_folder = len(rows) == 1 and rows[0].is_dir
         entry(T("Otvoriť"), self.open_current, enabled=not self.remote or single_folder)
+        openable = [e.path for e in rows if not e.is_dir][:20]
+        if self.plain and openable:
+            self.add_open_with(menu, openable)
         if self.archive:
             entry(T("Archív je len na čítanie – položky skopírujete von cez F5"))
             menu.exec(self.table.viewport().mapToGlobal(position))
@@ -3528,7 +3561,107 @@ def open_in_editor(paths: list[str]) -> None:
             subprocess.Popen([*shlex.split(candidate), *paths], start_new_session=True)
             return
     for path in paths:
-        QDesktopServices.openUrl(QUrl.fromLocalFile(path))
+        open_external(path)
+
+
+def open_external(target: str) -> None:
+    """Otvorí súbor, priečinok alebo adresu v predvolenej aplikácii systému, bez pýtania.
+    Na Linuxe cez xdg-open (KDE: kde-open, GNOME: gio), nie cez QDesktopServices: Qt tam ide cez portál
+    OpenURI, ktorý sa pri každom otvorení pýta, čím súbor otvoriť."""
+    if not ON_WINDOWS and sys.platform != "darwin":
+        for tool in (["xdg-open"], ["gio", "open"]):
+            if shutil.which(tool[0]):
+                try:
+                    subprocess.Popen([*tool, target], start_new_session=True, stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    return
+                except OSError:
+                    continue
+    QDesktopServices.openUrl(QUrl(target) if re.match(r"^[a-z][a-z0-9+.-]*://", target) else QUrl.fromLocalFile(target))
+
+
+def desktop_entry(name: str) -> dict | None:
+    """Názov, ikona a cesta aplikácie z jej súboru .desktop (hľadá sa v XDG priečinkoch ako to robí systém)."""
+    dirs = [os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")]
+    dirs += (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
+    dirs += ["/var/lib/flatpak/exports/share", os.path.expanduser("~/.local/share/flatpak/exports/share"), "/var/lib/snapd/desktop"]
+    for base in dirs:
+        # „kde-org.kde.kate.desktop“ môže byť aj v podpriečinku „kde/org.kde.kate.desktop“
+        for candidate in (os.path.join(base, "applications", name), os.path.join(base, "applications", *name.split("-", 1))):
+            if os.path.isfile(candidate):
+                values: dict = {"path": candidate}
+                language = QLocale().name()  # napr. sk_SK
+                try:
+                    with open(candidate, encoding="utf-8", errors="replace") as handle:
+                        section = ""
+                        for line in handle:
+                            line = line.strip()
+                            if line.startswith("["):
+                                section = line
+                                continue
+                            if section != "[Desktop Entry]" or "=" not in line:
+                                continue
+                            key, value = line.split("=", 1)
+                            if key in ("Name", f"Name[{language.split('_')[0]}]", f"Name[{language}]", "Icon", "NoDisplay", "Hidden"):
+                                values[key] = value
+                except OSError:
+                    return None
+                values["title"] = values.get(f"Name[{language}]") or values.get(f"Name[{language.split('_')[0]}]") or values.get("Name") or name
+                return values
+    return None
+
+
+def open_with_apps(paths: list[str]) -> tuple[list[dict], str]:
+    """Aplikácie, ktoré vedia otvoriť všetky dané súbory (podľa typu MIME), a meno predvolenej (.desktop)."""
+    if ON_WINDOWS or not shutil.which("gio"):
+        return [], ""
+    common: list[str] | None = None
+    default = ""
+    for path in paths:
+        mime = QMimeDatabase().mimeTypeForFile(path).name()
+        try:
+            text = subprocess.run(["gio", "mime", mime], capture_output=True, text=True, timeout=5).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            return [], ""
+        names, collecting = [], False
+        for line in text.splitlines():
+            if line.startswith("Registered applications"):
+                collecting = True
+            elif not line.startswith("\t"):
+                collecting = False
+            elif collecting:
+                names.append(line.strip())
+        if not default:
+            try:
+                default = subprocess.run(["xdg-mime", "query", "default", mime], capture_output=True, text=True,
+                                         timeout=5).stdout.strip() if shutil.which("xdg-mime") else ""
+            except (OSError, subprocess.TimeoutExpired):
+                default = ""
+            if not default:
+                match = re.search(r"Default application for .*?: (\S+)", text)
+                default = match.group(1) if match else ""
+        common = names if common is None else [n for n in common if n in names]
+    apps = []
+    for name in ([default] if default and default in (common or []) else []) + [n for n in common or [] if n != default]:
+        entry = desktop_entry(name)
+        if entry and entry.get("Hidden") != "true" and not any(a["title"] == entry["title"] for a in apps):
+            apps.append({**entry, "id": name})
+    return apps[:25], default
+
+
+def open_with(app: dict | str, paths: list[str]) -> None:
+    """Otvorí súbory vybranou aplikáciou: .desktop cez gio launch, inak priamo spustiteľný súbor."""
+    if isinstance(app, dict):
+        subprocess.Popen(["gio", "launch", app["path"], *paths], start_new_session=True, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        subprocess.Popen([app, *paths], start_new_session=True, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **NO_WINDOW)
+
+
+def windows_open_as(path: str) -> None:
+    """Okno Windowsu „Otvoriť pomocou“ so zoznamom aplikácií."""
+    subprocess.Popen(["rundll32.exe", "shell32.dll,OpenAs_RunDLL", path])
 
 
 def windows_recycle_bin_count() -> int:
@@ -3567,7 +3700,7 @@ def reveal_in_file_manager(paths: list[str]) -> None:
         if len(paths) == 1:
             subprocess.Popen(["explorer", "/select,", os.path.normpath(paths[0])])  # noqa: S603, S607
         else:
-            QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(paths[0])))
+            open_external(os.path.dirname(paths[0]))
         return
     urls = [QUrl.fromLocalFile(p).toString() for p in paths]
     try:
@@ -3580,7 +3713,7 @@ def reveal_in_file_manager(paths: list[str]) -> None:
             return
     except (OSError, subprocess.TimeoutExpired):
         pass
-    QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(paths[0])))
+    open_external(os.path.dirname(paths[0]))
 
 
 # MARK: - Obľúbené -----------------------------------------------------------------------------------
@@ -4642,7 +4775,7 @@ class TransfersWindow(QDialog):
         clear = QPushButton(T("Vymazať dokončené zo zoznamu"))
         clear.clicked.connect(transfers.clear_finished)
         logs = QPushButton(T("Otvoriť priečinok s logmi"))
-        logs.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(LOGS_FOLDER))))
+        logs.clicked.connect(lambda: open_external(str(LOGS_FOLDER)))
         for button in (clear, logs):
             button.setAutoDefault(False)
         buttons = QHBoxLayout()
@@ -4766,11 +4899,11 @@ def fill_job_menu(menu: QMenu, transfers: "Transfers", job: "Job") -> None:
             custom.setChecked(True)
             custom.setEnabled(False)
         menu.addSeparator()
-    log = menu.addAction(T("Otvoriť log"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(job.log)))
+    log = menu.addAction(T("Otvoriť log"), lambda: open_external(job.log))
     log.setEnabled(bool(job.log) and os.path.exists(job.log))
     if not is_remote(job.destination):
         menu.addAction(T("Ukázať cieľ v správcovi súborov"),
-                       lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(job.destination)))
+                       lambda: open_external(job.destination))
     menu.addSeparator()
     if active:
         menu.addAction(T("Zrušiť úlohu"), lambda: transfers.cancel(job))
@@ -4866,7 +4999,7 @@ class Tray(QObject):
         menu.addSeparator()
         if any(j.state in ("succeeded", "failed", "cancelled") for j in jobs):
             menu.addAction(T("Vymazať dokončené zo zoznamu"), window.transfers.clear_finished)
-        menu.addAction(T("Otvoriť priečinok s logmi"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(LOGS_FOLDER))))
+        menu.addAction(T("Otvoriť priečinok s logmi"), lambda: open_external(str(LOGS_FOLDER)))
         menu.addAction(T("Nastavenia…"), lambda: (window.show_window(), window.open_settings()))
         menu.addAction(T("Návod…"), window.open_help)
         menu.addSeparator()
@@ -6511,6 +6644,9 @@ class MainWindow(QMainWindow):
         self.splitter.setStretchFactor(0, 1)
         self.splitter.setChildrenCollapsible(False)
         self.setCentralWidget(self.splitter)
+        self.bottom = bottom
+        # Výška spodku s otvoreným výpisom; po zavretí výpisu sa spodok stiahne a panely sa natiahnu (ako na macOS).
+        self.log_height = 240
         self.setMinimumSize(960, 520)
 
         shortcuts = {"F5": "copy", "F6": "move", "F7": "mkdir", "F8": "delete", "Delete": "delete", "F2": "rename",
@@ -6620,7 +6756,7 @@ class MainWindow(QMainWindow):
         self.jobs_menu.aboutToShow.connect(self.fill_jobs_menu)
         # Skratky platia aj vtedy, keď sa ponuka ešte neotvorila.
         for key, action in (("Ctrl+S", self.save_job_dialog), ("Ctrl+P", lambda: self.transfers.toggle_pause()),
-                            ("Ctrl+.", lambda: self.transfers.cancel())):
+                            ("Ctrl+.", lambda: self.transfers.cancel_clicked())):
             QShortcut(QKeySequence(key), self, activated=action)
         self.fill_jobs_menu()
 
@@ -6672,7 +6808,7 @@ class MainWindow(QMainWindow):
         add("Spravovať úlohy…", self.manage_jobs)
         menu.addSeparator()
         add("Pozastaviť alebo pokračovať v prenose", self.transfers.toggle_pause, "Ctrl+P", self.transfers.busy)
-        add("Zrušiť prenos", lambda: self.transfers.cancel(), "Ctrl+.", self.transfers.busy)
+        add("Zrušiť prenos", lambda: self.transfers.cancel_clicked(), "Ctrl+.", self.transfers.busy)
         saved = SavedJobs.load()
         if saved:
             menu.addSeparator()
@@ -6889,7 +7025,7 @@ class MainWindow(QMainWindow):
                 page = box.addButton(T("Otvoriť stránku vydaní"), QMessageBox.ButtonRole.ActionRole)
                 box.exec()
                 if box.clickedButton() is page:
-                    QDesktopServices.openUrl(QUrl(UpdateCheck.PAGE))
+                    open_external(UpdateCheck.PAGE)
             return
         self.settings.setValue("lastUpdateCheck", time.time())
         newer = UpdateCheck.is_newer(version, VERSION)
@@ -6917,7 +7053,7 @@ class MainWindow(QMainWindow):
         if install is not None and box.clickedButton() is install:
             self.install_update(version)
         elif box.clickedButton() is page:
-            QDesktopServices.openUrl(QUrl(UpdateCheck.PAGE))
+            open_external(UpdateCheck.PAGE)
         elif skip is not None and box.clickedButton() is skip:
             self.settings.setValue("skippedUpdateVersion", version)
 
@@ -7057,7 +7193,7 @@ class MainWindow(QMainWindow):
             return
         url = f"{scheme}://{(user + '@') if user else ''}{host}{f':{port}' if port else ''}/{folder.lstrip('/')}"
         if not shutil.which("gio"):
-            QDesktopServices.openUrl(QUrl(url))
+            open_external(url)
             self.status(T("Správca súborov pripája disk."))
             return
         pane = self.active
@@ -7116,7 +7252,7 @@ class MainWindow(QMainWindow):
                 pane.table.setFocus()
                 self.status(T("Disk je pripojený – nájdete ho aj v ponuke Disky."))
             else:
-                QDesktopServices.openUrl(QUrl(url))
+                open_external(url)
                 self.status(T("Disk je pripojený. Správca súborov ho otvorí; v paneloch chýba gvfs-fuse."))
         process.readyReadStandardOutput.connect(read)
         process.finished.connect(finished)
@@ -7160,6 +7296,35 @@ class MainWindow(QMainWindow):
 
     # Stav okna
 
+    def closed_bottom(self) -> int:
+        """Výška spodku bez výpisu rsyncu (voľby a riadok so stavom)."""
+        self.bottom.layout().activate()
+        return self.bottom.minimumSizeHint().height()
+
+    def fit_bottom(self, open_log: bool) -> None:
+        total = sum(self.splitter.sizes())
+        height = max(self.log_height, self.closed_bottom()) if open_log else self.closed_bottom()
+        if total > height:
+            self.splitter.setSizes([total - height, height])
+
+    def log_toggled(self, on: bool) -> None:
+        if not on:
+            current = self.splitter.sizes()[1]
+            if current > self.closed_bottom() + 80:  # malú výšku si nepamätať, výpis by sa potom otvoril nepoužiteľný
+                self.log_height = current
+        # Až po prepočítaní rozloženia: splitter dovtedy drží starú najmenšiu výšku spodku (aj s výpisom).
+        QTimer.singleShot(0, lambda: self.fit_bottom(on))
+
+    def splitter_moved(self) -> None:
+        """Ako na macOS: ťahanie čiary nahor výpis otvorí, stiahnutie úplne nadol ho zavrie."""
+        current, closed = self.splitter.sizes()[1], self.closed_bottom()
+        toggle = self.transfers.log_toggle
+        if not toggle.isChecked() and current > closed + 40:
+            self.log_height = current
+            toggle.setChecked(True)
+        elif toggle.isChecked() and current <= self.bottom.minimumSizeHint().height() + 2:
+            toggle.setChecked(False)
+
     def restore_state(self) -> None:
         geometry = self.settings.value("geometry")
         if geometry is not None:
@@ -7172,8 +7337,14 @@ class MainWindow(QMainWindow):
         else:
             self.splitter.setSizes([680, 40])
         show_log = self.settings.value("showLog", False, type=bool)
+        self.log_height = self.settings.value("logHeight", 240, type=int)
         self.transfers.log_toggle.setChecked(show_log)
         self.transfers.log.setVisible(show_log)
+        # Zapojí sa až po obnovení, inak by prvé nastavenie prepočítalo výšky ešte pred rozložením okna.
+        self.transfers.log_toggle.toggled.connect(self.log_toggled)
+        self.splitter.splitterMoved.connect(lambda *_: self.splitter_moved())
+        if not show_log:
+            QTimer.singleShot(0, lambda: self.fit_bottom(False))
         hidden = self.settings.value("hidden", False, type=bool)
         self.hidden_box.setChecked(hidden)
         # Obe cesty sa prečítajú vopred: navigácia prvého panela hneď ukladá stav oboch.
@@ -7222,6 +7393,7 @@ class MainWindow(QMainWindow):
             self.transfers.cancel_all()
         self.settings.setValue("geometry", self.saveGeometry())
         self.settings.setValue("splitter", self.splitter.saveState())
+        self.settings.setValue("logHeight", int(self.log_height))
         self.settings.setValue("showLog", self.transfers.log_toggle.isChecked())
         self.save_state()
         if self.transfers_window:
@@ -7288,8 +7460,8 @@ class MainWindow(QMainWindow):
             self.status("")
 
     def open_help(self) -> None:
-        QDesktopServices.openUrl(QUrl("https://github.com/Lacike007/rsync-commander/blob/main/docs/HOWTO"
-                                      + (".sk" if SLOVAK else "") + ".md"))
+        open_external("https://github.com/Lacike007/rsync-commander/blob/main/docs/HOWTO"
+                                      + (".sk" if SLOVAK else "") + ".md")
 
     def server_problem(self, pane: "Pane", path: str, message: str) -> None:
         """Server sa neozval alebo výpis zlyhal: okno s dôvodom po ľudsky a „Skúsiť znova“."""
@@ -7494,7 +7666,7 @@ class MainWindow(QMainWindow):
                 if os.path.islink(path):
                     self.status(T("Nepodarilo sa"))
                     continue
-                QDesktopServices.openUrl(QUrl.fromLocalFile(path))
+                open_external(path)
         self.extract(paths, opened)
 
     def offer_ssh(self, job: Job, host: str) -> None:

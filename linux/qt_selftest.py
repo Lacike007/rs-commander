@@ -617,6 +617,49 @@ check(pw.kind == "info" and "Priečinok" in pw.info.text(), "náhľad: priečino
 window.toggle_preview()
 check(not pw.isVisible(), "náhľad: druhý medzerník ho zavrie")
 
+# Otváranie súborov: predvolená aplikácia bez pýtania (xdg-open, nie portál), „Otvoriť pomocou“
+if not WIN:
+    launched = []
+    real_popen = rc.subprocess.Popen
+    rc.subprocess.Popen = lambda args, **kw: launched.append(list(args))
+    try:
+        rc.open_external(str(src / "súbor č. 1.txt"))
+        check(bool(launched) and launched[0][0] in ("xdg-open", "gio") and launched[0][-1].endswith("súbor č. 1.txt"),
+              f"otvorenie súboru cez xdg-open ({launched[:1]})")
+        if shutil.which("gio"):
+            rc.subprocess.Popen = real_popen
+            apps, default = rc.open_with_apps([str(src / "súbor č. 1.txt")])
+            rc.subprocess.Popen = lambda args, **kw: launched.append(list(args))
+            check(all(a.get("title") and a.get("path") for a in apps) and (not default or not apps or apps[0]["id"] == default or default not in [a["id"] for a in apps]),
+                  f"otvoriť pomocou: aplikácie pre typ súboru, predvolená navrchu ({[a['title'] for a in apps][:4]})")
+            if apps:
+                launched.clear()
+                rc.open_with(apps[0], [str(src / "súbor č. 1.txt")])
+                check(launched and launched[0][:2] == ["gio", "launch"], "otvoriť pomocou: spustenie cez gio launch")
+    finally:
+        rc.subprocess.Popen = real_popen
+
+# Výpis rsyncu: po zavretí sa spodok stiahne a panely natiahnu, po otvorení sa vráti výška (ako na macOS)
+toggle = window.transfers.log_toggle
+toggle.setChecked(True)
+wait(lambda: False, 0.2)
+opened = window.splitter.sizes()[1]
+toggle.setChecked(False)
+wait(lambda: False, 0.2)
+closed = window.splitter.sizes()[1]
+check(closed < opened and closed <= window.closed_bottom() + 2, f"výpis zavretý: panely sa natiahnu ({opened} → {closed})")
+toggle.setChecked(True)
+wait(lambda: False, 0.2)
+check(abs(window.splitter.sizes()[1] - opened) <= 2, f"výpis znova otvorený: vráti sa výška ({window.splitter.sizes()[1]})")
+top_size = sum(window.splitter.sizes())
+window.splitter.setSizes([top_size - window.bottom.minimumSizeHint().height(), window.bottom.minimumSizeHint().height()])
+window.splitter_moved()
+check(not toggle.isChecked(), "stiahnutie čiary úplne nadol výpis zavrie")
+window.splitter.setSizes([top_size - 300, 300])
+window.splitter_moved()
+check(toggle.isChecked(), "ťahanie čiary nahor výpis otvorí")
+toggle.setChecked(False)
+
 # Prenosy naraz a vo fronte
 big = work / "veľký.bin"
 big.write_bytes(os.urandom(3 * 1024 * 1024))

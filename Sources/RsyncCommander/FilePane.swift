@@ -718,6 +718,64 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
         }
     }
 
+    /// „Otvoriť pomocou“ ako vo Finderi: predvolená aplikácia navrchu, potom ostatné, ktoré typ súboru poznajú,
+    /// a „Iná aplikácia…“. Pri viacerých súboroch len aplikácie, ktoré vedia otvoriť všetky.
+    private func openWithMenu(_ files: [URL]) -> NSMenu? {
+        guard let first = files.first else { return nil }
+        let workspace = NSWorkspace.shared
+        var apps = workspace.urlsForApplications(toOpen: first)
+        for url in files.dropFirst() {
+            let other = Set(workspace.urlsForApplications(toOpen: url))
+            apps = apps.filter { other.contains($0) }
+        }
+        let preferred = workspace.urlForApplication(toOpen: first)
+        if let preferred, let index = apps.firstIndex(of: preferred) { apps.insert(apps.remove(at: index), at: 0) }
+        let menu = NSMenu()
+        var seen = Set<String>()
+        for app in apps.prefix(25) {
+            let name = FileManager.default.displayName(atPath: app.path).replacingOccurrences(of: ".app", with: "")
+            guard seen.insert(name).inserted else { continue }
+            let item = NSMenuItem(title: app == preferred ? L("\(name) (predvolená)") : name,
+                                  action: #selector(openWithChosen(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = (app, files)
+            let icon = workspace.icon(forFile: app.path)
+            icon.size = NSSize(width: 16, height: 16)
+            item.image = icon
+            menu.addItem(item)
+            if app == preferred && apps.count > 1 { menu.addItem(.separator()) }
+        }
+        if !menu.items.isEmpty { menu.addItem(.separator()) }
+        let other = NSMenuItem(title: L("Iná aplikácia…"), action: #selector(openWithOther(_:)), keyEquivalent: "")
+        other.target = self
+        other.representedObject = files
+        menu.addItem(other)
+        return menu
+    }
+
+    @objc private func openWithChosen(_ sender: NSMenuItem) {
+        guard let (app, files) = sender.representedObject as? (URL, [URL]) else { return }
+        NSWorkspace.shared.open(files, withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+            if let error {
+                DispatchQueue.main.async { [weak self] in self?.flashFooter(L("Nedá sa otvoriť: \(error.localizedDescription)")) }
+            }
+        }
+    }
+
+    @objc private func openWithOther(_ sender: NSMenuItem) {
+        guard let files = sender.representedObject as? [URL] else { return }
+        let panel = NSOpenPanel()
+        panel.title = L("Vyberte aplikáciu, v ktorej sa majú súbory otvoriť")
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.allowedContentTypes = [.application]
+        panel.canChooseDirectories = false
+        let done: (NSApplication.ModalResponse) -> Void = { response in
+            guard response == .OK, let app = panel.url else { return }
+            NSWorkspace.shared.open(files, withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+        }
+        if let window { panel.beginSheetModal(for: window, completionHandler: done) } else { done(panel.runModal()) }
+    }
+
     /// Súbor archívu na disku sa otvára ako priečinok. Archív vnútri archívu nie.
     private func opensAsArchive(_ entry: FileEntry) -> Bool {
         isPlainFolder && !entry.isDirectory && Archives.isArchiveFile(entry.path)
@@ -1724,6 +1782,12 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
         let rows = table.selectedRowIndexes.filter { $0 < entries.count && !entries[$0].isParent }
         let singleFolder = rows.count == 1 && (rows.first.map { entries[$0].isDirectory } ?? false)
         entry(L("Otvoriť"), #selector(openSelected), enabled: !isRemote || singleFolder)
+        let openable = rows.filter { !entries[$0].isDirectory }.map { entries[$0].url }
+        if isPlainFolder, !openable.isEmpty, let with = openWithMenu(Array(openable.prefix(20))) {
+            let item = NSMenuItem(title: L("Otvoriť pomocou"), action: nil, keyEquivalent: "")
+            item.submenu = with
+            menu.addItem(item)
+        }
         if isArchive {
             entry(L("Archív je len na čítanie – položky skopírujete von cez F5"), nil)
             return

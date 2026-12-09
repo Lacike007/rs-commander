@@ -1295,6 +1295,14 @@ enum Translations {
             "Cannot load the folder on the server %@",
         "Skúsiť znova":
             "Try Again",
+        "%@ (predvolená)":
+            "%@ (default)",
+        "Nedá sa otvoriť: %@":
+            "Cannot open: %@",
+        "Vyberte aplikáciu, v ktorej sa majú súbory otvoriť":
+            "Choose the application to open the files with",
+        "Otvoriť pomocou":
+            "Open With",
         "Zrušiť všetky (%@)…":
             "Cancel All (%@)…",
         "Zrušiť všetky prenosy (%@)?":

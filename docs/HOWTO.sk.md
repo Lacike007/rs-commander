@@ -353,6 +353,10 @@ ho zavrie. Pri viacerých označených súboroch sa dá v náhľade medzi nimi l
 **Otvoriť v predvolenej aplikácii:** dvojklik na súbor, `Enter` alebo `⌘O`. Pri viacerých
 označených súboroch sa otvoria všetky (najviac 20 naraz).
 
+**Otvoriť v inej aplikácii:** pravý klik → *Otvoriť pomocou* ukáže aplikácie, ktoré typ súboru
+poznajú (predvolená je navrchu), a *Iná aplikácia…*. Na Windowse otvorí okno systému
+„Otvoriť pomocou“.
+
 **Ukázať vo Finderi:** pravý klik → *Ukázať vo Finderi*.
 
 Všetky tri možnosti sú aj v menu po pravom kliku.
