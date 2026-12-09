@@ -9,6 +9,7 @@ enum WindowCommand: Int {
     case back, forward, newTab, nextTab, previousTab
     case multiRename, search, terminal, toggleHidden
     case pauseJob, cancelJob
+    case connect, preview
 }
 
 /// Dvojpanelové okno: aktívny panel je zdroj, druhý panel je cieľ.
@@ -572,6 +573,8 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
     func perform(_ command: WindowCommand) {
         switch command {
         case .filter: active.toggleFilter()
+        case .connect: connectDialog()
+        case .preview: active.togglePreview()
         case .folderSizes: active.computeFolderSizes()
         case .compare: compareFolders()
         case .back: active.goBack()

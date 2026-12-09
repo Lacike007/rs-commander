@@ -904,6 +904,11 @@ rc.Servers.remember("s@rsc-selftest.invalid", None, None)
 window.left._fill_favorites()
 titles = [a.text() for a in window.left.favorites_menu.actions()]
 check(titles[:3] == ["Domov", "Béčko môj", "áčko  —  work"] and "Server" in titles, f"ponuka obľúbených {titles[:6]}")
+# Aktuálny priečinok v ponuke ako na macOS: s menom; obľúbený sa dá odobrať, iný pridať
+here = window.left.tab_title(window.left.path)
+is_favorite = window.left.path in {i["path"] for i in rc.Favorites.load()}
+wanted = ("Odobrať „%s“ z obľúbených" if is_favorite else "Pridať „%s“ do obľúbených") % here
+check(wanted in titles and "Pridať tento priečinok do obľúbených" not in titles, f"ponuka obľúbených: {wanted}")
 # Export a import: ten istý formát ako na macOS
 rc.Servers.remember("s@rsc-selftest.invalid", 2200, None)
 rc.Secrets.set("s@rsc-selftest.invalid", "tajné")
@@ -1201,6 +1206,8 @@ window.transfers.jobs.append(J("running", 50))
 tray.update()
 tray.fill()
 texts = [a.text() for a in tray.menu.actions()]
+check({"Skontrolovať aktualizácie…", "Pomocné nástroje…", "O aplikácii Rsync Commander"} <= set(texts),
+      "ikona v paneli úloh: aktualizácie, pomocné nástroje a O aplikácii ako na macOS")
 check(texts[0] == "Otvoriť okno s panelmi…" and "Ukončiť Rsync Commander" in texts and any(t.startswith("t   —") for t in texts)
       and "45" not in tray.icon.toolTip() and "50%" in tray.icon.toolTip(), f"ikona v paneli úloh: ponuka {texts[:3]}")
 window.transfers.jobs.clear()

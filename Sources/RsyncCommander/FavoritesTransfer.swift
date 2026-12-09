@@ -289,7 +289,7 @@ enum FavoritesTransfer {
             alert.messageText = L("Exportovať obľúbené")
             alert.informativeText = L("Do súboru pôjdu obľúbené priečinky a servery s názvami, farbami, ikonami, portmi a cestami ku kľúčom. Súbor sa zašifruje heslom, ktoré si teraz zvolíte – pri importe ho bude treba zadať.")
             alert.accessoryView = column
-            alert.addButton(withTitle: L("Pokračovať"))
+            alert.addButton(withTitle: L("Exportovať"))
             alert.addButton(withTitle: L("Zrušiť"))
             alert.window.initialFirstResponder = password
             guard alert.runKeyed() == .alertFirstButtonReturn else { return false }

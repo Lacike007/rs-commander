@@ -660,7 +660,7 @@ enum Translations {
         "Filtrovať názvy v tomto priečinku":
             "Filter names in this folder",
         "Nie je tu žiadny priečinok na spočítanie":
-            "There is no folder here to measure",
+            "There is no folder here to calculate",
         "filter: %@ z %@ položiek":
             "filter: %@ of %@ items",
         "Spočítať veľkosť priečinka":
@@ -1116,7 +1116,7 @@ enum Translations {
         "taký priečinok v archíve nie je":
             "there is no such folder in the archive",
         "Veľkosť priečinkov v archíve appka nepočíta":
-            "The app does not compute folder sizes inside an archive",
+            "The app does not calculate folder sizes inside an archive",
         "Čítam archív…":
             "Reading the archive…",
         "archív – len na čítanie":
@@ -1165,6 +1165,8 @@ enum Translations {
             "The bsdtar program is not installed.",
         "Exportovať…":
             "Export…",
+        "Exportovať":
+            "Export",
         "Uloží obľúbené priečinky a servery do súboru zašifrovaného heslom":
             "Saves favorite folders and servers to a password-encrypted file",
         "Importovať…":
@@ -1396,17 +1398,19 @@ enum Translations {
         "„Ukázať vo Finderi“ v iných aplikáciách (napr. stiahnuté súbory v prehliadači) otvorí priečinok v paneli tejto appky a položku v ňom označí. Vo Finderi samotnom sa priečinky otvárajú ďalej vo Finderi a príkaz open v Termináli ich tiež pošle Finderu – macOS iné nastavenie pre priečinky nedovolí. Vypnutím sa vráti Finder.":
             "“Show in Finder” in other apps (such as downloads in a browser) opens the folder in a pane of this app and selects the item there. Inside Finder itself folders still open in Finder, and the open command in Terminal also sends them to Finder – macOS allows no other setting for folders. Turning it off brings Finder back.",
         "Nastavenie sa nepodarilo zmeniť":
-            "The Setting Could Not Be Changed",
+            "The setting could not be changed",
         "macOS zmenu neprijal.":
             "macOS did not accept the change.",
         "Cloudové úložiská":
             "Cloud Storage",
+        "Pripojiť sa k serveru…":
+            "Connect to Server…",
         "Odoslať na server":
             "Send to Server",
         "Pripájam sa k %@…":
             "Connecting to %@…",
         "Heslo je slabé":
-            "Weak Password",
+            "The password is weak",
         "Ak sa súbor dostane do cudzích rúk, také heslo sa dá uhádnuť skúšaním. Bezpečnejšie je aspoň 12 znakov s malými aj veľkými písmenami, číslicami a inými znakmi, alebo niekoľko náhodných slov za sebou.":
             "If the file gets into the wrong hands, such a password can be guessed by trying. Safer is at least 12 characters with lower and upper case letters, digits and other characters, or several random words in a row.",
         "Zmeniť heslo":

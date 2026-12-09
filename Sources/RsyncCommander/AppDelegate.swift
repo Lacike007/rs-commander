@@ -873,6 +873,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
         let paneItem = NSMenuItem()
         let paneMenu = NSMenu(title: L("Panel"))
+        // Rovnaké položky má okno na Linuxe a Windowse (tam v menu Súbor a Panel).
+        paneMenu.addItem(command(L("Pripojiť sa k serveru…"), .connect, "k"))
+        paneMenu.addItem(command(L("Náhľad"), .preview, "y"))
+        paneMenu.addItem(.separator())
         paneMenu.addItem(command(L("Filtrovať názvy"), .filter, "f"))
         paneMenu.addItem(command(L("Zobraziť skryté súbory"), .toggleHidden, ".", [.command, .shift]))
         paneMenu.addItem(.separator())
