@@ -41,6 +41,14 @@ Name: "cs"; MessagesFile: "compiler:Languages\Czech.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
+[InstallDelete]
+; Aktualizácia: staré programové súbory preč, aby po nej neostali knižnice, ktoré nová verzia už nemá
+; (napr. kodek HEVC z verzií do 2.7.4) ani staršie verzie rsyncu, ssh a ich knižníc. Nastavenia a logy
+; používateľa sú inde (%LOCALAPPDATA%\Rsync Commander), tých sa to netýka.
+Type: filesandordirs; Name: "{app}\_internal"
+Type: filesandordirs; Name: "{app}\engine"
+Type: filesandordirs; Name: "{app}\licenses"
+
 [Files]
 Source: "..\..\build\windows\app\Rsync Commander\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 

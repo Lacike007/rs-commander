@@ -32,13 +32,13 @@ AGENT = {"User-Agent": "rsync-commander-security-check"}
 
 # Balík MSYS2 → produkt v NVD (CPE výrobca:produkt). Bez záznamu sa hľadá podľa kľúčového slova.
 CPE = {
-    "rsync": "samba:rsync", "openssh": "openbsd:openssh", "libarchive": "libarchive:libarchive",
+    "rsync": "samba:rsync", "openssh": "openbsd:openssh", "libarchive": "libarchive:libarchive", "bsdtar": "libarchive:libarchive",
     "libopenssl": "openssl:openssl", "openssl": "openssl:openssl", "zlib": "zlib:zlib", "libzstd": "facebook:zstandard",
     "liblz4": "lz4_project:lz4", "liblzma": "tukaani:xz", "libbz2": "bzip:bzip2", "heimdal-libs": "heimdal_project:heimdal",
     "libsqlite": "sqlite:sqlite", "libidn2": "gnu:libidn2", "libunistring": "gnu:libunistring", "libiconv": "gnu:libiconv",
     "libintl": "gnu:gettext", "gcc-libs": "gnu:gcc", "bash": "gnu:bash", "coreutils": "gnu:coreutils",
 }
-KEYWORD = {"msys2-runtime": "cygwin", "libxxhash": "xxhash", "popt": "popt", "libcrypt": "libxcrypt"}
+KEYWORD = {"msys2-runtime": "cygwin", "libxxhash": "xxhash", "popt": "popt", "libxcrypt": "libxcrypt"}
 
 
 def fetch(url: str, timeout: int = 60) -> bytes:

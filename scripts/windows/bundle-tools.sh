@@ -29,7 +29,7 @@ PKGS=$(for f in "$DEST"/usr/bin/*; do pacman -Qoq "/usr/bin/$(basename "$f")" 2>
         desc=$(ls -d /var/lib/pacman/local/"$pkg"-[0-9]*/desc 2>/dev/null | head -1)
         version=$(pacman -Q "$pkg" | cut -d' ' -f2)
         base=$(awk '/^%BASE%$/{getline; print; exit}' "$desc" 2>/dev/null)
-        license=$(awk '/^%LICENSE%$/{f=1; next} /^$/{f=0} f' "$desc" 2>/dev/null | paste -sd' ' -)
+        license=$(awk '/^%LICENSE%$/{f=1; next} /^$/{f=0} f' "$desc" 2>/dev/null | paste -sd' ' - | sed 's/spdx://g')
         echo "$pkg $version – $license"
         echo "    https://repo.msys2.org/msys/sources/${base:-$pkg}-$version.src.tar.zst"
         [ -d "/usr/share/licenses/$pkg" ] && cp -r "/usr/share/licenses/$pkg" "$DEST/share/licenses/"
