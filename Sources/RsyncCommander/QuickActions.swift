@@ -3,6 +3,7 @@ import AppKit
 import ImageIO
 import PDFKit
 import UniformTypeIdentifiers
+import Vision
 
 /// Rýchle akcie nad obrázkami ako vo Finderi: konverzia formátu, otočenie, spojenie do PDF.
 /// Konverziu a otočenie robí systémový `sips`, spojenie do PDF PDFKit, dokumenty (docx, xlsx, pptx, odt…)
@@ -145,6 +146,75 @@ enum QuickActions {
             n += 1
         }
         return candidate
+    }
+
+    // MARK: Rozpoznať text (OCR na tomto počítači, framework Vision – nič sa neodosiela)
+
+    struct OCRFailure: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
+
+    /// Text z obrázka alebo PDF; každý súbor dostane vedľa seba „meno.txt“. Vráti vytvorené súbory.
+    static func recognizeText(_ paths: [String]) throws -> [String] {
+        var made: [String] = []
+        var empty: [String] = []
+        for path in paths {
+            let text = try ocrText(path).trimmingCharacters(in: .whitespacesAndNewlines)
+            let name = (path as NSString).lastPathComponent
+            if text.isEmpty {
+                empty.append(name)
+                continue
+            }
+            let target = freePath(folder: (path as NSString).deletingLastPathComponent,
+                                  base: (name as NSString).deletingPathExtension, ext: "txt")
+            try Data((text + "\n").utf8).write(to: URL(fileURLWithPath: target), options: .withoutOverwriting)
+            made.append(target)
+        }
+        if made.isEmpty, !empty.isEmpty {
+            throw OCRFailure(message: L("V súboroch sa nenašiel žiadny text: \(empty.prefix(5).joined(separator: ", "))"))
+        }
+        return made
+    }
+
+    static func ocrText(_ path: String) throws -> String {
+        let url = URL(fileURLWithPath: path)
+        if isPDF(path) {
+            guard let document = PDFDocument(url: url) else {
+                throw OCRFailure(message: L("„\((path as NSString).lastPathComponent)“ sa nedá otvoriť."))
+            }
+            var pages: [String] = []
+            for index in 0..<document.pageCount {
+                guard let page = document.page(at: index) else { continue }
+                // Strana, ktorá už text má (nie je to sken), sa nečíta znova.
+                if let existing = page.string, existing.trimmingCharacters(in: .whitespacesAndNewlines).count > 20 {
+                    pages.append(existing)
+                    continue
+                }
+                let bounds = page.bounds(for: .mediaBox)
+                let scale = min(3, 2400 / max(bounds.width, bounds.height, 1))
+                let image = page.thumbnail(of: NSSize(width: bounds.width * scale, height: bounds.height * scale), for: .mediaBox)
+                guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { continue }
+                pages.append(try recognize(cgImage, orientation: .up))
+            }
+            return pages.joined(separator: "\n\n")
+        }
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+            throw OCRFailure(message: L("„\((path as NSString).lastPathComponent)“ sa nedá otvoriť ako obrázok."))
+        }
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        let raw = (properties?[kCGImagePropertyOrientation] as? UInt32) ?? 1
+        return try recognize(image, orientation: CGImagePropertyOrientation(rawValue: raw) ?? .up)
+    }
+
+    static func recognize(_ image: CGImage, orientation: CGImagePropertyOrientation) throws -> String {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = true
+        request.automaticallyDetectsLanguage = true
+        try VNImageRequestHandler(cgImage: image, orientation: orientation).perform([request])
+        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
     }
 
     private static func sips(_ arguments: [String]) throws {

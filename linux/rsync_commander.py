@@ -915,6 +915,16 @@ EN = {
     "Odošle sa len text chyby do %s.": "Only the error text is sent to %s.",
     "Odoslané:": "Sent:",
     "Vysvetliť cez AI": "Explain with AI",
+    "Rozpoznať text (%s)": "Recognize Text (%s)",
+    "Rozpoznať text": "Recognize Text",
+    "V súboroch sa nenašiel žiadny text: %s": "No text was found in the files: %s",
+    "„%s“ sa nedá otvoriť.": "“%s” cannot be opened.",
+    "Na rozpoznanie textu treba tesseract: sudo apt install tesseract-ocr tesseract-ocr-slk": "Recognizing text needs tesseract: sudo apt install tesseract-ocr tesseract-ocr-slk",
+    "Windows nemá nainštalované rozpoznávanie textu pre jazyk systému (Nastavenia → Čas a jazyk → Jazyk).": "Windows has no text recognition installed for the system language (Settings → Time & language → Language).",
+    "Rozpoznanie textu zlyhalo: %s": "Text recognition failed: %s",
+    "Na čítanie PDF treba poppler-utils: sudo apt install poppler-utils": "Reading PDF needs poppler-utils: sudo apt install poppler-utils",
+    "(treba tesseract)": "(needs tesseract)",
+    "rýchla akcia Rozpoznať text (OCR obrázkov a skenov PDF)": "the Recognize Text quick action (OCR of images and scanned PDFs)",
 }
 
 
@@ -1847,6 +1857,161 @@ def convert_images(paths: list[str], key: str, quality: int, max_side: int) -> l
         target = free_path(os.path.dirname(path), base, ext)
         write_image(image, target, key, quality)
         made.append(target)
+    return made
+
+
+# MARK: - Rozpoznať text (OCR na tomto počítači) -------------------------------------------------------------
+
+OCR_LANGS = {"sk": "slk", "cs": "ces", "en": "eng", "fr": "fra", "es": "spa", "pl": "pol"}
+
+WINDOWS_OCR_SCRIPT = r'''
+$ErrorActionPreference = "Stop"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+    $_.Name -eq "AsTask" -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq "IAsyncOperation``1" })[0]
+function Await($operation, [Type]$type) {
+    $task = $asTask.MakeGenericMethod($type).Invoke($null, @($operation))
+    $task.Wait(-1) | Out-Null
+    $task.Result
+}
+$null = [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]
+$null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
+$null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics, ContentType = WindowsRuntime]
+$engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+if ($null -eq $engine) { [Console]::Error.WriteLine("no-ocr-language"); exit 3 }
+foreach ($path in Get-Content -LiteralPath $args[0] -Encoding UTF8) {
+    $file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($path)) ([Windows.Storage.StorageFile])
+    $stream = Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
+    $decoder = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
+    $bitmap = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+    $result = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
+    $stream.Dispose()
+    foreach ($line in $result.Lines) { [Console]::Out.WriteLine($line.Text) }
+    [Console]::Out.WriteLine("@@rsc-page@@")
+}
+'''
+
+
+def ocr_flatten(image, target: str) -> None:
+    """Obrázok na OCR: 8 bitov RGB na bielom pozadí (priehľadné PDF a 16-bitové PNG OCR Windowsu nečíta)."""
+    from PySide6.QtGui import QImage, QPainter
+    flat = QImage(image.size(), QImage.Format.Format_RGB32)
+    flat.fill(Qt.GlobalColor.white)
+    painter = QPainter(flat)
+    painter.drawImage(0, 0, image)
+    painter.end()
+    flat.save(target, "PNG")
+
+
+def ocr_tool() -> str | None:
+    """Čím sa rozpoznáva text: na Windowse OCR systému (Windows.Media.Ocr), inde tesseract, ak je nainštalovaný."""
+    if ON_WINDOWS:
+        return "windows"
+    return os.environ.get("RSYNCCOMMANDER_TESSERACT") or shutil.which("tesseract")
+
+
+def ocr_languages(tool: str) -> str:
+    """Jazyky pre tesseract: jazyk appky, slovenčina, čeština, angličtina… – len tie, ktoré sú nainštalované."""
+    try:
+        listed = subprocess.run([tool, "--list-langs"], capture_output=True, text=True, timeout=20, **NO_WINDOW).stdout.split()
+    except (OSError, subprocess.SubprocessError):
+        listed = []
+    wanted = [OCR_LANGS.get(LANG_CODE, "eng"), "slk", "ces", "eng", "fra", "spa", "pol", "deu"]
+    chosen = [w for i, w in enumerate(wanted) if w in listed and w not in wanted[:i]]
+    return "+".join(chosen[:4]) or "eng"
+
+
+def ocr_images(pngs: list[str]) -> list[str]:
+    """Text každého obrázka (PNG) zo zoznamu, v tom istom poradí."""
+    tool = ocr_tool()
+    if not tool:
+        raise RuntimeError(T("Na rozpoznanie textu treba tesseract: sudo apt install tesseract-ocr tesseract-ocr-slk"))
+    if tool == "windows":
+        with tempfile.TemporaryDirectory(prefix="rsc-ocr-") as folder:
+            listing = os.path.join(folder, "files.txt")
+            script = os.path.join(folder, "ocr.ps1")
+            Path(listing).write_text("\n".join(pngs) + "\n", encoding="utf-8-sig")
+            Path(script).write_text(WINDOWS_OCR_SCRIPT, encoding="utf-8-sig")
+            done = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, listing],
+                                  capture_output=True, timeout=600, **NO_WINDOW)
+        output = done.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
+        if done.returncode == 3:
+            raise RuntimeError(T("Windows nemá nainštalované rozpoznávanie textu pre jazyk systému (Nastavenia → Čas a jazyk → Jazyk)."))
+        if done.returncode != 0:
+            raise RuntimeError(T("Rozpoznanie textu zlyhalo: %s") % done.stderr.decode("utf-8", "replace").strip()[-400:])
+        pages = output.split("@@rsc-page@@\n")
+        return [p.strip() for p in pages[:len(pngs)]] + [""] * max(0, len(pngs) - len(pages))
+    languages = ocr_languages(tool)
+    texts = []
+    for png in pngs:
+        done = subprocess.run([tool, png, "stdout", "-l", languages], capture_output=True, timeout=600, **NO_WINDOW)
+        if done.returncode != 0:
+            raise RuntimeError(T("Rozpoznanie textu zlyhalo: %s") % done.stderr.decode("utf-8", "replace").strip()[-400:])
+        texts.append(done.stdout.decode("utf-8", "replace").strip())
+    return texts
+
+
+def ocr_pdf_pages(path: str, folder: str) -> list[tuple[str | None, str | None]]:
+    """Strany PDF: (text, None), keď strana text už má, inak (None, PNG na rozpoznanie)."""
+    pages: list[tuple[str | None, str | None]] = []
+    try:
+        from PySide6.QtCore import QSize
+        from PySide6.QtPdf import QPdfDocument
+    except ImportError:
+        QPdfDocument = None
+    if QPdfDocument is not None:
+        document = QPdfDocument()
+        if document.load(path) != QPdfDocument.Error.None_:
+            raise RuntimeError(T("„%s“ sa nedá otvoriť.") % os.path.basename(path))
+        for index in range(document.pageCount()):
+            text = document.getAllText(index).text()
+            if len(text.strip()) > 20:
+                pages.append((text, None))
+                continue
+            size = document.pagePointSize(index)
+            scale = min(3.0, 2400 / max(size.width(), size.height(), 1))
+            image = document.render(index, QSize(int(size.width() * scale), int(size.height() * scale)))
+            png = os.path.join(folder, f"page-{index}.png")
+            ocr_flatten(image, png)
+            pages.append((None, png))
+        document.close()
+        return pages
+    if not shutil.which("pdftoppm"):
+        raise RuntimeError(T("Na čítanie PDF treba poppler-utils: sudo apt install poppler-utils"))
+    text = subprocess.run(["pdftotext", "-layout", "--", path, "-"], capture_output=True, timeout=300).stdout.decode("utf-8", "replace") \
+        if shutil.which("pdftotext") else ""
+    if len(text.strip()) > 20:
+        return [(text, None)]
+    subprocess.run(["pdftoppm", "-r", "200", "-png", "--", path, os.path.join(folder, "page")], capture_output=True, timeout=600, check=False)
+    return [(None, os.path.join(folder, name)) for name in sorted(os.listdir(folder), key=lambda n: (len(n), n))
+            if name.startswith("page") and name.endswith(".png")]
+
+
+def recognize_text(paths: list[str]) -> list[str]:
+    """Text z obrázkov a PDF: každý súbor dostane vedľa seba „meno.txt“. To isté ako na macOS (tam framework Vision)."""
+    made, empty = [], []
+    for path in paths:
+        with tempfile.TemporaryDirectory(prefix="rsc-ocr-") as folder:
+            if is_pdf(path):
+                pages = ocr_pdf_pages(path, folder)
+            else:
+                png = os.path.join(folder, "image.png")
+                ocr_flatten(read_image(path), png)  # otočenie podľa EXIF, HEIC, formáty, ktoré tesseract nečíta
+                pages = [(None, png)]
+            pngs = [png for text, png in pages if png]
+            recognized = iter(ocr_images(pngs) if pngs else [])
+            text = "\n\n".join(t if t is not None else next(recognized) for t, _ in pages).strip()
+        name = os.path.basename(path)
+        if not text:
+            empty.append(name)
+            continue
+        target = free_path(os.path.dirname(path), os.path.splitext(name)[0], "txt")
+        with open(target, "x", encoding="utf-8") as handle:
+            handle.write(text + "\n")
+        made.append(target)
+    if not made and empty:
+        raise RuntimeError(T("V súboroch sa nenašiel žiadny text: %s") % ", ".join(empty[:5]))
     return made
 
 
@@ -4100,6 +4265,13 @@ class Pane(QWidget):
                                      + (" " + note if note else ""))
             action.setEnabled(not note and not (len(pdf_sources) == 1 and is_pdf(pdf_sources[0])))
             action.triggered.connect(lambda _=False: self.quick_pdf(pdf_sources))
+            ocr_sources = [p for p in files if is_image(p) or is_pdf(p)]
+            if ocr_sources:
+                missing = not ocr_tool()
+                action = quick.addAction((T("Rozpoznať text (%d)") % len(ocr_sources) if len(ocr_sources) > 1 else T("Rozpoznať text"))
+                                         + (" " + T("(treba tesseract)") if missing else ""))
+                action.setEnabled(not missing)
+                action.triggered.connect(lambda _=False: self.run_quick(lambda: recognize_text(ocr_sources)))
             if images:
                 quick.addSeparator()
                 quick.addAction(T("Otočiť doľava")).triggered.connect(lambda _=False: self.quick_rotate(images, -90))
@@ -10054,6 +10226,8 @@ class DependenciesDialog(QDialog):
              "hint": "sudo apt install libheif-examples"},
             {"name": "pdfunite", "purpose": T("spájanie súborov PDF v rýchlej akcii Vytvoriť PDF"), "found": pdf_merge_tool(),
              "hint": "sudo apt install poppler-utils"},
+            {"name": "tesseract", "purpose": T("rýchla akcia Rozpoznať text (OCR obrázkov a skenov PDF)"), "found": found("tesseract"),
+             "hint": "sudo apt install tesseract-ocr tesseract-ocr-slk tesseract-ocr-ces"},
             DependenciesDialog.office_tool(),
         ]
 

@@ -1993,6 +1993,11 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
                 #selector(quickMakePDF(_:)), pdfSources,
                 enabled: !needsOffice && !(pdfSources.count == 1 && QuickActions.isPDF(pdfSources[0])), to: menu)
         }
+        let ocrSources = files.filter { QuickActions.isImage($0) || QuickActions.isPDF($0) }
+        if !ocrSources.isEmpty {
+            add(ocrSources.count > 1 ? L("Rozpoznať text (\(ocrSources.count))") : L("Rozpoznať text"),
+                #selector(quickRecognize(_:)), ocrSources, to: menu)
+        }
         if !images.isEmpty {
             menu.addItem(.separator())
             add(L("Otočiť doľava"), #selector(quickRotate(_:)), (QuickActions.Rotation.left, images), to: menu)
@@ -2016,6 +2021,11 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
     @objc private func quickMakePDF(_ sender: NSMenuItem) {
         guard let paths = sender.representedObject as? [String] else { return }
         runQuickAction { [try QuickActions.makePDF(paths)] }
+    }
+
+    @objc private func quickRecognize(_ sender: NSMenuItem) {
+        guard let paths = sender.representedObject as? [String] else { return }
+        runQuickAction { try QuickActions.recognizeText(paths) }
     }
 
     @objc private func quickRotate(_ sender: NSMenuItem) {

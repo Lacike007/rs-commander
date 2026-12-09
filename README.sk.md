@@ -420,7 +420,7 @@ Okno je rozložené ako na macOS:
 - prenosy naraz alebo vo fronte, okno Prenosy s limitom rýchlosti pri každej úlohe, uložené úlohy
 - archívy ako priečinky, ťahanie myšou medzi panelmi aj do Dolphinu, schránka, kôš s vysypaním
 - úprava súborov na serveri, hľadanie súborov, hromadné premenovanie, veľkosti priečinkov
-- rýchle akcie: zbaliť do ZIP, 7z alebo tar.gz, konverzia obrázkov s voľbou kvality a veľkosti, PDF, otočenie, prenos cez SSH na server bez rsyncu
+- rýchle akcie: zbaliť do ZIP, 7z alebo tar.gz, konverzia obrázkov s voľbou kvality a veľkosti, PDF, otočenie, rozpoznanie textu (OCR, na tomto počítači), prenos cez SSH na server bez rsyncu
 - dialóg Pripojiť (SSH s portom a kľúčom; SMB, AFP a NFS cez `gio`), import z FileZilly
 - obľúbené s farbami a ikonami, export a import `.rscfav` (ten istý súbor ako na macOS)
 - heslá k serverom v peňaženke systému (KWallet, GNOME Keyring cez `secret-tool`)
@@ -484,7 +484,7 @@ a týždenná kontrola na GitHube hľadá nové CVE pre verzie v poslednom vydan
 založí issue. Oprava sa k používateľom Windowsu dostane s ďalším vydaním cez aktualizáciu jedným klikom.
 
 Nástroje, ktoré appka len spúšťa, ak sú nainštalované (Homebrew rsync, 7-Zip, LibreOffice, heif-convert,
-pdfunite, nástroje na porovnávanie súborov ako VS Code, Meld, KDiff3 či WinMerge, AI agenti Claude Code,
+pdfunite, tesseract, nástroje na porovnávanie súborov ako VS Code, Meld, KDiff3 či WinMerge, AI agenti Claude Code,
 Gemini CLI a Codex), v appke nie sú a platia pre ne ich vlastné licencie; zoznam s účelom každého je
 v **Pomocník → Pomocné nástroje**. Funkcie AI bez kľúča len otvárajú stránky služieb Claude, ChatGPT a Gemini
 a kontrola súčtov len stránku VirusTotal – appka do nich nič sama neposiela. API služieb Anthropic, OpenAI

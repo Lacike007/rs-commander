@@ -1432,6 +1432,43 @@ check([dialog.verdict(r) for r in dialog.rows] == ["match", "mismatch", "missing
 dialog.done(0)
 QApplication.clipboard().clear()
 
+# Rozpoznať text (OCR): na Windowse skutočné OCR systému, inde náhradný tesseract (skutočný tu nemusí byť)
+from PySide6.QtGui import QColor, QFont, QImage, QPainter  # noqa: E402
+ocr_dir = base / "ocr"
+ocr_dir.mkdir()
+picture = QImage(900, 200, QImage.Format.Format_RGB32)
+picture.fill(QColor("white"))
+painter = QPainter(picture)
+painter.setFont(QFont("Arial", 48))
+painter.setPen(QColor("black"))
+painter.drawText(30, 120, "Faktura 2026 Bratislava")
+painter.end()
+picture.save(str(ocr_dir / "sken.png"))
+# Okno bez obrazovky na Windowse písmo nekreslí – tam hotový obrázok s textom z repozitára.
+sample = Path(__file__).resolve().parent.parent / "scripts" / "testing" / "ocr-sample.jpg"
+if sample.is_file():
+    shutil.copyfile(sample, ocr_dir / "sken.png")
+saved_tesseract = os.environ.get("RSYNCCOMMANDER_TESSERACT")
+if not WIN:
+    fake_ocr = ocr_dir / "tesseract"
+    fake_ocr.write_text("#!/bin/sh\nif [ \"$1\" = --list-langs ]; then printf 'List of available languages:\\neng\\nslk\\n'; exit 0; fi\n"
+                        f"printf '%s\\n' \"$@\" >> '{ocr_dir}/ocr-args.txt'\necho 'Faktura 2026 Bratislava'\n")
+    fake_ocr.chmod(0o755)
+    os.environ["RSYNCCOMMANDER_TESSERACT"] = str(fake_ocr)
+try:
+    scan_pdf = rc.make_pdf([str(ocr_dir / "sken.png")])
+    made = rc.recognize_text([str(ocr_dir / "sken.png"), scan_pdf])
+    texts = [Path(m).read_text(encoding="utf-8") for m in made]
+    ocr_ok = [Path(m).name for m in made] == ["sken.txt", "sken 2.txt"] and all("Faktura 2026" in t and "Bratislava" in t for t in texts)
+    if not WIN:
+        ocr_args = (ocr_dir / "ocr-args.txt").read_text()
+        ocr_ok = ocr_ok and "stdout\n-l\nslk+eng\n" in ocr_args
+    check(ocr_ok, f"rozpoznať text v obrázku a skene PDF {texts}")
+except RuntimeError as error:
+    check(False, f"rozpoznať text: {error}")
+if saved_tesseract is None:
+    os.environ.pop("RSYNCCOMMANDER_TESSERACT", None)
+
 # AI: odkazy s otázkou, obsah textových súborov, okno Spýtať sa AI, karta v Nastaveniach
 check([rc.AI.url("claude", "Zhrň & prelož?", False), rc.AI.url("claude", "a", True), rc.AI.url("chatgpt", "x y", False),
        rc.AI.url("gemini", "x", False), rc.AI.url("claude", "č" * (rc.AI.PROMPT_LIMIT + 1), False)]

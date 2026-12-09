@@ -820,6 +820,31 @@ func imageSelfTest() -> Bool {
             check(text.contains("pokazená.ppt") && text.contains("source file could not be loaded") && !text.contains("javaldx"),
                   "pokazený dokument: zrozumiteľná chyba")
         }
+        // Rozpoznať text: obrázok s nakresleným textom a PDF s textom aj bez neho.
+        let canvas = NSImage(size: NSSize(width: 900, height: 200))
+        canvas.lockFocus()
+        NSColor.white.setFill()
+        NSRect(x: 0, y: 0, width: 900, height: 200).fill()
+        ("Faktura 2026 Bratislava" as NSString).draw(at: NSPoint(x: 30, y: 70),
+                                                    withAttributes: [.font: NSFont.systemFont(ofSize: 56), .foregroundColor: NSColor.black])
+        canvas.unlockFocus()
+        let scan = folder + "/sken.png"
+        if let tiff = canvas.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+            try png.write(to: URL(fileURLWithPath: scan))
+        }
+        let scanPDF = try QuickActions.convert([scan], to: .pdf)
+        let texts = try QuickActions.recognizeText([scan, scanPDF[0]])
+        let read = texts.map { (try? String(contentsOfFile: $0, encoding: .utf8)) ?? "" }
+        check(texts.map { ($0 as NSString).lastPathComponent } == ["sken.txt", "sken 2.txt"]
+              && read.allSatisfy { $0.contains("Faktura 2026") && $0.contains("Bratislava") }, "rozpoznať text v obrázku a PDF \(read)")
+        do {
+            let blank = folder + "/prazdny.png"
+            try QuickActions.convert([source], to: .png).first.map { try FileManager.default.moveItem(atPath: $0, toPath: blank) }
+            _ = try QuickActions.recognizeText([blank])
+            check(false, "obrázok bez textu má hlásiť chybu")
+        } catch {
+            check(error.localizedDescription.contains("prazdny.png"), "obrázok bez textu: \(error.localizedDescription)")
+        }
     } catch {
         check(false, "chyba: \(error.localizedDescription)")
     }

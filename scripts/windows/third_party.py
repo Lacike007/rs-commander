@@ -69,6 +69,9 @@ def main(app: Path) -> None:
             copied += ["LGPL-3.0.txt", "GPL-3.0.txt"]
         lines += [f"{what} {dist.version}", f"  licencia / license: {license_name}",
                   f"  texty / texts: {', '.join('licenses/' + c for c in copied)}", f"  zdroje / source: {source}", ""]
+    if any((app / "_internal").rglob("Qt6Pdf*.dll")):
+        lines += ["Qt PDF (Qt6Pdf.dll) obsahuje PDFium / bundles PDFium – BSD-3-Clause, časti Apache-2.0",
+                  "  (licenses/PDFium-BSD-3-Clause.txt) – https://pdfium.googlesource.com/pdfium/", ""]
     lines += [
         "PyInstaller bootloader (Rsync Commander.exe) – GPL-2.0 with the PyInstaller bootloader exception,",
         "  which allows distributing it with programs under any license – https://github.com/pyinstaller/pyinstaller",

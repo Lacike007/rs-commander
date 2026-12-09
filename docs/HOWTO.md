@@ -417,6 +417,11 @@ Like *Quick Actions* in Finder: select files or folders (for example HEIC photos
   greyed out and says what is needed; *Helper Tools* shows the install command. WPS Office and
   ONLYOFFICE cannot convert without a window, so they are not used.
 - **Rotate Left / Right** rotates the images in place (as in Finder).
+- **Recognize Text** reads the text from images and scanned PDFs (OCR) and saves it next to them as
+  `name.txt`. It runs on this computer only, nothing is sent: on the Mac through the system (Vision), on
+  Windows through Windows OCR (languages follow the installed language packs), on Linux through
+  `tesseract` (`sudo apt install tesseract-ocr tesseract-ocr-slk`; without it the item is dimmed). PDF
+  pages that already contain text are just copied out.
 
 The new files (ZIP, PDF or converted images) are selected in the pane when done. The conversion uses the system tool `sips`;
 nothing needs to be installed.

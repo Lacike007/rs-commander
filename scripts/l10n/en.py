@@ -1009,4 +1009,8 @@ EN = {
 "Odošle sa len text chyby do %@.": "Only the error text is sent to %@.",
 "Odoslané:": "Sent:",
 "Vysvetliť cez AI": "Explain with AI",
+"Rozpoznať text (%@)": "Recognize Text (%@)",
+"Rozpoznať text": "Recognize Text",
+"V súboroch sa nenašiel žiadny text: %@": "No text was found in the files: %@",
+"„%@“ sa nedá otvoriť.": "“%@” cannot be opened.",
 }

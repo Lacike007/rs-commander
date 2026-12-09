@@ -405,6 +405,11 @@ Ako *Rýchle akcie* vo Finderi: označte súbory alebo priečinky (napríklad fo
   položka je zošednutá a hovorí, čo treba; príkaz na inštaláciu je v *Pomocných nástrojoch*.
   WPS Office a ONLYOFFICE bez okna prevádzať nevedia, preto sa nepoužívajú.
 - **Otočiť doľava / doprava** otočí obrázky priamo (ako vo Finderi).
+- **Rozpoznať text** prečíta text z obrázkov a skenov PDF (OCR) a uloží ho vedľa ako `meno.txt`.
+  Beží len na tomto počítači, nič sa neodosiela: na Macu cez systém (Vision), na Windowse cez OCR Windowsu
+  (jazyky podľa jazykových balíkov systému), na Linuxe cez `tesseract`
+  (`sudo apt install tesseract-ocr tesseract-ocr-slk`; bez neho je položka zošednutá). Strany PDF, ktoré
+  už text majú, sa len prepíšu.
 
 Nové súbory sa po dokončení v paneli označia (ZIP, PDF aj skonvertované obrázky). Konvertuje systémový nástroj `sips`, nič netreba
 inštalovať.
