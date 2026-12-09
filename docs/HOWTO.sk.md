@@ -361,6 +361,11 @@ poznajú (predvolená je navrchu), a *Iná aplikácia…*. Na Windowse otvorí o
 
 **Ukázať vo Finderi:** pravý klik → *Ukázať vo Finderi*.
 
+**Odoslať na server:** pravý klik na súbory alebo priečinky → *Odoslať na server* → server z obľúbených.
+Skopírujú sa do priečinka, ktorý má obľúbená uložený (bez priečinka do domovského na serveri), bez toho,
+aby ste server otvárali v paneli. Appka sa prihlási ako pri otvorení servera (uložené heslo, kľúč, port);
+keď sa spojiť nedá, ukáže okno s dôvodom a tlačidlom *Skúsiť znova*.
+
 Všetky tri možnosti sú aj v menu po pravom kliku.
 
 ## Zbaliť do ZIP / 7z / tar.gz, konvertovať obrázok, otočiť ho alebo vytvoriť PDF

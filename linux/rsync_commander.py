@@ -488,7 +488,7 @@ EN = {
         "Server passwords from the file are not stored on Linux – ssh will ask for them.",
     "Odobrať": "Remove", "Hore": "Up", "Dole": "Down", "Zavrieť": "Close",
     "Pomoc": "Help", "O úroveň vyššie": "Up one level", "Obnoviť": "Refresh", "Vymeniť panely": "Swap panes",
-    "Rýchle akcie": "Quick Actions", "Konvertovať obrázky (%d)…": "Convert Images (%d)…",
+    "Rýchle akcie": "Quick Actions", "Odoslať na server": "Send to server", "Pripájam sa k %s…": "Connecting to %s…", "Konvertovať obrázky (%d)…": "Convert Images (%d)…",
     "Zbaliť do %s": "Compress to %s", "Zbaliť do %s (%d)": "Compress to %s (%d)", "Archív": "Archive",
     "Archív %s sa nepodarilo vytvoriť.": "The %s archive could not be created.",
     "balenie do 7z": "packing into 7z",
@@ -2760,6 +2760,7 @@ class Pane(QWidget):
     pathChanged = Signal()
     command = Signal(str)
     transferRequested = Signal(list, str, bool)
+    sendRequested = Signal(list, str)
     loadFinished = Signal()
     connectFailed = Signal(str, str)
 
@@ -3680,6 +3681,14 @@ class Pane(QWidget):
                 quick.addSeparator()
                 quick.addAction(T("Otočiť doľava")).triggered.connect(lambda _=False: self.quick_rotate(images, -90))
                 quick.addAction(T("Otočiť doprava")).triggered.connect(lambda _=False: self.quick_rotate(images, 90))
+        servers = [i for i in Favorites.ordered()[1] if split_remote(i["path"])[0]]
+        if self.plain and rows and servers:
+            send = menu.addMenu(T("Odoslať na server"))
+            every_path = [e.path for e in rows]
+            for item in servers:
+                action = send.addAction(Favorites.title(item))
+                action.setToolTip(item["path"])
+                action.triggered.connect(lambda _=False, target=item["path"]: self.sendRequested.emit(every_path, target))
         menu.addSeparator()
         folders = [e.path for e in rows if e.is_dir]
         new = [p for p in folders if p not in favorites]
@@ -6780,6 +6789,7 @@ class MainWindow(QMainWindow):
             pane.transferRequested.connect(lambda sources, destination, move: self.transfer(
                 "move" if move else "copy", sources=sources, destination=destination))
             pane.connectFailed.connect(lambda path, message, p=pane: self.server_problem(p, path, message))
+            pane.sendRequested.connect(self.send_to_server)
 
         panes = QSplitter(Qt.Orientation.Horizontal)
         panes.addWidget(self.left)
@@ -7719,6 +7729,42 @@ class MainWindow(QMainWindow):
         box.exec()
         if box.clickedButton() is retry:
             pane.navigate(path)
+
+    def send_to_server(self, sources: list[str], server: str) -> None:
+        """Odoslať na server z obľúbených: najprv overí spojenie a cieľ (prihlási sa ako pri otvorení v paneli),
+        pri chybe okno s dôvodom a „Skúsiť znova“, inak kopírovanie do priečinka obľúbenej (bez cesty domov)."""
+        host = split_remote(server)[0]
+        self.status(T("Pripájam sa k %s…") % host)
+        process = QProcess(self)
+        process.setProcessEnvironment(engine_environment())
+
+        def done(*_) -> None:
+            self.status("")
+            raw = bytes(process.readAllStandardOutput()).decode("utf-8", "replace").strip()
+            try:
+                answer = json.loads(raw.splitlines()[-1]) if raw else {"error": bytes(process.readAllStandardError()).decode() or "?"}
+            except (json.JSONDecodeError, IndexError):
+                answer = {"error": raw[:300] or "?"}
+            process.deleteLater()
+            if answer.get("noRsync"):
+                HOSTS_WITHOUT_RSYNC.add(host)
+            message = answer.get("error")
+            if not message:
+                self.transfer("copy", sources=sources, destination=server)
+                return
+            hint = connection_hint(message)
+            box = QMessageBox(QMessageBox.Icon.Warning, "Rsync Commander",
+                              T("Nepodarilo sa pripojiť k serveru %s") % host if hint else T("Priečinok na serveri %s sa nedá načítať") % host,
+                              parent=self)
+            box.setInformativeText((hint + "\n\n" if hint else "") + message)
+            retry = box.addButton(T("Skúsiť znova"), QMessageBox.ButtonRole.AcceptRole)
+            box.addButton(T("Zavrieť"), QMessageBox.ButtonRole.RejectRole)
+            box.setDefaultButton(retry)
+            box.exec()
+            if box.clickedButton() is retry:
+                self.send_to_server(sources, server)
+        process.finished.connect(done)
+        process.start(ENGINE, ENGINE_LANGUAGE + ["--list-json", server])
 
     def warn(self, title: str, text: str = "") -> None:
         QMessageBox.warning(self, title, text)

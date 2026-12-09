@@ -1399,6 +1399,10 @@ enum Translations {
             "The Setting Could Not Be Changed",
         "macOS zmenu neprijal.":
             "macOS did not accept the change.",
+        "Odoslať na server":
+            "Send to Server",
+        "Pripájam sa k %@…":
+            "Connecting to %@…",
         "Heslo je slabé":
             "Weak Password",
         "Ak sa súbor dostane do cudzích rúk, také heslo sa dá uhádnuť skúšaním. Bezpečnejšie je aspoň 12 znakov s malými aj veľkými písmenami, číslicami a inými znakmi, alebo niekoľko náhodných slov za sebou.":

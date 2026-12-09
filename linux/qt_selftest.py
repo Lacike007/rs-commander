@@ -81,6 +81,7 @@ original_exec = QMessageBox.exec
 
 
 def box_exec(self):
+    answers.setdefault("shown", []).append(self.text())
     wanted = answers["box"]
     for button in self.buttons():
         if wanted and button.text() == wanted:
@@ -487,6 +488,12 @@ check('"meno@rsc-selftest.invalid": 822' in env.value("RSC_SSH_PORTS"), "pripoje
 check(rc.Favorites.load() == [{"path": host + ":www", "name": "Skúška"}], f"pripojenie: v obľúbených {rc.Favorites.load()}")
 wait(lambda: idle(window) and not window.left.remote, 40)
 check(window.left.path == before_connect, f"nedostupný server: panel sa vrátil ({window.left.path})")
+# Odoslať na server z obľúbených: nedostupný server sa ohlási oknom a nič sa nespustí
+answers["shown"], jobs_before = [], len(window.transfers.jobs)
+window.send_to_server([str(work / "text.txt")], host + ":www")
+wait(lambda: any("rsc-selftest.invalid" in t for t in answers["shown"]), 40)
+check(any("rsc-selftest.invalid" in t for t in answers["shown"]) and len(window.transfers.jobs) == jobs_before,
+      f"odoslať na server: nedostupný server sa ohlási ({answers['shown'][-1:]})")
 # Prevzatie údajov spod mena z verzií 2.5 a 2.6: presunie sa, čo na novom mieste nie je; nič sa neprepíše
 if not WIN:
     old_home = base / "staré meno"

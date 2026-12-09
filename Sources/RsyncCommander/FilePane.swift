@@ -807,6 +807,56 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
         onCommand?(.connect)
     }
 
+    /// Servery z obľúbených; položka skopíruje označené súbory do priečinka uloženého v obľúbenej
+    /// (bez cesty do domovského priečinka na serveri), bez otvárania servera v paneli.
+    private func sendMenu() -> NSMenu? {
+        let servers = Preferences.orderedFavorites().servers.filter { RemoteLocation($0) != nil }
+        guard !servers.isEmpty else { return nil }
+        let menu = NSMenu()
+        for server in servers {
+            let item = NSMenuItem(title: Preferences.favoriteTitle(server), action: #selector(sendToServer(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = server
+            item.toolTip = server
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    @objc private func sendToServer(_ sender: NSMenuItem) {
+        guard let server = sender.representedObject as? String else { return }
+        let sources = selectedEntries.map { $0.path }
+        guard !sources.isEmpty else { return }
+        send(sources, to: server)
+    }
+
+    /// Najprv overí, že sa dá k serveru pripojiť a cieľ existuje (prihlási sa ako pri otvorení v paneli);
+    /// pri chybe okno s dôvodom a „Skúsiť znova“, inak spustí kopírovanie.
+    private func send(_ sources: [String], to server: String) {
+        guard let location = RemoteLocation(server) else { return }
+        footer.stringValue = L("Pripájam sa k \(location.host)…")
+        RemoteLister.list(location, showHidden: false) { [weak self] _, failure in
+            guard let self else { return }
+            self.updateFooter()
+            guard let failure else {
+                self.onTransfer?(sources, server, false)
+                return
+            }
+            guard let window = self.window else { return }
+            let hint = Self.connectionHint(failure)
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = hint != nil ? L("Nepodarilo sa pripojiť k serveru \(location.host)")
+                : L("Priečinok na serveri \(location.host) sa nedá načítať")
+            alert.informativeText = (hint.map { $0 + "\n\n" } ?? "") + failure
+            alert.addButton(withTitle: L("Skúsiť znova"))
+            alert.addButton(withTitle: L("Zavrieť"))
+            alert.beginKeyedSheet(for: window) { [weak self] response in
+                if response == .alertFirstButtonReturn { self?.send(sources, to: server) }
+            }
+        }
+    }
+
     @objc private func revealInFinder() {
         guard isPlainFolder else { return }
         let urls = selectedEntries.map { $0.url }
@@ -1799,6 +1849,11 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
         if isPlainFolder, let quick = quickActionsMenu(rows.map { entries[$0] }) {
             let item = NSMenuItem(title: L("Rýchle akcie"), action: nil, keyEquivalent: "")
             item.submenu = quick
+            menu.addItem(item)
+        }
+        if isPlainFolder, !rows.isEmpty, let send = sendMenu() {
+            let item = NSMenuItem(title: L("Odoslať na server"), action: nil, keyEquivalent: "")
+            item.submenu = send
             menu.addItem(item)
         }
         menu.addItem(.separator())

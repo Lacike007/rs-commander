@@ -371,6 +371,11 @@ default one first) and *Other Application…*. On Windows it opens the system's 
 
 **Show in Finder:** right-click → *Show in Finder*.
 
+**Send to Server:** right-click files or folders → *Send to Server* → a server from your favorites.
+They are copied into the folder saved in that favorite (without one, into your home folder on the
+server), without opening the server in a pane. The app logs in as when you open the server (saved
+password, key, port); when it cannot connect, a window says why and offers *Try Again*.
+
 All three are also in the right-click menu.
 
 ## Compress to ZIP / 7z / tar.gz, convert an image, rotate it or create a PDF
