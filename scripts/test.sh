@@ -192,7 +192,7 @@ cat "$WORK/zly.tar"
 SH
 chmod +x "$WORK/zlessh"
 export RSC_SSH_TOOL="$WORK/zlessh"
-perms() { stat -f %Lp "$1" 2> /dev/null || stat -c %a "$1" }
+perms() { stat -c %a "$1" 2> /dev/null || stat -f %Lp "$1" }
 "$BIN" --headless copy "$WORK/domov" "srv:/kdekolvek/chcem" --via-ssh > "$WORK/out.txt" 2>&1
 [[ -f "$WORK/domov/chcem/f.txt" && ! -e "$WORK/domov/.zshrc" ]] && pass "cez SSH: server nepodstrčí nepýtané súbory" \
     || { fail "cez SSH: server nepodstrčí nepýtané súbory"; ls -la "$WORK/domov" | sed 's/^/        /'; sed 's/^/        /' "$WORK/out.txt" }
