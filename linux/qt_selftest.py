@@ -2026,18 +2026,18 @@ check(rc.Discovery.parse_avahi(avahi_out) == [("MacBook Air užívateľa", "MacB
 SC = rc.SerialConsole
 check(SC.describe("ttyUSB0", None, 0x0403) == "FTDI – ttyUSB0" and SC.describe("ttyACM0", "Cisco USB Console", 0x05A6)
       == "Cisco USB Console – ttyACM0" and SC.describe("ttyUSB1", "", None).endswith(" – ttyUSB1"), "sériová konzola: názvy káblov")
-sysfs = base / "sys-tty"
-(sysfs / "usb1" / "1-1" / "1-1:1.0" / "ttyUSB0").mkdir(parents=True)
-(sysfs / "usb1" / "1-1" / "idVendor").write_text("067b\n")
-(sysfs / "usb1" / "1-1" / "product").write_text("USB-Serial Controller\n")
-(sysfs / "class").mkdir()
-(sysfs / "class" / "ttyUSB0").mkdir()
-if not WIN:
+if not WIN:  # názvy ako „1-1:1.0“ Windows nedovolí
+    sysfs = base / "sys-tty"
+    (sysfs / "usb1" / "1-1" / "1-1:1.0" / "ttyUSB0").mkdir(parents=True)
+    (sysfs / "usb1" / "1-1" / "idVendor").write_text("067b\n")
+    (sysfs / "usb1" / "1-1" / "product").write_text("USB-Serial Controller\n")
+    (sysfs / "class" / "ttyUSB0").mkdir(parents=True)
     (sysfs / "class" / "ttyUSB0" / "device").symlink_to(sysfs / "usb1" / "1-1" / "1-1:1.0")
-(sysfs / "class" / "ttyS0").mkdir()
-if not WIN:
+    (sysfs / "class" / "ttyS0").mkdir()
     check(SC.linux_ports(str(sysfs / "class"), "/dev") == [("/dev/ttyUSB0", "USB-Serial Controller – ttyUSB0")],
           f"sériová konzola: káble v /sys {SC.linux_ports(str(sysfs / 'class'), '/dev')}")
+else:
+    check(isinstance(SC.ports(), list), f"sériová konzola: COM porty {SC.ports()}")
 garbage = bytes([0x80, 0xF8, 0x00, 0xE0, 0x78, 0x86, 0x00, 0xFE])
 check(SC.detect("x", probe=lambda _p, s: b"\r\nMikroTik Login: " if s == 115200 else garbage) == (115200, "MikroTik Login:")
       and SC.detect("x", probe=lambda _p, _s: b"") == (None, "") and SC.score(garbage) < 0.5, "sériová konzola: rýchlosť")
