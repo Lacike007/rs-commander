@@ -641,6 +641,7 @@ EN = {
         "apt has not found a version newer than %s yet. The repository is refreshed together with the release; try again in a while.",
     "Rsync Commander %s je nainštalovaný": "Rsync Commander %s Is Installed",
     "Nová verzia sa použije po opätovnom spustení.": "The new version is used after a restart.",
+    "Ešte beží verzia %s spustená pred aktualizáciou. Nová sa použije po opätovnom spustení.": "Version %s, started before the update, is still running. The new version is used after a restart.",
     "Spustiť znova": "Restart",
     "V sieti…": "Nearby…",
     "Nájde počítače v miestnej sieti, ktoré ohlasujú SSH alebo zdieľanie súborov (Bonjour / mDNS)": "Finds computers on the local network that announce SSH or file sharing (Bonjour / mDNS)",
@@ -2990,10 +2991,18 @@ class AptUpdate:
         return ["pkexec", "/bin/sh", "-c", script]
 
     @staticmethod
-    def relaunch_arguments(pid: int) -> list[str]:
+    def relaunch_arguments(pid: int, launcher: str | None = None) -> list[str]:
         """Spustí novú verziu až po skončení tejto (inak by ju zachytila ešte bežiaca appka)."""
         return ["/bin/sh", "-c", 'while kill -0 "$0" 2>/dev/null; do sleep 0.2; done; exec "$1"',
-                str(pid), AptUpdate.LAUNCHER]
+                str(pid), launcher or AptUpdate.LAUNCHER]
+
+    @staticmethod
+    def relaunch(window, launcher: str | None = None) -> None:
+        """Zavrie appku a spustí ju znova (novú verziu z disku)."""
+        arguments = AptUpdate.relaunch_arguments(os.getpid(), launcher)
+        started = QProcess.startDetached(arguments[0], arguments[1:])
+        if started[0] if isinstance(started, tuple) else started:
+            window.quit_app()
 
 
 class UpdateFailed(Exception):
@@ -6172,8 +6181,50 @@ class DuplicateInstall:
         if box.clickedButton() is not go:
             return
         DuplicateInstall.remove_manual()
-        subprocess.Popen(["/usr/bin/rsync-commander"], start_new_session=True, stdin=subprocess.DEVNULL)
-        QTimer.singleShot(0, window.quit_app)
+        # Nová sa spustí až po skončení tejto, inak by ju zachytila ešte bežiaca appka a nová by hneď skončila.
+        AptUpdate.relaunch(window)
+
+
+class InstalledVersion:
+    """apt (alebo nové install.sh) vymení súbory pod bežiacou appkou; tá ostáva v paneli úloh na starej verzii,
+    kým ju niekto úplne neukončí. Keď je na disku novšia verzia, appka ponúkne opätovné spustenie."""
+
+    offered: str | None = None
+
+    @staticmethod
+    def on_disk(path: Path | None = None) -> str | None:
+        if ON_WINDOWS or sys.platform == "darwin":
+            return None
+        try:
+            return DuplicateInstall.package_version(path or Path(__file__).resolve())
+        except OSError:
+            return None
+
+    @staticmethod
+    def launcher() -> str:
+        try:
+            manual = DuplicateInstall.MANUAL in Path(__file__).resolve().parents
+        except OSError:
+            manual = False
+        return str(Path.home() / ".local/bin/rsync-commander") if manual else AptUpdate.LAUNCHER
+
+    @staticmethod
+    def offer(window) -> None:
+        version = InstalledVersion.on_disk()
+        if (not version or not UpdateCheck.is_newer(version, VERSION) or version == InstalledVersion.offered
+                or QApplication.activeModalWidget() is not None):
+            return
+        InstalledVersion.offered = version
+        box = QMessageBox(QMessageBox.Icon.Information, "Rsync Commander",
+                          T("Rsync Commander %s je nainštalovaný") % version, parent=window)
+        box.setInformativeText(T("Ešte beží verzia %s spustená pred aktualizáciou. Nová sa použije po opätovnom spustení.")
+                               % VERSION)
+        again = box.addButton(T("Spustiť znova"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(T("Neskôr"), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(again)
+        box.exec()
+        if box.clickedButton() is again:
+            AptUpdate.relaunch(window, InstalledVersion.launcher())
 
 
 class Tray(QObject):
@@ -11672,6 +11723,8 @@ class MainWindow(QMainWindow):
         self.show()
         self.raise_()
         self.activateWindow()
+        # Appka mohla dlho bežať v paneli úloh, kým apt nainštaloval novú verziu.
+        QTimer.singleShot(400, lambda: InstalledVersion.offer(self))
 
     def quit_app(self) -> None:
         self.quitting = True
@@ -12009,10 +12062,7 @@ class MainWindow(QMainWindow):
         box.setDefaultButton(again)
         box.exec()
         if box.clickedButton() is again:
-            arguments = AptUpdate.relaunch_arguments(os.getpid())
-            started = QProcess.startDetached(arguments[0], arguments[1:])
-            if started[0] if isinstance(started, tuple) else started:
-                self.quit_app()
+            AptUpdate.relaunch(self)
 
     # Import z FileZilly
 
@@ -13339,6 +13389,10 @@ def main() -> int:
         QTimer.singleShot(3000, lambda: WINDOWS and WINDOWS[0].check_updates(manual=False))
         # Ručná kópia vedľa novšieho balíka z apt: ponúkne jej odstránenie.
         QTimer.singleShot(1500, lambda: WINDOWS and DuplicateInstall.offer(WINDOWS[0]))
+        # Aktualizácia cez apt počas behu: raz za 15 minút pozrie verziu na disku (len pri viditeľnom okne).
+        installed_check = QTimer(window)
+        installed_check.timeout.connect(lambda: window.isVisible() and InstalledVersion.offer(window))
+        installed_check.start(15 * 60 * 1000)
         # Pri prvom spustení (raz) ukáže Pomocné nástroje, ak niečo odporúčané chýba – ako na macOS.
         QTimer.singleShot(1500, lambda: WINDOWS and DependenciesDialog.check_at_first_launch(WINDOWS[0]))
     # Len na kontrolu vzhľadu bez obrazovky: --screenshot <súbor.png> (napr. s QT_QPA_PLATFORM=offscreen).

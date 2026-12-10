@@ -894,6 +894,22 @@ if not WIN:
     check(len(warned) == 1 and A.MANUAL in warned[0] and "Unable to locate" in warned[0], "apt: chyba ukáže príkaz pre Terminál; zavreté heslo nič")
     answers["box"] = None
     A.available, A.command, A.installed_version = (staticmethod(f) for f in real)
+    # apt vymenil súbory pod bežiacou appkou (bola v paneli úloh): ponúkne opätovné spustenie, raz pre každú verziu.
+    I = rc.InstalledVersion
+    (base / "novy.py").write_text('#!/usr/bin/env python3\nVERSION = "99.2"\n', encoding="utf-8")
+    check(I.on_disk(base / "novy.py") == "99.2" and I.on_disk() == rc.VERSION and I.launcher() == A.LAUNCHER,
+          "nainštalovaná verzia: číta sa zo súboru na disku")
+    real_on_disk = I.on_disk
+    I.on_disk = staticmethod(lambda path=None: rc.VERSION)
+    answers["box"], answers["shown"] = "Neskôr", []
+    I.offer(window)
+    I.on_disk = staticmethod(lambda path=None: "99.2")
+    I.offer(window)
+    I.offer(window)
+    I.on_disk = staticmethod(real_on_disk)
+    check(answers["shown"] == ["Rsync Commander 99.2 je nainštalovaný"] and I.offered == "99.2",
+          f"nainštalovaná verzia: novšia na disku ponúkne opätovné spustenie raz {answers['shown']}")
+    answers["box"], I.offered = None, None
 
 # Disk zo siete: gio sa pýta na meno a heslo, pripojený disk sa otvorí v paneli (tu náhradný gio).
 # Na Windowse disk pripája systém sám (WNetAddConnection2) a bez skutočného servera sa to skúšať nedá.

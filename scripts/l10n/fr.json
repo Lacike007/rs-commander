@@ -1236,5 +1236,6 @@
  "⚠︎ Rozdielov: %@": "⚠︎ Différences : %@",
  "\nOverenie – rozdielov: %@.\n": "\nVérification – différences : %@.\n",
  "Overenie našlo rozdiely (%@)%@": "La vérification a trouvé des différences (%@)%@",
- "Presunúť položky (%@) do\n%@?": "Déplacer les éléments (%@) vers\n%@ ?"
+ "Presunúť položky (%@) do\n%@?": "Déplacer les éléments (%@) vers\n%@ ?",
+ "Ešte beží verzia %@ spustená pred aktualizáciou. Nová sa použije po opätovnom spustení.": "La version %@, lancée avant la mise à jour, est toujours en cours d'exécution. La nouvelle version sera utilisée après un redémarrage."
 }
