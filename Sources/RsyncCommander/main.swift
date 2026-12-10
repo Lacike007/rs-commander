@@ -8,12 +8,15 @@ import Foundation
 // Appka spustená z relácie Claude Code (napr. cez build.sh) by jej premenné odovzdala AI agentovi
 // v Termináli a ten by sa správal ako vnorená relácia (vypnuté ukladanie prepisu). Zahodia sa hneď na začiatku,
 // len keď appku naozaj spustila relácia (CLAUDECODE); vlastné nastavenia z profilu si shell agenta načíta znova.
+// Na Windowse jadro agenta nespúšťa (rieši to okno Qt) a unsetenv tam nie je.
+#if !os(Windows)
 if ProcessInfo.processInfo.environment["CLAUDECODE"] != nil {
     for key in ProcessInfo.processInfo.environment.keys
     where key == "CLAUDECODE" || key == "CLAUDE_PID" || key == "CLAUDE_EFFORT" || key.hasPrefix("CLAUDE_CODE_") {
         unsetenv(key)
     }
 }
+#endif
 
 // Appka sa do verzie 2.2 volala RsyncFinder (`local.rsyncfinder`), do verzie 2.4 Rsync Commander
 // (`local.rsynccommander`) a vo verziách 2.5 a 2.6 RS Commander (`local.rscommander`). Od verzie 2.7 je to
