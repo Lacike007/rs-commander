@@ -482,12 +482,24 @@ The favorite icons in `Resources/Emoji` are [Fluent Emoji](https://github.com/mi
 by Microsoft, used under the MIT license (text in `Resources/Emoji/LICENSE`);
 `scripts/fetch_emoji.py` downloads them again.
 
+The Linux engine (deb and tar.gz) is built with the Swift standard library, Foundation and ICU linked
+in; their licenses (Apache-2.0 with Runtime Library Exception, Unicode License v3) are installed next to
+the app (`/usr/share/doc/rsync-commander`, or `licenses` in the tar.gz).
+
 The Windows installer also contains separate programs and libraries under their own licenses:
-Python (PSF), Qt and PySide6 (LGPL-3.0), cryptography with OpenSSL (Apache-2.0), pypdf (BSD), the Swift
-runtime (Apache-2.0), and rsync, OpenSSH and bsdtar from [MSYS2](https://www.msys2.org) (rsync is
-GPL-3.0). The installed folder lists each of them with its version, license text and the address of
-its source code (`THIRD-PARTY-NOTICES.txt`, `licenses`, `engine\tools\VERSIONS.txt`). It contains
-no HEVC codec: HEIC photos are read by Windows' own extensions. Every build takes the latest rsync and
+Python (PSF), Qt, PySide6 and Shiboken6 (LGPL-3.0), cryptography with OpenSSL (Apache-2.0), pypdf (BSD),
+the PyInstaller bootloader (GPL-2.0 with the bootloader exception), the Swift runtime and Foundation
+(Apache-2.0) with ICU (Unicode License v3), libxml2 (MIT), libcurl (curl license) and zlib, the
+Microsoft Visual C++ runtime, and from [MSYS2](https://www.msys2.org) rsync, OpenSSH (ssh, ssh-keygen),
+bsdtar, bash (`sh.exe`), coreutils (`rm.exe`) and the msys2-runtime with their libraries (rsync, bash,
+coreutils and msys2-runtime are GPL-3.0; libiconv, libintl, libidn2 and gcc-libs are (L)GPL). The
+installed folder lists each of them with its version, license text and the address of its source code
+(`THIRD-PARTY-NOTICES.txt`, `licenses`, `engine\tools\VERSIONS.txt`). The exact MSYS2 source archives
+of the bundled packages are attached to each [release](https://github.com/Lacike007/rsync-commander/releases)
+next to the installer (and published at [repo.msys2.org](https://repo.msys2.org/msys/sources/)); for at
+least three years after a version was last distributed, the complete corresponding source code of these
+GPL/LGPL components is also available on request through an issue, for no more than the cost of
+providing it. It contains no HEVC codec: HEIC photos are read by Windows' own extensions. Every build takes the latest rsync and
 OpenSSH from MSYS2, and a weekly check on GitHub looks up new CVEs for the versions in the latest
 release and opens an issue when one applies; a fix reaches Windows users with the next release
 through the one-click update.

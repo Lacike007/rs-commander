@@ -10,37 +10,49 @@ enum SpaceUsage {
         var isDirectory: Bool
     }
 
-    /// Príkaz pre shell (lokálny aj na serveri, macOS aj Linux): pre každú položku priečinka riadok
-    /// „kB<TAB>D|F<TAB>názov“. Názvy s novým riadkom sa vynechajú – inak by sa nimi dal podvrhnúť riadok
-    /// (napr. s názvom „..“) a Presunúť do koša by mierilo inam. -x: nejde do iných diskov pripojených vnútri.
+    /// Príkaz pre shell (lokálny aj na serveri, macOS aj Linux), veľkosť každej položky priečinka.
+    /// -x: nejde do iných diskov pripojených vnútri.
     static func command(_ folder: String) -> String {
+        // Najprv typ každej položky („T<TAB>D|F<TAB>názov“), potom jeden du pre všetky („kB<TAB>./názov“): pevný odkaz
+        // zdieľaný viacerými položkami sa tak započíta len raz a du beží namiesto shellu (exec), takže sa dá zastaviť.
+        // Názvy s novým riadkom sa vynechajú – nimi by sa dal podvrhnúť riadok (napr. „..“) a Do koša by mierilo inam.
+        // Pri obrovskom priečinku (dlhý zoznam argumentov) ide du po dávkach cez xargs.
         let quoted = SSH.quote(folder.isEmpty ? "." : folder)
-        return "cd -- \(quoted) || exit 1; nl=$(printf '\\n_'); nl=${nl%_}; for f in * .[!.]* ..?*; do "
+        return "cd -- \(quoted) || exit 1; nl=$(printf '\\n_'); nl=${nl%_}; set --; for f in * .[!.]* ..?*; do "
             + "case $f in *\"$nl\"*) continue;; esac; { [ -e \"$f\" ] || [ -L \"$f\" ]; } || continue; "
-            + "t=F; [ -d \"$f\" ] && [ ! -L \"$f\" ] && t=D; s=$(du -sk -x -- \"$f\" 2>/dev/null | cut -f1); "
-            + "printf '%s\\t%s\\t%s\\n' \"${s:-0}\" \"$t\" \"$f\"; done"
+            + "t=F; [ -d \"$f\" ] && [ ! -L \"$f\" ] && t=D; printf 'T\\t%s\\t%s\\n' \"$t\" \"$f\"; set -- \"$@\" \"./$f\"; done; "
+            + "[ $# -gt 0 ] || exit 0; if [ $# -gt 4000 ]; then printf '%s\\0' \"$@\" | xargs -0 du -sk -x -- 2>/dev/null; exit 0; fi; "
+            + "exec du -sk -x -- \"$@\" 2>/dev/null"
     }
 
     /// Položky z výstupu príkazu `command`: (celkom, položky od najväčšej). Názov musí byť obyčajná položka priečinka.
     static func parse(_ output: String) -> (total: Int64, items: [Item]) {
-        var items: [Item] = []
+        var types: [(name: String, isDirectory: Bool)] = []
         var seen = Set<String>()
+        var sizes: [String: Int64] = [:]
         // Delí sa presne na znaku nového riadka: „\r\n“ je pre Swift jeden znak a riadky by sa zliali.
         for scalars in output.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: true) {
             let line = String(String.UnicodeScalarView(scalars))
             let fields = line.split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false)
-            guard fields.count == 3, let kilobytes = Int64(fields[0]), fields[1] == "D" || fields[1] == "F" else { continue }
-            let itemName = String(fields[2])
-            guard isPlainName(itemName), seen.insert(itemName).inserted else { continue }
-            items.append(Item(name: itemName, size: kilobytes * 1024, isDirectory: fields[1] == "D"))
+            if fields.count == 3, fields[0] == "T", fields[1] == "D" || fields[1] == "F" {
+                let itemName = String(fields[2])
+                guard isPlainName(itemName), seen.insert(itemName).inserted else { continue }
+                types.append((itemName, fields[1] == "D"))
+            } else if let tab = line.firstIndex(of: "\t"), let kilobytes = Int64(line[..<tab]),
+                      line[line.index(after: tab)...].hasPrefix("./") {
+                sizes[String(line[line.index(tab, offsetBy: 3)...])] = kilobytes * 1024
+            }
         }
+        let items = types.map { Item(name: $0.name, size: sizes[$0.name] ?? 0, isDirectory: $0.isDirectory) }
         let total = items.reduce(Int64(0)) { $0 + $1.size }
         return (total, items.sorted { $0.size != $1.size ? $0.size > $1.size : $0.name < $1.name })
     }
 
     /// Obyčajný názov položky v priečinku: nie prázdny, „.“, „..“, bez lomky a nového riadku.
     static func isPlainName(_ name: String) -> Bool {
-        !name.isEmpty && name != "." && name != ".." && !name.contains("/") && !name.contains("\n") && !name.contains("\0")
+        // Bez riadiacich znakov a oddeľovačov riadkov: nimi by sa dal podvrhnúť riadok alebo zmiasť potvrdenie.
+        !name.isEmpty && name != "." && name != ".." && !name.contains("/")
+            && !name.unicodeScalars.contains { $0.value < 0x20 || [0x7f, 0x85, 0x2028, 0x2029].contains($0.value) }
     }
 }
 
@@ -165,9 +177,13 @@ final class SpaceUsageController: NSObject, NSTableViewDataSource, NSTableViewDe
     /// Správa, ktorá sa má ukázať po najbližšom načítaní namiesto súčtu.
     private var notice: String?
 
+    private var remoteTask: SSH.Task?
+
     private func stop() {
         if let process, process.isRunning { process.terminate() }
         process = nil
+        remoteTask?.cancel()
+        remoteTask = nil
     }
 
     private func load() {
@@ -194,7 +210,7 @@ final class SpaceUsageController: NSObject, NSTableViewDataSource, NSTableViewDe
             self.updateButtons()
         }
         if let remote {
-            SSH.run(host: remote.host, command: "sh -c " + SSH.quote(SpaceUsage.command(remote.path))) { _, output in finish(output) }
+            remoteTask = SSH.run(host: remote.host, command: "sh -c " + SSH.quote(SpaceUsage.command(remote.path))) { _, output in finish(output) }
             return
         }
         let process = Process()

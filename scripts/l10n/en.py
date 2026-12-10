@@ -1035,4 +1035,5 @@ EN = {
     "Preskočené súbory sa nedajú z prenosu vynechať – prenos sa nespustil.": "The skipped files cannot be left out of the transfer – the transfer did not start.",
     "Terminál (macOS)": "Terminal (macOS)",
     "Tieto položky sa nepodarilo uložiť pod ich názvom: %@": "These items could not be saved under their names: %@",
+    "Na serveri je to odkaz alebo zvláštny súbor, nie obyčajný súbor.": "On the server this is a link or a special file, not a regular file.",
 }

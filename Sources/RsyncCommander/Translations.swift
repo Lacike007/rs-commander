@@ -2009,6 +2009,8 @@ enum Translations {
             "The skipped files cannot be left out of the transfer – the transfer did not start.",
         "Terminál (macOS)":
             "Terminal (macOS)",
+        "Na serveri je to odkaz alebo zvláštny súbor, nie obyčajný súbor.":
+            "On the server this is a link or a special file, not a regular file.",
     ]
     static let fr: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nCertains volumes n’ont pas de Corbeille – essayez Supprimer définitivement.",
@@ -2234,6 +2236,7 @@ enum Translations {
         "Na premenovanie označte v aktívnom paneli práve jednu položku.": "Pour renommer, sélectionnez exactement un élément dans le panneau actif.",
         "Na prevod dokumentov do PDF treba LibreOffice. Stiahnete ho zo stránky libreoffice.org alebo nainštalujete príkazom:\n\nbrew install --cask libreoffice": "La conversion de documents en PDF nécessite LibreOffice. Téléchargez-le depuis libreoffice.org ou installez-le avec :\n\nbrew install --cask libreoffice",
         "Na serveri ho spustíte sami v Termináli (Nástroje → Otvoriť Terminál v tomto priečinku), ak je tam nainštalovaný.": "Sur un serveur, lancez-le vous-même dans le Terminal (Outils → Ouvrir le Terminal dans ce dossier) s’il y est installé.",
+        "Na serveri je to odkaz alebo zvláštny súbor, nie obyčajný súbor.": "Sur le serveur, c’est un lien ou un fichier spécial, pas un fichier ordinaire.",
         "Na serveri nie je nainštalovaný rsync. Priečinky sa dajú prehliadať aj bez neho, ale na kopírovanie ho treba nainštalovať aj na server (napr. sudo apt install rsync).": "rsync n’est pas installé sur le serveur. Les dossiers peuvent être parcourus sans lui, mais la copie nécessite aussi rsync sur le serveur (par ex. sudo apt install rsync).",
         "Na serveri sa počítajú len súbory": "Sur un serveur, seuls les fichiers sont vérifiés",
         "Na serveri „%@“ nie je rsync": "rsync n’est pas installé sur « %@ »",
@@ -3239,6 +3242,7 @@ enum Translations {
         "Na premenovanie označte v aktívnom paneli práve jednu položku.": "Para renombrar, selecciona exactamente un ítem en el panel activo.",
         "Na prevod dokumentov do PDF treba LibreOffice. Stiahnete ho zo stránky libreoffice.org alebo nainštalujete príkazom:\n\nbrew install --cask libreoffice": "Convertir documentos a PDF requiere LibreOffice. Descárgalo de libreoffice.org o instálalo con:\n\nbrew install --cask libreoffice",
         "Na serveri ho spustíte sami v Termináli (Nástroje → Otvoriť Terminál v tomto priečinku), ak je tam nainštalovaný.": "En un servidor, inícialo tú mismo en Terminal (Herramientas → Abrir Terminal en esta carpeta) si está instalado allí.",
+        "Na serveri je to odkaz alebo zvláštny súbor, nie obyčajný súbor.": "En el servidor es un enlace o un archivo especial, no un archivo normal.",
         "Na serveri nie je nainštalovaný rsync. Priečinky sa dajú prehliadať aj bez neho, ale na kopírovanie ho treba nainštalovať aj na server (napr. sudo apt install rsync).": "rsync no está instalado en el servidor. Las carpetas se pueden explorar sin él, pero para copiar también hace falta rsync en el servidor (p. ej., sudo apt install rsync).",
         "Na serveri sa počítajú len súbory": "En un servidor solo se comprueban archivos",
         "Na serveri „%@“ nie je rsync": "rsync no está instalado en “%@”",
@@ -4244,6 +4248,7 @@ enum Translations {
         "Na premenovanie označte v aktívnom paneli práve jednu položku.": "Pro přejmenování označte v aktivním panelu právě jednu položku.",
         "Na prevod dokumentov do PDF treba LibreOffice. Stiahnete ho zo stránky libreoffice.org alebo nainštalujete príkazom:\n\nbrew install --cask libreoffice": "Pro převod dokumentů do PDF je třeba LibreOffice. Stáhnete ho ze stránky libreoffice.org nebo nainstalujete příkazem:\n\nbrew install --cask libreoffice",
         "Na serveri ho spustíte sami v Termináli (Nástroje → Otvoriť Terminál v tomto priečinku), ak je tam nainštalovaný.": "Na serveru ho spustíte sami v Terminálu (Nástroje → Otevřít Terminál v této složce), pokud je tam nainstalovaný.",
+        "Na serveri je to odkaz alebo zvláštny súbor, nie obyčajný súbor.": "Na serveru je to odkaz nebo zvláštní soubor, ne obyčejný soubor.",
         "Na serveri nie je nainštalovaný rsync. Priečinky sa dajú prehliadať aj bez neho, ale na kopírovanie ho treba nainštalovať aj na server (napr. sudo apt install rsync).": "Na serveru není nainstalovaný rsync. Složky lze procházet i bez něj, ale pro kopírování ho je třeba nainstalovat i na server (např. sudo apt install rsync).",
         "Na serveri sa počítajú len súbory": "Na serveru se počítají jen soubory",
         "Na serveri „%@“ nie je rsync": "Na serveru „%@“ není rsync",
@@ -5249,6 +5254,7 @@ enum Translations {
         "Na premenovanie označte v aktívnom paneli práve jednu položku.": "Aby zmienić nazwę, zaznacz dokładnie jeden element w aktywnym panelu.",
         "Na prevod dokumentov do PDF treba LibreOffice. Stiahnete ho zo stránky libreoffice.org alebo nainštalujete príkazom:\n\nbrew install --cask libreoffice": "Konwersja dokumentów do PDF wymaga LibreOffice. Pobierz go ze strony libreoffice.org lub zainstaluj poleceniem:\n\nbrew install --cask libreoffice",
         "Na serveri ho spustíte sami v Termináli (Nástroje → Otvoriť Terminál v tomto priečinku), ak je tam nainštalovaný.": "Na serwerze uruchom go samodzielnie w Terminalu (Narzędzia → Otwórz Terminal w tym folderze), jeśli jest tam zainstalowany.",
+        "Na serveri je to odkaz alebo zvláštny súbor, nie obyčajný súbor.": "Na serwerze to dowiązanie lub plik specjalny, a nie zwykły plik.",
         "Na serveri nie je nainštalovaný rsync. Priečinky sa dajú prehliadať aj bez neho, ale na kopírovanie ho treba nainštalovať aj na server (napr. sudo apt install rsync).": "rsync nie jest zainstalowany na serwerze. Foldery można przeglądać bez niego, ale kopiowanie wymaga rsync także na serwerze (np. sudo apt install rsync).",
         "Na serveri sa počítajú len súbory": "Na serwerze sprawdzane są tylko pliki",
         "Na serveri „%@“ nie je rsync": "rsync nie jest zainstalowany na „%@”",

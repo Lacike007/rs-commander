@@ -399,7 +399,8 @@ final class ChecksumController: NSObject, NSTableViewDataSource, NSTableViewDele
                 return
             }
             status.stringValue = L("Počítam na serveri…")
-            SSH.run(host: remote.host, command: command) { [weak self] _, output in
+            remoteTask?.cancel()
+            remoteTask = SSH.run(host: remote.host, command: command) { [weak self] _, output in
                 guard let self, !run.isCancelled else { return }
                 let found = Checksum.parseRemote(output)
                 for index in self.rows.indices {
@@ -614,8 +615,12 @@ final class ChecksumController: NSObject, NSTableViewDataSource, NSTableViewDele
         NSWorkspace.shared.open(url)
     }
 
+    /// Výpočet na serveri; po zatvorení okna sa ssh ukončí.
+    private var remoteTask: SSH.Task?
+
     @objc private func closeTapped() {
         run.cancel()
+        remoteTask?.cancel()
         parent?.endSheet(panel)
     }
 

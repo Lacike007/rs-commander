@@ -409,11 +409,28 @@ enum QuickActions {
     /// by pridal súbory ._meno a rozšírené atribúty (aj adresu, odkiaľ bol súbor stiahnutý). Vlastník sa neukladá,
     /// aby archív neprezradil meno účtu. Archív vzniká v skrytom priečinku vedľa a až hotový dostane voľné meno
     /// bez prepisovania (podstrčený odkaz s rovnakým menom ho nepresmeruje).
+    /// Pracovné priečinky .rsc-pack-* staršie ako deň: zvyšky balenia, ktoré prerušilo ukončenie appky.
+    /// Len priečinky (nie odkazy) vlastnené týmto používateľom.
+    static func sweepStaleWork(in folder: String) {
+        let fm = FileManager.default
+        guard let names = try? fm.contentsOfDirectory(atPath: folder) else { return }
+        let limit = Date().addingTimeInterval(-86_400)
+        for name in names where name.hasPrefix(".rsc-pack-") {
+            let path = (folder as NSString).appendingPathComponent(name)
+            guard let attributes = try? fm.attributesOfItem(atPath: path),
+                  attributes[.type] as? FileAttributeType == .typeDirectory,
+                  (attributes[.ownerAccountID] as? NSNumber)?.uint32Value == getuid(),
+                  let modified = attributes[.modificationDate] as? Date, modified < limit else { continue }
+            try? fm.removeItem(atPath: path)
+        }
+    }
+
     static func pack(_ paths: [String], as format: PackFormat = .zip) throws -> String {
         guard let first = paths.first else { throw Failure(message: L("Nie je čo zbaliť.")) }
         let folder = (first as NSString).deletingLastPathComponent
         let names = paths.map { ($0 as NSString).lastPathComponent }
         let base = names.count == 1 ? names[0] : L("Archív")
+        sweepStaleWork(in: folder)
         var template = Array(((folder as NSString).appendingPathComponent(".rsc-pack-XXXXXX")).utf8CString)
         guard let made = mkdtemp(&template) else {
             throw Failure(message: L("Archív \(format.title) sa nepodarilo vytvoriť.") + "\n\n" + String(cString: strerror(errno)))

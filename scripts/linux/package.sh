@@ -16,6 +16,16 @@ DIST="$ROOT/dist"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$DIST"
+# Jadro je zostavené s --static-swift-stdlib: obsahuje knižnicu Swiftu, Foundation a ICU. Ich licencie
+# (tie isté texty ako vo Windows balíku) idú do .deb aj do tar.gz.
+LICENSES="$ROOT/packaging/windows/licenses"
+ENGINE_LICENSES="Swift-Apache-2.0-with-Runtime-Library-Exception.txt ICU-Unicode-3.0.txt"
+for text in $ENGINE_LICENSES; do
+    [ -f "$LICENSES/$text" ] || { echo "Chýba licencia $LICENSES/$text" >&2; exit 1; }
+done
+# Pevné verzie PySide6 a spol. pre ./install.sh --venv (pozri packaging/linux/requirements.in).
+VENV_REQUIREMENTS="$ROOT/packaging/linux/requirements.txt"
+[ -f "$VENV_REQUIREMENTS" ] || { echo "Chýba $VENV_REQUIREMENTS" >&2; exit 1; }
 
 # Súbory appky: jadro, okno a obrázky ikon obľúbených.
 payload() {
@@ -57,6 +67,9 @@ TREE="$WORK/$NAME"
 payload "$TREE/lib"
 install -m 644 "$ROOT/docs/icon.png" "$TREE/rsync-commander.png"
 install -m 644 "$ROOT/LICENSE" "$TREE/LICENSE"
+mkdir -p "$TREE/licenses"
+for text in $ENGINE_LICENSES; do install -m 644 "$LICENSES/$text" "$TREE/licenses/$text"; done
+install -m 644 "$VENV_REQUIREMENTS" "$TREE/requirements.txt"
 cat > "$TREE/install.sh" <<'INSTALLER'
 #!/bin/sh
 # Nainštaluje Rsync Commander do domovského priečinka (bez sudo):
@@ -97,7 +110,8 @@ if [ "${1:-}" = "--venv" ]; then
     mkdir -p "$LIB"
     python3 -m venv "$LIB/venv"
     "$LIB/venv/bin/pip" install --quiet --upgrade pip
-    "$LIB/venv/bin/pip" install --quiet PySide6-Essentials cryptography
+    # Presné verzie s kontrolnými súčtami (PySide6 6.5+ s tým, s čím bolo okno vyskúšané).
+    "$LIB/venv/bin/pip" install --quiet --require-hashes -r "$HERE/requirements.txt"
     PYTHON="$LIB/venv/bin/python3"
 elif [ -x "$LIB/venv/bin/python3" ]; then
     PYTHON="$LIB/venv/bin/python3"
@@ -129,14 +143,18 @@ if [ -t 0 ] && [ "${RSC_NO_TOOLS:-}" != 1 ]; then
     if command -v apt-get > /dev/null; then MANAGER="sudo apt-get install -y"
     elif command -v dnf > /dev/null; then MANAGER="sudo dnf install -y"
     elif command -v pacman > /dev/null; then MANAGER="sudo pacman -S --needed"
+    elif command -v zypper > /dev/null; then MANAGER="sudo zypper install"
     fi
-    for pair in bsdtar:libarchive-tools:bsdtar:libarchive secret-tool:libsecret-tools:libsecret:libsecret \
-                7z:7zip:p7zip-plugins:7zip heif-convert:libheif-examples:libheif-tools:libheif pdfunite:poppler-utils:poppler-utils:poppler \
-                tesseract:tesseract-ocr:tesseract:tesseract; do
-        tool="${pair%%:*}"; rest="${pair#*:}"; apt_pkg="${rest%%:*}"; rest="${rest#*:}"; dnf_pkg="${rest%%:*}"; pacman_pkg="${rest#*:}"
+    # nástroj:apt:dnf:pacman:zypper (mená balíkov pre zypper ako v scripts/get.sh)
+    for pair in bsdtar:libarchive-tools:bsdtar:libarchive:bsdtar secret-tool:libsecret-tools:libsecret:libsecret:libsecret-tools \
+                7z:7zip:p7zip-plugins:7zip:7zip heif-convert:libheif-examples:libheif-tools:libheif:libheif1 \
+                pdfunite:poppler-utils:poppler-utils:poppler:poppler-tools tesseract:tesseract-ocr:tesseract:tesseract:tesseract-ocr; do
+        tool="${pair%%:*}"; rest="${pair#*:}"; apt_pkg="${rest%%:*}"; rest="${rest#*:}"; dnf_pkg="${rest%%:*}"
+        rest="${rest#*:}"; pacman_pkg="${rest%%:*}"; zypper_pkg="${rest#*:}"
         command -v "$tool" > /dev/null && continue
         case "$MANAGER" in
-            *apt-get*) MISSING="$MISSING $apt_pkg" ;; *dnf*) MISSING="$MISSING $dnf_pkg" ;; *pacman*) MISSING="$MISSING $pacman_pkg" ;;
+            *apt-get*) MISSING="$MISSING $apt_pkg" ;; *dnf*) MISSING="$MISSING $dnf_pkg" ;;
+            *pacman*) MISSING="$MISSING $pacman_pkg" ;; *zypper*) MISSING="$MISSING $zypper_pkg" ;;
         esac
     done
     if [ -n "$MANAGER" ] && [ -n "$MISSING" ]; then
@@ -152,6 +170,9 @@ install -m 755 "$HERE/lib/rsynccommander" "$LIB/rsynccommander"
 install -m 644 "$HERE/lib/rsync_commander.py" "$LIB/rsync_commander.py"
 install -m 644 "$HERE/lib/l10n.json" "$LIB/l10n.json"
 install -m 644 "$HERE"/lib/emoji/* "$LIB/emoji/"
+mkdir -p "$LIB/licenses"
+install -m 644 "$HERE/LICENSE" "$LIB/LICENSE"
+install -m 644 "$HERE"/licenses/* "$LIB/licenses/"
 install -m 644 "$HERE/rsync-commander.png" "$ICON"
 mkdir -p "$HOME/.local/share/metainfo"
 install -m 644 "$HERE/rsync-commander.metainfo.xml" "$HOME/.local/share/metainfo/io.github.lacike007.rsynccommander.metainfo.xml"
@@ -178,10 +199,12 @@ Odinštalovanie:                       ./install.sh --uninstall
 
 Treba: python3, PySide6 (Qt pre Python), rsync, ssh, glibc 2.38 alebo novší (Ubuntu 24.04+, Debian 13+, Fedora 39+).
 Odporúčané: bsdtar (archívy), 7z, secret-tool (heslá v peňaženke), gio/gvfs (disky SMB, NFS).
+Licencie: LICENSE (MIT); jadro obsahuje knižnicu Swiftu a ICU – texty v priečinku licenses.
 
 Install (no sudo, into ~/.local):     ./install.sh
 If your distribution lacks PySide6:   ./install.sh --venv
 Uninstall:                            ./install.sh --uninstall
+Licenses: LICENSE (MIT); the engine contains the Swift runtime/Foundation and ICU – see the licenses folder.
 TEXT
 chmod -R u=rwX,go=rX "$TREE"
 tar -C "$WORK" -czf "$DIST/$NAME.tar.gz" --owner=0 --group=0 "$NAME"
@@ -207,7 +230,26 @@ LAUNCHER
     chmod 755 "$DEB/usr/bin/rsync-commander"
     desktop_entry rsync-commander > "$DEB/usr/share/applications/rsync-commander.desktop"
     install -m 644 "$ROOT/docs/icon.png" "$DEB/usr/share/icons/hicolor/512x512/apps/rsync-commander.png"
-    install -m 644 "$ROOT/LICENSE" "$DEB/usr/share/doc/rsync-commander/copyright"
+    for text in $ENGINE_LICENSES; do install -m 644 "$LICENSES/$text" "$DEB/usr/share/doc/rsync-commander/$text"; done
+    {
+        cat "$ROOT/LICENSE"
+        cat <<COPYRIGHT
+
+----------------------------------------------------------------------------------------------------
+Third-party code in /usr/lib/rsync-commander/rsynccommander (statically linked with --static-swift-stdlib):
+
+  Swift standard library, Foundation, Dispatch – Apache-2.0 with Runtime Library Exception
+    /usr/share/doc/rsync-commander/Swift-Apache-2.0-with-Runtime-Library-Exception.txt
+    https://github.com/swiftlang
+  ICU (inside Foundation) – Unicode License v3
+    /usr/share/doc/rsync-commander/ICU-Unicode-3.0.txt
+    https://github.com/unicode-org/icu
+
+Fluent Emoji (/usr/lib/rsync-commander/emoji/*.png) – Microsoft, MIT
+    /usr/lib/rsync-commander/emoji/LICENSE
+    https://github.com/microsoft/fluentui-emoji
+COPYRIGHT
+    } > "$DEB/usr/share/doc/rsync-commander/copyright"
     chmod -R u=rwX,go=rX "$DEB"
     SIZE="$(du -sk "$DEB/usr" | cut -f1)"
     cat > "$DEB/DEBIAN/control" <<CONTROL
@@ -238,9 +280,40 @@ set -e
 if [ "$1" = "configure" ]; then
     rm -f /etc/apt/sources.list.d/rs-commander.sources /usr/share/keyrings/rs-commander.gpg
 fi
+# Zdroj repozitára odložený pri „apt remove“ (pozri postrm nižšie) sa pri opätovnej inštalácii vráti.
+SAVED=/var/lib/rsync-commander/rsync-commander.sources
+if [ "$1" = "configure" ] && [ -f "$SAVED" ]; then
+    [ -e /etc/apt/sources.list.d/rsync-commander.sources ] || mv "$SAVED" /etc/apt/sources.list.d/rsync-commander.sources
+    rm -f "$SAVED"
+    rmdir /var/lib/rsync-commander 2> /dev/null || true
+fi
 exit 0
 POSTINST
     chmod 755 "$DEB/DEBIAN/postinst"
+    # Po „apt remove“ by ostal zdroj repozitára (conffile – dpkg ho pri remove necháva), no kľúč
+    # /usr/share/keyrings/rsync-commander.gpg je obyčajný súbor a zmizne – každý „apt update“ by potom hlásil
+    # chybu. Preto postrm pri remove zdroj presunie do /var/lib/rsync-commander (nezmaže: dpkg zmazaný conffile
+    # pri opätovnej inštalácii sám neobnoví a prišli by sme o aktualizácie aj o úpravy používateľa); postinst ho
+    # vráti. Pri purge sa zmaže všetko (zdroj, odložená kópia aj kľúč, keby ostal).
+    cat > "$DEB/DEBIAN/postrm" <<'POSTRM'
+#!/bin/sh
+set -e
+SOURCES=/etc/apt/sources.list.d/rsync-commander.sources
+case "$1" in
+    remove)
+        if [ -f "$SOURCES" ]; then
+            mkdir -p /var/lib/rsync-commander
+            mv "$SOURCES" /var/lib/rsync-commander/rsync-commander.sources
+        fi
+        ;;
+    purge)
+        rm -f "$SOURCES" /usr/share/keyrings/rsync-commander.gpg
+        rm -rf /var/lib/rsync-commander
+        ;;
+esac
+exit 0
+POSTRM
+    chmod 755 "$DEB/DEBIAN/postrm"
     PACKAGE="rsync-commander_${VERSION}_${DEB_ARCH}.deb"
     if command -v fakeroot > /dev/null; then
         fakeroot dpkg-deb --build "$DEB" "$DIST/$PACKAGE" > /dev/null

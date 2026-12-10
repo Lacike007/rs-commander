@@ -30,9 +30,16 @@ def main(app: Path) -> None:
     out.mkdir(parents=True)
     for text in STATIC.glob("*.txt"):
         shutil.copy(text, out / text.name)
+    # THIRD-PARTY-NOTICES cituje licenses/Python-PSF.txt – bez neho sa balík nesmie vyrobiť.
     python_license = Path(sys.base_prefix) / "LICENSE.txt"
-    if python_license.exists():
-        shutil.copy(python_license, out / "Python-PSF.txt")
+    if not python_license.is_file():
+        raise SystemExit(f"chyba: chýba licencia Pythonu {python_license} / Python LICENSE.txt is missing")
+    shutil.copy(python_license, out / "Python-PSF.txt")
+    for text in ("curl-COPYING.txt", "libxml2-Copyright.txt", "zlib-LICENSE.txt",
+                 "ICU-Unicode-3.0.txt", "Swift-Apache-2.0-with-Runtime-Library-Exception.txt",
+                 "GPL-3.0.txt", "LGPL-3.0.txt"):
+        if not (out / text).is_file():
+            raise SystemExit(f"chyba: chýba {STATIC / text} / license text missing")
 
     lines = [
         "Rsync Commander pre Windows – súčasti tretích strán / third-party components",
@@ -77,14 +84,31 @@ def main(app: Path) -> None:
         "  Apache-2.0 with Runtime Library Exception (licenses/Swift-Apache-2.0-with-Runtime-Library-Exception.txt)",
         "  – https://github.com/swiftlang",
         "ICU (engine\\_FoundationICU.dll) – Unicode License v3 (licenses/ICU-Unicode-3.0.txt) – https://github.com/unicode-org/icu",
-        "libxml2, libcurl and zlib built into FoundationXML.dll and FoundationNetworking.dll – MIT, curl and zlib licenses",
-        "  – https://gitlab.gnome.org/GNOME/libxml2, https://curl.se, https://zlib.net",
+        "libxml2, libcurl and zlib built into FoundationXML.dll and FoundationNetworking.dll:",
+        "  libxml2 – MIT (licenses/libxml2-Copyright.txt) – https://gitlab.gnome.org/GNOME/libxml2",
+        "  libcurl – curl license (licenses/curl-COPYING.txt) – https://curl.se",
+        "  zlib – zlib license (licenses/zlib-LICENSE.txt) – https://zlib.net",
         "Microsoft Visual C++ runtime (msvcp140*.dll, vcruntime140*.dll, concrt140.dll, vccorlib140.dll) –",
         "  redistributable under the Microsoft Visual Studio license terms",
         "",
-        "rsync, OpenSSH, bsdtar (libarchive), sh, rm and their libraries (engine\\tools) – from MSYS2;",
-        "  each package, its version, license and source archive is listed in engine\\tools\\VERSIONS.txt,",
-        "  the license texts are in engine\\tools\\share\\licenses. rsync and coreutils are GPL-3.0.",
+        "rsync, OpenSSH (ssh, ssh-keygen), bsdtar (libarchive), bash (sh.exe), coreutils (rm.exe), the",
+        "  msys2-runtime (msys-2.0.dll) and their libraries (engine\\tools) – from MSYS2; each package, its",
+        "  version, license and source archive is listed in engine\\tools\\VERSIONS.txt, the license texts are",
+        "  in engine\\tools\\share\\licenses and licenses/GPL-3.0.txt, licenses/LGPL-3.0.txt.",
+        "  GPL-3.0-or-later: rsync, bash, coreutils, msys2-runtime; libiconv, libintl, libidn2, gcc-libs and",
+        "  others are (L)GPL – see VERSIONS.txt.",
+        "",
+        "  Corresponding source code / zdrojové kódy: the exact MSYS2 source archives (*.src.tar.zst) of every",
+        "  bundled package are attached to each GitHub release of Rsync Commander next to the installer",
+        "  (https://github.com/Lacike007/rsync-commander/releases) and are also published by MSYS2 at",
+        "  https://repo.msys2.org/msys/sources/ (build recipes: https://github.com/msys2/MSYS2-packages).",
+        "  Written offer: for at least three years after the last distribution of this version, the author",
+        "  will provide anyone who asks (via https://github.com/Lacike007/rsync-commander/issues) with the",
+        "  complete corresponding source code of these GPL/LGPL components, on a medium customarily used for",
+        "  software interchange, for no more than the cost of physically performing the distribution.",
+        "  Písomná ponuka: najmenej tri roky od posledného šírenia tejto verzie autor na požiadanie poskytne",
+        "  úplný zodpovedajúci zdrojový kód týchto súčastí pod GPL/LGPL za cenu nepresahujúcu náklady na jeho",
+        "  fyzické poskytnutie.",
         "",
         "Fluent Emoji (_internal\\emoji\\*.png) – Microsoft, MIT (_internal\\emoji\\LICENSE) – https://github.com/microsoft/fluentui-emoji",
         "",

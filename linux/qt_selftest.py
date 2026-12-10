@@ -1514,8 +1514,10 @@ space_dir = base / "miesto"
 (space_dir / "Rock'n roll.txt").write_bytes(b"x" * 50_000)
 if not WIN:
     (space_dir / "zly\n999999\tD\t..\nx").write_bytes(b"x")  # nesmie podvrhnúť riadok s „..“
+    (space_dir / "zly\r9999999\tD\tveľký priečinok").write_bytes(b"x")  # ani cez \r
+    os.link(space_dir / "Rock'n roll.txt", space_dir / "veľký priečinok" / "odkaz.txt")  # pevný odkaz len raz
 total, items = rc.SpaceUsage.local(str(space_dir))
-check([(n, d) for n, _, d in items] == [("veľký priečinok", True), ("Rock'n roll.txt", False)] and total >= 350_000,
+check([(n, d) for n, _, d in items] == [("veľký priečinok", True), ("Rock'n roll.txt", False)] and 350_000 <= total < 395_000,
       f"čo zaberá miesto {items} {total}")
 space = rc.SpaceDialog(window, str(space_dir))
 wait(lambda: space.table.rowCount() == 2, 15)

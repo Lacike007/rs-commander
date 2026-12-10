@@ -2165,6 +2165,7 @@ def rotate_images(paths: list[str], degrees: int) -> list[str]:
         # Zápis do vlastného dočasného priečinka vedľa súboru a až potom výmena: pri chybe (aj pri formáte, ktorý
         # sa nedá zapísať) ostane originál celý a podstrčený súbor či odkaz s predvídateľným menom nič nezmení.
         real = os.path.realpath(path)
+        sweep_stale_work(os.path.dirname(real))
         work = tempfile.mkdtemp(prefix=".rsc-rotate-", dir=os.path.dirname(real))
         temp = os.path.join(work, "image." + (ext or "png"))
         try:
@@ -2224,6 +2225,25 @@ def seven_zip_writer() -> list[str] | None:
     return [bsdtar] if bsdtar else None
 
 
+def sweep_stale_work(folder: str) -> None:
+    """Pracovné priečinky .rsc-pack-* a .rsc-rotate-* staršie ako deň: zvyšky rýchlych akcií, ktoré prerušilo
+    ukončenie appky. Len priečinky (nie odkazy) vlastnené týmto používateľom."""
+    limit = time.time() - 86400
+    try:
+        entries = list(os.scandir(folder))
+    except OSError:
+        return
+    for entry in entries:
+        if not entry.name.startswith((".rsc-pack-", ".rsc-rotate-")):
+            continue
+        try:
+            info = entry.stat(follow_symlinks=False)
+        except OSError:
+            continue
+        if stat.S_ISDIR(info.st_mode) and info.st_mtime < limit and (ON_WINDOWS or info.st_uid == os.getuid()):
+            shutil.rmtree(entry.path, ignore_errors=True)
+
+
 def place_free(source: str, folder: str, base: str, ext: str) -> str:
     """Presunie hotový súbor na voľné meno tak, aby nič neprepísal (ani cez podstrčený odkaz s rovnakým menom):
     na Windowse rename prepisovať nevie, inde sa robí pevný odkaz a zdroj sa zmaže. Disk bez pevných odkazov
@@ -2255,6 +2275,7 @@ def make_archive(paths: list[str], kind: str = "zip") -> str:
     folder = os.path.dirname(paths[0])
     names = [os.path.basename(p) for p in paths]
     base = names[0] if len(names) == 1 else T("Archív")
+    sweep_stale_work(folder)
     work = tempfile.mkdtemp(prefix=".rsc-pack-", dir=folder)
     built = os.path.join(work, "archive." + kind)
 
@@ -4103,6 +4124,11 @@ class Pane(QWidget):
 
     def run_quick(self, work) -> None:
         """Rýchla akcia na pozadí; potom sa panel obnoví a označí nové (alebo zmenené) súbory."""
+        # Jedna naraz: dve akcie nad tými istými súbormi (napr. dvakrát Otočiť) by si prekážali.
+        if self.quick_running:
+            self.flash(T("Pracujem…"))
+            return
+        self.quick_running = True
         folder = self.path
         self.footer.setText(T("Pracujem…"))
 
@@ -4113,7 +4139,10 @@ class Pane(QWidget):
                 self.quickDone.emit(folder, [], str(error))
         threading.Thread(target=run, daemon=True).start()
 
+    quick_running = False
+
     def _quick_done(self, folder: str, made: list, error: str) -> None:
+        self.quick_running = False
         if self.path == folder:
             self.pending_select = {os.path.basename(p) for p in made}
             self.load()
@@ -7198,7 +7227,7 @@ class ChecksumDialog(QDialog):
             window = self.parent()
 
             def remote() -> None:
-                code, output = window._ssh(host, command, want_output=True, timeout=6 * 3600)
+                code, output = window._ssh(host, command, want_output=True, timeout=6 * 3600, cancelled=lambda: run != self.run)
                 found = {name: value for value, name in Checksum.parse_list(output, None)}
                 for index, row in enumerate(self.rows):
                     self.computed.emit(run, index, found.get(row["name"]))
@@ -8963,13 +8992,16 @@ class SpaceUsage:
     vlastným prechodom. To isté ako SpaceUsage.swift na macOS."""
     @staticmethod
     def command(folder: str) -> str:
-        """Príkaz pre shell (Linux, macOS, server): pre každú položku riadok „kB<TAB>D|F<TAB>názov“. Názvy s novým
-        riadkom sa vynechajú – inak by sa nimi dal podvrhnúť riadok (napr. s názvom „..“) a Do koša by mierilo inam."""
+        """Príkaz pre shell (Linux, macOS, server), to isté ako SpaceUsage.command na macOS: najprv typ každej položky
+        („T<TAB>D|F<TAB>názov“), potom jeden du pre všetky („kB<TAB>./názov“) – pevný odkaz zdieľaný viacerými
+        položkami sa tak započíta len raz a du beží namiesto shellu. Názvy s novým riadkom sa vynechajú – inak by sa
+        nimi dal podvrhnúť riadok (napr. s názvom „..“) a Do koša by mierilo inam."""
         quoted = shlex.quote(folder or ".")
-        return (f"cd -- {quoted} || exit 1; nl=$(printf '\\n_'); nl=${{nl%_}}; for f in * .[!.]* ..?*; do "
+        return (f"cd -- {quoted} || exit 1; nl=$(printf '\\n_'); nl=${{nl%_}}; set --; for f in * .[!.]* ..?*; do "
                 'case $f in *"$nl"*) continue;; esac; { [ -e "$f" ] || [ -L "$f" ]; } || continue; '
-                't=F; [ -d "$f" ] && [ ! -L "$f" ] && t=D; s=$(du -sk -x -- "$f" 2>/dev/null | cut -f1); '
-                "printf '%s\\t%s\\t%s\\n' \"${s:-0}\" \"$t\" \"$f\"; done")
+                't=F; [ -d "$f" ] && [ ! -L "$f" ] && t=D; printf \'T\\t%s\\t%s\\n\' "$t" "$f"; set -- "$@" "./$f"; done; '
+                "[ $# -gt 0 ] || exit 0; if [ $# -gt 4000 ]; then printf '%s\\0' \"$@\" | xargs -0 du -sk -x -- 2>/dev/null; exit 0; fi; "
+                'exec du -sk -x -- "$@" 2>/dev/null')
 
     @staticmethod
     def plain_name(name: str) -> bool:
@@ -8981,15 +9013,18 @@ class SpaceUsage:
     @staticmethod
     def parse(output: str) -> tuple[int, list[tuple[str, int, bool]]]:
         """(celkom, [(názov, bajty, je priečinok)] od najväčšej) z výstupu príkazu command."""
-        items, seen = [], set()
+        types, seen, sizes = [], set(), {}
         for line in output.split("\n"):  # nie splitlines(): to delí aj na \r, \x85, U+2028… v názve súboru
             fields = line.split("\t", 2)
-            if len(fields) != 3 or not fields[0].isdigit() or fields[1] not in ("D", "F"):
+            if len(fields) == 3 and fields[0] == "T" and fields[1] in ("D", "F"):
+                if SpaceUsage.plain_name(fields[2]) and fields[2] not in seen:
+                    seen.add(fields[2])
+                    types.append((fields[2], fields[1] == "D"))
                 continue
-            if not SpaceUsage.plain_name(fields[2]) or fields[2] in seen:
-                continue
-            seen.add(fields[2])
-            items.append((fields[2], int(fields[0]) * 1024, fields[1] == "D"))
+            size, _, name = line.partition("\t")
+            if size.isdigit() and name.startswith("./"):
+                sizes[name[2:]] = int(size) * 1024
+        items = [(name, sizes.get(name, 0), is_dir) for name, is_dir in types]
         items.sort(key=lambda i: (-i[1], i[0]))
         return sum(i[1] for i in items), items
 
@@ -9125,7 +9160,8 @@ class SpaceDialog(QDialog):
         def work() -> None:
             if is_remote(folder):
                 host, path = split_remote(folder)
-                code, output = self.window_._ssh(host, "sh -c " + shlex.quote(SpaceUsage.command(path)), want_output=True, timeout=3600)
+                code, output = self.window_._ssh(host, "sh -c " + shlex.quote(SpaceUsage.command(path)), want_output=True, timeout=3600,
+                                                 cancelled=lambda: run != self.run)
                 result = SpaceUsage.parse(output)
                 if code != 0 and not result[1] and run == self.run:
                     self.notice = T("Server neodpovedal včas.") if code == 124 else (output.strip()[-300:] or f"ssh {code}")
@@ -12602,7 +12638,7 @@ class MainWindow(QMainWindow):
 
     # Úpravy priečinkov
 
-    def _ssh(self, host: str, command: str, want_output: bool = False, timeout: int = 120) -> tuple[int, str]:
+    def _ssh(self, host: str, command: str, want_output: bool = False, timeout: int = 120, cancelled=None) -> tuple[int, str]:
         """Jeden príkaz na serveri; mimo Windowsu zdieľa spojenie, ktoré otvorilo jadro (ControlPath ~/.ssh/rsc-%C)."""
         if not valid_host(host):
             return 1, T("Neplatný názov servera")
@@ -12613,10 +12649,22 @@ class MainWindow(QMainWindow):
         env = environment_dict()
         arguments, folder = exact_command(arguments)
         try:
-            done = subprocess.run(arguments, capture_output=True, text=True, timeout=timeout, env=env, stdin=subprocess.DEVNULL,
-                                  encoding="utf-8", errors="replace", cwd=folder, **NO_WINDOW)
-        except subprocess.TimeoutExpired:
-            return 124, "" if want_output else T("Server neodpovedal včas.")
+            process = subprocess.Popen(arguments, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, stdin=subprocess.DEVNULL,
+                                       encoding="utf-8", errors="replace", cwd=folder, **NO_WINDOW)
+        except OSError as error:
+            return 127, str(error)
+        # Čaká sa po kúskoch: keď sa okno, ktoré na výsledok čaká, zavrie (cancelled), ssh sa ukončí.
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                stdout, stderr = process.communicate(timeout=0.5)
+                break
+            except subprocess.TimeoutExpired:
+                if (cancelled is not None and cancelled()) or time.monotonic() > deadline:
+                    process.kill()
+                    process.communicate()
+                    return 124, "" if want_output else T("Server neodpovedal včas.")
+        done = subprocess.CompletedProcess(arguments, process.returncode, stdout, stderr)
         if want_output:
             return done.returncode, done.stdout.strip() or done.stderr.strip()
         return done.returncode, (done.stderr or done.stdout).strip()

@@ -475,11 +475,23 @@ Ikony obľúbených v `Resources/Emoji` sú [Fluent Emoji](https://github.com/mi
 od Microsoftu, použité pod licenciou MIT (text v `Resources/Emoji/LICENSE`);
 znova ich stiahne `scripts/fetch_emoji.py`.
 
+Jadro pre Linux (deb aj tar.gz) má v sebe zabudovanú knižnicu Swiftu, Foundation a ICU; ich licencie
+(Apache-2.0 s Runtime Library Exception, Unicode License v3) sa inštalujú spolu s appkou
+(`/usr/share/doc/rsync-commander`, v tar.gz priečinok `licenses`).
+
 Inštalátor pre Windows obsahuje aj samostatné programy a knižnice s vlastnými licenciami: Python (PSF),
-Qt a PySide6 (LGPL-3.0), cryptography s OpenSSL (Apache-2.0), pypdf (BSD), runtime Swiftu (Apache-2.0)
-a rsync, OpenSSH a bsdtar z [MSYS2](https://www.msys2.org) (rsync je GPL-3.0). V nainštalovanom
-priečinku je každý z nich s verziou, textom licencie a adresou zdrojového kódu
-(`THIRD-PARTY-NOTICES.txt`, `licenses`, `engine\tools\VERSIONS.txt`). Kodek HEVC v ňom nie je: fotky
+Qt, PySide6 a Shiboken6 (LGPL-3.0), cryptography s OpenSSL (Apache-2.0), pypdf (BSD), zavádzač
+PyInstalleru (GPL-2.0 s výnimkou pre zavádzač), runtime Swiftu a Foundation (Apache-2.0) s ICU (Unicode
+License v3), libxml2 (MIT), libcurl (licencia curl) a zlib, runtime Microsoft Visual C++ a z
+[MSYS2](https://www.msys2.org) rsync, OpenSSH (ssh, ssh-keygen), bsdtar, bash (`sh.exe`), coreutils
+(`rm.exe`) a msys2-runtime s ich knižnicami (rsync, bash, coreutils a msys2-runtime sú GPL-3.0; libiconv,
+libintl, libidn2 a gcc-libs sú (L)GPL). V nainštalovanom priečinku je každý z nich s verziou, textom
+licencie a adresou zdrojového kódu (`THIRD-PARTY-NOTICES.txt`, `licenses`, `engine\tools\VERSIONS.txt`).
+Presné zdrojové archívy pribalených balíkov MSYS2 sú priložené ku každému
+[vydaniu](https://github.com/Lacike007/rsync-commander/releases) vedľa inštalátora (a zverejnené na
+[repo.msys2.org](https://repo.msys2.org/msys/sources/)); najmenej tri roky od posledného šírenia danej
+verzie je úplný zodpovedajúci zdrojový kód týchto súčastí pod GPL/LGPL k dispozícii aj na požiadanie cez
+issue, za cenu nepresahujúcu náklady na jeho poskytnutie. Kodek HEVC v ňom nie je: fotky
 HEIC číta Windows vlastnými rozšíreniami. Každé zostavenie berie najnovší rsync a OpenSSH z MSYS2
 a týždenná kontrola na GitHube hľadá nové CVE pre verzie v poslednom vydaní; keď sa niektoré týka,
 založí issue. Oprava sa k používateľom Windowsu dostane s ďalším vydaním cez aktualizáciu jedným klikom.

@@ -1,0 +1,17 @@
+# Python packages for the Windows build (CI job "windows" in .github/workflows/test.yml, Python 3.12, x64),
+# including every transitive dependency pip pulls on Windows. Exact versions only.
+# After a change run: python3 scripts/windows/pin-requirements.py  (regenerates requirements.txt with hashes)
+PySide6-Essentials==6.12.1
+shiboken6==6.12.1
+cryptography==51.0.1
+cffi==2.1.1
+pycparser==3.12
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.11
+altgraph==0.17.5
+pefile==2024.8.26
+pywin32-ctypes==0.2.3
+packaging==26.4
+setuptools==84.2.1
+pillow==13.0.0
+pypdf==7.3.1

@@ -36,6 +36,9 @@ PKGS=$(for f in "$DEST"/usr/bin/*; do pacman -Qoq "/usr/bin/$(basename "$f")" 2>
     done
     echo
     echo "Recepty zostavenia / build recipes: https://github.com/msys2/MSYS2-packages"
+    # Riadok sa začína veľkým písmenom: scripts/security/check_bundled.py ho tak nepovažuje za balík.
+    echo "Zdrojové archívy sú priložené aj ku každému vydaniu / source archives are also attached to each release:"
+    echo "    https://github.com/Lacike007/rsync-commander/releases (scripts/release/gpl-sources.sh)"
     echo "Texty licencií GPL-3.0 a LGPL-3.0 sú aj v priečinku licenses vedľa appky; ostatné v share/licenses."
 } > "$DEST/VERSIONS.txt"
 ls "$DEST/usr/bin"

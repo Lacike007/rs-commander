@@ -392,6 +392,9 @@ if CommandLine.arguments.contains("--tools-selftest") {
     try? Data(count: 50_000).write(to: spaceDir.appendingPathComponent("Rock'n roll.txt"))
     // Názov s novým riadkom nesmie podvrhnúť riadok (napr. „..“ – Do koša by mierilo na nadradený priečinok).
     try? Data(count: 10).write(to: spaceDir.appendingPathComponent("zly\n999999\tD\t..\nx"))
+    // Pevný odkaz v priečinku na súbor vedľa: započíta sa len raz.
+    try? FileManager.default.linkItem(at: spaceDir.appendingPathComponent("Rock'n roll.txt"),
+                                      to: spaceDir.appendingPathComponent("veľký priečinok/odkaz.txt"))
     let du = Process()
     du.executableURL = URL(fileURLWithPath: "/bin/sh")
     du.arguments = ["-c", SpaceUsage.command(spaceDir.path)]
@@ -401,7 +404,7 @@ if CommandLine.arguments.contains("--tools-selftest") {
     let duOutput = String(decoding: duPipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
     du.waitUntilExit()
     let space = SpaceUsage.parse(duOutput)
-    check(space.items.map { "\($0.name)|\($0.isDirectory)" } + [space.total >= 350_000 ? "spolu ok" : "spolu \(space.total)"],
+    check(space.items.map { "\($0.name)|\($0.isDirectory)" } + [(350_000..<395_000).contains(space.total) ? "spolu ok" : "spolu \(space.total)"],
           ["veľký priečinok|true", "Rock'n roll.txt|false", "spolu ok"], "čo zaberá miesto")
     try? FileManager.default.removeItem(at: spaceDir)
     // AI cez API: telo požiadavky pre každú službu, chyby, návrhy názvov, povolené adresy vlastného servera.

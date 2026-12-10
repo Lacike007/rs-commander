@@ -6,12 +6,26 @@ if [ -x "$HOME/.local/share/swiftly/bin/swift" ] || command -v swift > /dev/null
     echo "Swift už je nainštalovaný."
     exit 0
 fi
+# Pevná verzia swiftly a kontrolný súčet archívu (stiahnutý z download.swift.org 2026-12-10).
+# Novšia verzia: https://github.com/swiftlang/swiftly/releases – zmeniť SWIFTLY_VERSION a oba súčty
+# (sha256sum swiftly-<verzia>-<arch>.tar.gz z https://download.swift.org/swiftly/linux/).
+SWIFTLY_VERSION=1.2.0
 ARCH="$(uname -m)"
+case "$ARCH" in
+    x86_64)  SWIFTLY_SHA256=0b26b568811404374c7d7f07276b6aad4145db5d1893a45f307de6a94ca8d9c3 ;;
+    aarch64) SWIFTLY_SHA256=590d855e03807791f1b84aab77471bf7e31f9e3b22151972526077da296ecf96 ;;
+    *) echo "swiftly pre architektúru $ARCH nie je – pozri https://www.swift.org/install/linux/" >&2; exit 1 ;;
+esac
+ARCHIVE="swiftly-$SWIFTLY_VERSION-$ARCH.tar.gz"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 cd "$WORK"
-curl -fsSLO "https://download.swift.org/swiftly/linux/swiftly-$ARCH.tar.gz"
-tar zxf "swiftly-$ARCH.tar.gz"
+curl -fsSLO "https://download.swift.org/swiftly/linux/$ARCHIVE"
+echo "$SWIFTLY_SHA256  $ARCHIVE" | sha256sum -c - > /dev/null || {
+    echo "Kontrolný súčet $ARCHIVE nesedí – inštalácia zastavená. / Checksum mismatch, aborting." >&2
+    exit 1
+}
+tar zxf "$ARCHIVE"
 # Odvodeniny Ubuntu (KDE neon, Mint, Pop!_OS…) swiftly podľa mena nepozná – povieme mu, z čoho vychádzajú.
 PLATFORM=""
 . /etc/os-release

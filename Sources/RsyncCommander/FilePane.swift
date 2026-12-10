@@ -1074,30 +1074,93 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
             }
             return
         }
-        let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey, .isPackageKey, .fileSizeKey, .contentModificationDateKey]
-        do {
-            let urls = try FileManager.default.contentsOfDirectory(
-                at: URL(fileURLWithPath: path, isDirectory: true),
-                includingPropertiesForKeys: keys,
-                options: showHidden ? [] : [.skipsHiddenFiles])
-            allEntries = urls.map { url in
-                let values = try? url.resourceValues(forKeys: Set(keys))
-                var isDir = values?.isDirectory ?? false
-                if values?.isSymbolicLink == true { isDir = RsyncCommand.isDirectory(url.path) }
-                if values?.isPackage == true { isDir = false }
-                let plainFile = values?.isDirectory != true
-                return FileEntry(url: url,
-                                 path: url.path,
-                                 name: url.lastPathComponent,
-                                 isDirectory: isDir,
-                                 size: plainFile ? values?.fileSize.map(Int64.init) : nil,
-                                 modified: values?.contentModificationDate)
+        // Výpis beží na pozadí a hlavné vlákno naň chvíľu počká: bežný disk sa tak správa ako doteraz (výpis je hneď),
+        // zaseknutý sieťový disk (SMB, NFS) však okno nezamrazí – ukáže sa „Načítavam…“ a výpis príde, keď príde.
+        let folder = path
+        let hidden = showHidden
+        let token = loadToken
+        let lock = NSLock()
+        var finished: Result<[FileEntry], Error>?
+        let done = DispatchSemaphore(value: 0)
+        refreshFreeSpace(folder)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Result { try Self.listLocal(folder, showHidden: hidden) }
+            lock.lock(); finished = result; lock.unlock()
+            done.signal()
+            DispatchQueue.main.async { [weak self] in
+                // Len keď hlavné vlákno nečakalo dosť dlho (výpis je oneskorený) a panel ešte ukazuje ten istý priečinok.
+                guard let self, self.loadToken == token, self.loading else { return }
+                self.loading = false
+                self.applyLocal(result, attempt: attempt)
+                self.table.reloadData()
+                self.select(names: self.pendingSelection)
+                self.pendingSelection = []
+                if self.table.selectedRow < 0, !self.entries.isEmpty {
+                    self.table.selectRowIndexes([0], byExtendingSelection: false)
+                }
+                self.updateFooter()
+                self.onSelectionChange?()
             }
+        }
+        if done.wait(timeout: .now() + 0.4) == .success {
+            lock.lock(); let result = finished; lock.unlock()
+            if let result { applyLocal(result, attempt: attempt) }
+        } else {
+            loading = true
+        }
+    }
+
+    private func applyLocal(_ result: Result<[FileEntry], Error>, attempt: Int) {
+        switch result {
+        case .success(let list):
+            allEntries = list
+            loadError = nil
             sortEntries()
-        } catch {
+        case .failure(let error):
+            allEntries = []
             loadError = error.localizedDescription
+            applyFilter()
         }
         retryIfEmpty(attempt: attempt)
+    }
+
+    /// Položky lokálneho priečinka (volá sa mimo hlavného vlákna).
+    nonisolated static func listLocal(_ folder: String, showHidden: Bool) throws -> [FileEntry] {
+        let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey, .isPackageKey, .fileSizeKey, .contentModificationDateKey]
+        let urls = try FileManager.default.contentsOfDirectory(
+            at: URL(fileURLWithPath: folder, isDirectory: true),
+            includingPropertiesForKeys: keys,
+            options: showHidden ? [] : [.skipsHiddenFiles])
+        return urls.map { url in
+            let values = try? url.resourceValues(forKeys: Set(keys))
+            var isDir = values?.isDirectory ?? false
+            if values?.isSymbolicLink == true { isDir = RsyncCommand.isDirectory(url.path) }
+            if values?.isPackage == true { isDir = false }
+            let plainFile = values?.isDirectory != true
+            return FileEntry(url: url,
+                             path: url.path,
+                             name: url.lastPathComponent,
+                             isDirectory: isDir,
+                             size: plainFile ? values?.fileSize.map(Int64.init) : nil,
+                             modified: values?.contentModificationDate)
+        }
+    }
+
+    /// Voľné miesto na disku priečinka, zistené na pozadí (na zaseknutom sieťovom disku by otázka zamrazila okno).
+    private var freeSpace: (path: String, bytes: Int64?) = ("", nil)
+
+    private func refreshFreeSpace(_ folder: String) {
+        if freeSpace.path != folder { freeSpace = (folder, nil) }
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let bytes = (try? URL(fileURLWithPath: folder).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
+                .volumeAvailableCapacityForImportantUsage
+            DispatchQueue.main.async {
+                guard let self, self.path == folder else { return }
+                let changed = self.freeSpace.bytes != bytes
+                self.freeSpace = (folder, bytes)
+                if changed { self.updateFooter() }
+            }
+        }
     }
 
     /// Sieťový disk (SMB, AFP, NFS) pri prvom otvorení často vráti prázdny výpis, kým sa
@@ -1384,9 +1447,7 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
             if bytes > 0 { text += " (\(Self.sizeFormatter.string(fromByteCount: bytes)))" }
             parts.append(text)
         }
-        let url = URL(fileURLWithPath: path)
-        if isPlainFolder, let free = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-            .volumeAvailableCapacityForImportantUsage, free > 0 {
+        if isPlainFolder, freeSpace.path == path, let free = freeSpace.bytes, free > 0 {
             parts.append(L("voľné \(Self.sizeFormatter.string(fromByteCount: free))"))
         }
         if isArchive { parts.append(L("archív – len na čítanie")) }
@@ -2040,14 +2101,23 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
         }
     }
 
+    private var quickRunning = false
+
     /// Akcia beží na pozadí; potom sa panel obnoví a označí nové (alebo zmenené) súbory.
     private func runQuickAction(_ work: @escaping () throws -> [String]) {
+        // Jedna naraz: dve akcie nad tými istými súbormi (napr. dvakrát Otočiť) by si prekážali.
+        guard !quickRunning else {
+            flashFooter(L("Pracujem…"))
+            return
+        }
+        quickRunning = true
         let folder = path
         footer.stringValue = L("Pracujem…")
         DispatchQueue.global(qos: .userInitiated).async {
             let result = Result { try work() }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
+                self.quickRunning = false
                 if self.path == folder {
                     self.reload()
                     if case .success(let made) = result {

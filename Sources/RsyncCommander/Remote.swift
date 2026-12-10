@@ -244,8 +244,31 @@ enum SSH {
         "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
-    /// Spustí príkaz na serveri. `completion` sa volá na hlavnom vlákne.
-    static func run(host: String, command: String, completion: @escaping (Int32, String) -> Void) {
+    /// Bežiaci príkaz na serveri; `cancel()` ukončí ssh (napr. keď sa zatvorí okno, ktoré naň čaká).
+    final class Task {
+        private let lock = NSLock()
+        private var process: Process?
+        private var cancelled = false
+
+        /// false = medzitým zrušené, proces sa nemá spúšťať ďalej.
+        fileprivate func attach(_ process: Process) -> Bool {
+            lock.lock(); defer { lock.unlock() }
+            guard !cancelled else { return false }
+            self.process = process
+            return true
+        }
+
+        func cancel() {
+            lock.lock(); defer { lock.unlock() }
+            cancelled = true
+            if let process, process.isRunning { process.terminate() }
+        }
+    }
+
+    /// Spustí príkaz na serveri. `completion` sa volá na hlavnom vlákne (aj po zrušení, s chybovým kódom).
+    @discardableResult
+    static func run(host: String, command: String, completion: @escaping (Int32, String) -> Void) -> Task {
+        let task = Task()
         DispatchQueue.global(qos: .userInitiated).async {
             let p = Process()
             p.setExact(tool: Platform.ssh, arguments: options(for: host) + ["--", host, command])
@@ -258,6 +281,7 @@ enum SSH {
             var output = ""
             do {
                 try p.run()
+                if !task.attach(p) { p.terminate() }
                 output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
                 p.waitUntilExit()
                 status = p.terminationStatus
@@ -266,6 +290,7 @@ enum SSH {
             }
             DispatchQueue.main.async { completion(status, output.trimmingCharacters(in: .whitespacesAndNewlines)) }
         }
+        return task
     }
 }
 
@@ -288,7 +313,9 @@ enum RemoteLister {
         let tool = RsyncTool.current
         DispatchQueue.global(qos: .userInitiated).async {
             let p = Process()
-            var args = ["--list-only"]
+            // --copy-dirlinks: odkaz na priečinok sa ukáže ako priečinok (dá sa doň vojsť); odkazy na súbory a rozbité
+            // odkazy ostanú odkazmi. Na mazanie či prenos to vplyv nemá – tie pracujú s odkazom samotným.
+            var args = ["--list-only", "--copy-dirlinks"]
             if let host { args += SSH.shellArguments(for: host) + RsyncCommand.protectionArguments(tool: tool) }
             p.setExact(tool: tool.path, arguments: args + ["--", argument])
             var env = SSH.environment(host: host)

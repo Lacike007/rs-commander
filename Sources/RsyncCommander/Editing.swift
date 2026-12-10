@@ -85,7 +85,10 @@ final class RemoteEditor {
     }
 
     private static func state(of url: URL) -> (Date, Int)? {
+        // Len obyčajný súbor (attributesOfItem odkaz nenasleduje): odkaz zo servera by editor zaviedol
+        // k inému súboru na tomto Macu.
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+              attributes[.type] as? FileAttributeType == .typeRegular,
               let date = attributes[.modificationDate] as? Date else { return nil }
         return (date, (attributes[.size] as? NSNumber)?.intValue ?? 0)
     }
@@ -115,7 +118,10 @@ final class RemoteEditor {
             guard let self else { return }
             let local = folder.appendingPathComponent(name)
             guard status == 0, let (stamp, size) = Self.state(of: local) else {
-                self.onFailure?(L("Súbor sa nepodarilo stiahnuť"), output.isEmpty ? "rsync \(status)" : output)
+                let special = status == 0 && (try? FileManager.default.attributesOfItem(atPath: local.path)) != nil
+                try? FileManager.default.removeItem(at: folder)
+                self.onFailure?(L("Súbor sa nepodarilo stiahnuť"), special ? L("Na serveri je to odkaz alebo zvláštny súbor, nie obyčajný súbor.")
+                                    : output.isEmpty ? "rsync \(status)" : output)
                 return
             }
             self.sessions.append(Session(remote: remote, local: local, stamp: stamp, size: size))
