@@ -21,7 +21,7 @@ import Quartz
 import UniformTypeIdentifiers
 
 enum PaneCommand {
-    case switchPane, copy, move, newFolder, delete, rename, connect, edit, checksums, askAI, aiAgent, diffFiles, attributes, spaceUsage
+    case switchPane, copy, move, newFolder, delete, rename, connect, edit, checksums, askAI, aiAgent, diffFiles, attributes, spaceUsage, refreshBoth
 }
 
 final class PaneTableView: NSTableView {
@@ -1008,8 +1008,8 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
         case 125 where cmd: // ⌘↓
             openSelected()
             return true
-        case 15 where cmd: // ⌘R
-            reload()
+        case 15 where cmd: // ⌘R obnoví oba panely (ako tlačidlo v hornej lište)
+            onCommand?(.refreshBoth)
             return true
         case 53 where !filterField.isHidden: // Esc zruší filter
             closeFilter()

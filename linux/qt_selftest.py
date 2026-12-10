@@ -201,6 +201,41 @@ window.run_command("delete")
 wait(lambda: idle(window))
 check(not (dst / "premenovaný").exists(), "zmazanie F8 (do koša)")
 
+# Vnorený nový priečinok (lomky), existujúci sa vyberie bez chyby
+answers["text"] = ("2026/december", True)
+window.run_command("mkdir")
+wait(lambda: idle(window))
+check((dst / "2026" / "december").is_dir(), "nový priečinok: lomky vytvoria vnorené priečinky")
+window.run_command("mkdir")
+wait(lambda: idle(window))
+check((dst / "2026" / "december").is_dir(), "nový priečinok: existujúci sa nehlási ako chyba")
+shutil.rmtree(dst / "2026", ignore_errors=True)
+answers["text"] = ("", False)
+
+# Otvoriť s viacerými označenými súbormi: otvoria sa všetky (najviac 20)
+for number in range(3):
+    (dst / f"otvor{number}.txt").write_text("x")
+window.right.reload()
+wait(lambda: idle(window))
+select(window.right, ["otvor0.txt", "otvor1.txt", "otvor2.txt"])
+opened_many = []
+real_open_many = rc.open_external
+rc.open_external = lambda target: opened_many.append(target)
+window.right.open_current()
+rc.open_external = real_open_many
+check(sorted(os.path.basename(t) for t in opened_many) == ["otvor0.txt", "otvor1.txt", "otvor2.txt"],
+      f"otvoriť: viac označených súborov sa otvorí naraz ({opened_many})")
+for number in range(3):
+    (dst / f"otvor{number}.txt").unlink()
+window.right.reload()
+
+# Ponuka Nástroje má poradie ako na macOS
+tool_titles = [a.text().replace("&", "").split("\t")[0] for a in window.tools_menu.actions() if a.text()]
+check(tool_titles[:9] == [rc.T(t) for t in ("Porovnať priečinky…", "Porovnať súbory…", "Hľadať súbory…", "Hľadať duplicity…",
+                                            "Hromadne premenovať…", "Zmeniť dátum a atribúty…", "Kontrolné súčty…",
+                                            "Spočítať veľkosť priečinkov", "Čo zaberá miesto…")],
+      f"ponuka Nástroje: poradie ako na macOS ({tool_titles[:9]})")
+
 # Overenie a zrkadlenie
 window.set_active(window.left)
 window.left.navigate(str(src))
