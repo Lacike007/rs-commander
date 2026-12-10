@@ -11184,6 +11184,7 @@ class MainWindow(QMainWindow):
     updateChecked = Signal(object, bool)
     updateProgress = Signal(int, int)
     updateReady = Signal(object)
+    remoteDone = Signal(object)  # dokončenie príkazu na serveri (funkcia, ktorá sa spustí v hlavnom vlákne)
 
     def __init__(self) -> None:
         super().__init__()
@@ -11194,6 +11195,7 @@ class MainWindow(QMainWindow):
         self.updateChecked.connect(self._update_checked)
         self.updateProgress.connect(self._update_progress)
         self.updateReady.connect(self._update_ready)
+        self.remoteDone.connect(lambda finish: finish())
         self.update_dialog: QProgressDialog | None = None
         self.update_cancelled = False
         self.setWindowTitle("Rsync Commander")
@@ -12696,6 +12698,19 @@ class MainWindow(QMainWindow):
 
     # Úpravy priečinkov
 
+    def _ssh_async(self, host: str, command: str, then) -> None:
+        """Príkaz na serveri na pozadí (pomalý či nedostupný server tak okno nezamrazí); `then(kód, správa)` sa zavolá
+        v hlavnom vlákne."""
+        self.status(T("Pracujem…"))
+
+        def work() -> None:
+            code, message = self._ssh(host, command)
+            try:
+                self.remoteDone.emit(lambda: (self.status(""), then(code, message)))
+            except RuntimeError:
+                pass  # okno medzitým zaniklo
+        threading.Thread(target=work, daemon=True).start()
+
     def _ssh(self, host: str, command: str, want_output: bool = False, timeout: int = 120, cancelled=None) -> tuple[int, str]:
         """Jeden príkaz na serveri; mimo Windowsu zdieľa spojenie, ktoré otvorilo jadro (ControlPath ~/.ssh/rsc-%C)."""
         if not valid_host(host):
@@ -12750,9 +12765,12 @@ class MainWindow(QMainWindow):
         target = child_of(pane.path, name)
         if pane.remote:
             host, path = split_remote(target)
-            code, message = self._ssh(host, ("mkdir -p -- " if len(parts) > 1 else "mkdir -- ") + self._remote_arg(path))
-            if code != 0:
-                self.warn(T("Nepodarilo sa"), message)
+            def created(code: int, message: str) -> None:
+                if code != 0:
+                    self.warn(T("Nepodarilo sa"), message)
+                pane.navigate(pane.path, {parts[0]}, remember=False)
+            self._ssh_async(host, ("mkdir -p -- " if len(parts) > 1 else "mkdir -- ") + self._remote_arg(path), created)
+            return
         else:
             try:
                 os.makedirs(target, exist_ok=True)
@@ -12780,9 +12798,12 @@ class MainWindow(QMainWindow):
             new = split_remote(target)[1]
             # Zmena len veľkosti písmen sa nekontroluje: na serveri, ktorý ju nerozlišuje, by názov „existoval“.
             check = "" if name.lower() == entry.name.lower() else f"if [ -e {self._remote_arg(new)} ] || [ -L {self._remote_arg(new)} ]; then exit 17; fi; "
-            code, message = self._ssh(host, "sh -c " + shlex.quote(f"{check}mv -- {self._remote_arg(old)} {self._remote_arg(new)}"))
-            if code != 0:
-                self.warn(T("Nepodarilo sa"), f"„{name}“ – " + T("už existuje") if code == 17 else (message or str(code)))
+            def renamed(code: int, message: str) -> None:
+                if code != 0:
+                    self.warn(T("Nepodarilo sa"), f"„{name}“ – " + T("už existuje") if code == 17 else (message or str(code)))
+                pane.navigate(pane.path, {name}, remember=False)
+            self._ssh_async(host, "sh -c " + shlex.quote(f"{check}mv -- {self._remote_arg(old)} {self._remote_arg(new)}"), renamed)
+            return
         else:
             if os.path.lexists(target) and not (name.lower() == entry.name.lower() and same_item(entry.path, target)):
                 self.warn(T("Nepodarilo sa"), f"„{name}“ – " + T("už existuje"))
@@ -12817,9 +12838,12 @@ class MainWindow(QMainWindow):
             paths = [split_remote(e.path)[1] for e in entries]
             if any(p.strip("/") in ("", ".", "~") for p in paths):
                 return
-            code, message = self._ssh(host, "rm -rf -- " + " ".join(self._remote_arg(p) for p in paths))
-            if code != 0:
-                errors.append(message)
+            def deleted(code: int, message: str) -> None:
+                if code != 0:
+                    self.warn(T("Nepodarilo sa"), message[:800])
+                pane.reload()
+            self._ssh_async(host, "rm -rf -- " + " ".join(self._remote_arg(p) for p in paths), deleted)
+            return
         else:
             from PySide6.QtCore import QFile
             untrashable = [e for e in entries if not QFile.moveToTrash(e.path)]
