@@ -209,6 +209,7 @@ pozastaviť, zrušiť, zmeniť jej limit rýchlosti alebo otvoriť okno Terminá
   S vlastným API kľúčom (Claude, OpenAI, Gemini) alebo vlastným serverom (Ollama, LM Studio) odpovedá AI priamo
   v appke a navrhne názvy súborov podľa obsahu v Hromadnom premenovaní; predvolene vypnuté, Nastavenia → AI s kľúčom.
 - **TFTP** (Nástroje): odoslať firmvér či konfiguráciu do switcha, routera a pod. alebo stiahnuť súbor z neho.
+- **Sériová konzola** (Nástroje): sama nájde USB konzolový kábel aj rýchlosť linky a otvorí konzolu switcha či routera v termináli (na Windowse v PuTTY).
 - **Dátum a atribúty** (`⌥⌘A`): dátum zmeny (aj podľa EXIF fotky), len na čítanie, skrytý, spustiteľný – hromadne.
 - **Čo zaberá miesto** (`⌥⌘U`): najväčšie položky priečinka, aj na serveri; dovnútra, ukázať v paneli, do koša.
 - **Hľadať duplicity** (`⌥⇧⌘F`): súbory s rovnakým obsahom (SHA-256), označenie kópií a presun do koša.

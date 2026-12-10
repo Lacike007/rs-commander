@@ -37,6 +37,7 @@ Postupy pre bežné úlohy, krok za krokom.
 - [Premenovať viac položiek naraz](#premenovať-viac-položiek-naraz)
 - [Terminál v otvorenom priečinku](#terminál-v-otvorenom-priečinku)
 - [TFTP: firmvér do switcha či routera](#tftp-firmvér-do-switcha-či-routera)
+- [Sériová konzola switcha či routera](#sériová-konzola-switcha-či-routera)
 - [Fronta prenosov](#fronta-prenosov)
 - [Svetlý a tmavý vzhľad](#svetlý-a-tmavý-vzhľad)
 - [Témy: Norton / Volkov Commander a vlastné farby](#témy-norton--volkov-commander-a-vlastné-farby)
@@ -690,6 +691,26 @@ Switche, routery, IP telefóny a iné zariadenia často prijímajú firmvér ale
 TFTP nemá heslo ani šifrovanie, preto ho používajte len v miestnej sieti. Ak zariadenie neodpovedá,
 skontrolujte adresu, či má zapnutý TFTP server (UDP port 69) a firewall. Appka je TFTP *klient* –
 keď si zariadenie súbor sťahuje samo z počítača, treba TFTP server.
+
+## Sériová konzola switcha či routera
+
+**Nástroje → Sériová konzola…** otvorí konzolu switcha, routera a podobného zariadenia cez USB
+konzolový kábel bez hľadania názvu portu a rýchlosti linky:
+
+- Kábel appka nájde sama a pomenuje ho podľa čipu (FTDI, Prolific, CH340, CP210x, Cisco USB
+  Console …). Porty Bluetooth vynechá. Kábel zapojený pri otvorenom okne sa ukáže sám.
+- **Rýchlosť: Zistiť automaticky** pošle Enter na 9600, 115200, 38400, 19200 a 57600 b/s a zvolí
+  rýchlosť, pri ktorej zariadenie odpovie čitateľným textom (`Switch>`, `login:` …). Väčšina switchov
+  má 9600, MikroTik a mnohé routery 115200. Rýchlosť sa dá zvoliť aj ručne.
+- **Otvoriť konzolu** ju otvorí v termináli (Nastavenia → AI → Terminál): na Macu cez `screen`, na
+  Linuxe cez `tio`, `picocom`, `minicom` alebo `screen` – ktorý je nainštalovaný; ak žiadny, appka
+  ponúkne inštaláciu `tio`. Na Windowse otvorí PuTTY a ponúkne jeho inštaláciu cez winget.
+- **Uložiť záznam relácie do priečinka panela** si nechá všetko, čo konzola ukázala (napr. výpis
+  `show running-config`).
+
+Ako konzolu ukončiť a poslať Break (obnova hesla) appka ukáže v okne aj v termináli: v `screen`
+Ctrl-A, potom K, Break Ctrl-A, potom B. Keď na Linuxe nemáte k portu prístup, appka povie, do
+ktorej skupiny sa pridať (zvyčajne `dialout`).
 
 ## Fronta prenosov
 

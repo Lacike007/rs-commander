@@ -2011,6 +2011,48 @@ enum Translations {
             "\nVerification – differences: %@.\n",
         "Overenie našlo rozdiely (%@)%@":
             "Verification found differences (%@)%@",
+        "K portu nemáte prístup.":
+            "You have no access to the port.",
+        "V systéme chýba program screen.":
+            "The screen program is missing from the system.",
+        "Sériová konzola…":
+            "Serial Console…",
+        "USB sériový port":
+            "USB serial port",
+        "Port používa iný program (napr. už otvorená konzola).":
+            "Another program is using the port (for example a console that is already open).",
+        "Koniec: Ctrl-A, potom K a Y. Break (napr. obnova hesla): Ctrl-A, potom B.":
+            "Quit: Ctrl-A, then K and Y. Break (e.g. password recovery): Ctrl-A, then B.",
+        "konzola":
+            "console",
+        "Uložiť záznam relácie do priečinka panela":
+            "Save a session log to the pane's folder",
+        "Sériová konzola":
+            "Serial Console",
+        "Konzola switcha, routera a podobných zariadení cez USB konzolový kábel. Appka kábel nájde sama, zistí rýchlosť linky a otvorí konzolu v termináli (Nastavenia → AI → Terminál).":
+            "Console of a switch, router or similar device over a USB console cable. The app finds the cable, detects the line speed and opens the console in a terminal (Settings → AI → Terminal).",
+        "Zistiť automaticky":
+            "Detect automatically",
+        "Záznam sa ukladá do priečinka na disku – otvorte ho v paneli.":
+            "The log is saved to a folder on disk – open one in the pane.",
+        "Kábel:":
+            "Cable:",
+        "Rýchlosť:":
+            "Speed:",
+        "Otvoriť konzolu":
+            "Open Console",
+        "Nenašiel sa žiadny kábel – zapojte USB konzolový kábel":
+            "No cable found – plug in a USB console cable",
+        "Zisťujem rýchlosť linky…":
+            "Detecting the line speed…",
+        " – zariadenie odpovedá: %@":
+            " – the device replies: %@",
+        "✓ Rýchlosť %@ b/s":
+            "✓ Speed %@ bps",
+        "Zariadenie neodpovedalo – konzola je na 9600 b/s. Ak v nej nič nevidíte, stlačte Enter, prípadne zvoľte inú rýchlosť.":
+            "The device did not reply – the console runs at 9600 bps. If you see nothing in it, press Enter or choose another speed.",
+        "✓ Konzola je otvorená (%@ b/s).":
+            "✓ The console is open (%@ bps).",
     ]
     static let fr: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nCertains volumes n’ont pas de Corbeille – essayez Supprimer définitivement.",
@@ -3017,6 +3059,27 @@ enum Translations {
         "⚠︎ Rozdielov: %@": "⚠︎ Différences : %@",
         "\nOverenie – rozdielov: %@.\n": "\nVérification – différences : %@.\n",
         "Overenie našlo rozdiely (%@)%@": "La vérification a trouvé des différences (%@)%@",
+        " – zariadenie odpovedá: %@": " – l'appareil répond : %@",
+        "K portu nemáte prístup.": "Vous n'avez pas accès au port.",
+        "Koniec: Ctrl-A, potom K a Y. Break (napr. obnova hesla): Ctrl-A, potom B.": "Quitter : Ctrl-A, puis K et Y. Break (p. ex. récupération du mot de passe) : Ctrl-A, puis B.",
+        "Konzola switcha, routera a podobných zariadení cez USB konzolový kábel. Appka kábel nájde sama, zistí rýchlosť linky a otvorí konzolu v termináli (Nastavenia → AI → Terminál).": "Console d'un switch, d'un routeur ou d'un appareil similaire via un câble console USB. L'app trouve le câble, détecte la vitesse de la ligne et ouvre la console dans un terminal (Réglages → IA → Terminal).",
+        "Kábel:": "Câble :",
+        "Nenašiel sa žiadny kábel – zapojte USB konzolový kábel": "Aucun câble trouvé – branchez un câble console USB",
+        "Otvoriť konzolu": "Ouvrir la console",
+        "Port používa iný program (napr. už otvorená konzola).": "Un autre programme utilise le port (p. ex. une console déjà ouverte).",
+        "Rýchlosť:": "Vitesse :",
+        "Sériová konzola": "Console série",
+        "Sériová konzola…": "Console série…",
+        "USB sériový port": "Port série USB",
+        "Uložiť záznam relácie do priečinka panela": "Enregistrer un journal de la session dans le dossier du panneau",
+        "V systéme chýba program screen.": "Le programme screen manque dans le système.",
+        "Zariadenie neodpovedalo – konzola je na 9600 b/s. Ak v nej nič nevidíte, stlačte Enter, prípadne zvoľte inú rýchlosť.": "L'appareil n'a pas répondu – la console est à 9600 b/s. Si vous n'y voyez rien, appuyez sur Entrée ou choisissez une autre vitesse.",
+        "Zistiť automaticky": "Détecter automatiquement",
+        "Zisťujem rýchlosť linky…": "Détection de la vitesse de la ligne…",
+        "Záznam sa ukladá do priečinka na disku – otvorte ho v paneli.": "Le journal est enregistré dans un dossier sur le disque – ouvrez-en un dans le panneau.",
+        "konzola": "console",
+        "✓ Konzola je otvorená (%@ b/s).": "✓ La console est ouverte (%@ b/s).",
+        "✓ Rýchlosť %@ b/s": "✓ Vitesse %@ b/s",
     ]
     static let es: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nAlgunos volúmenes no tienen Papelera; prueba Eliminar permanentemente.",
@@ -4023,6 +4086,27 @@ enum Translations {
         "⚠︎ Rozdielov: %@": "⚠︎ Diferencias: %@",
         "\nOverenie – rozdielov: %@.\n": "\nVerificación – diferencias: %@.\n",
         "Overenie našlo rozdiely (%@)%@": "La verificación ha encontrado diferencias (%@)%@",
+        " – zariadenie odpovedá: %@": " – el dispositivo responde: %@",
+        "K portu nemáte prístup.": "No tiene acceso al puerto.",
+        "Koniec: Ctrl-A, potom K a Y. Break (napr. obnova hesla): Ctrl-A, potom B.": "Salir: Ctrl-A, luego K e Y. Break (p. ej. recuperar la contraseña): Ctrl-A, luego B.",
+        "Konzola switcha, routera a podobných zariadení cez USB konzolový kábel. Appka kábel nájde sama, zistí rýchlosť linky a otvorí konzolu v termináli (Nastavenia → AI → Terminál).": "Consola de un switch, router o dispositivo similar mediante un cable de consola USB. La app encuentra el cable, detecta la velocidad de la línea y abre la consola en un terminal (Ajustes → IA → Terminal).",
+        "Kábel:": "Cable:",
+        "Nenašiel sa žiadny kábel – zapojte USB konzolový kábel": "No se encontró ningún cable – conecte un cable de consola USB",
+        "Otvoriť konzolu": "Abrir consola",
+        "Port používa iný program (napr. už otvorená konzola).": "Otro programa está usando el puerto (p. ej. una consola ya abierta).",
+        "Rýchlosť:": "Velocidad:",
+        "Sériová konzola": "Consola serie",
+        "Sériová konzola…": "Consola serie…",
+        "USB sériový port": "Puerto serie USB",
+        "Uložiť záznam relácie do priečinka panela": "Guardar un registro de la sesión en la carpeta del panel",
+        "V systéme chýba program screen.": "Falta el programa screen en el sistema.",
+        "Zariadenie neodpovedalo – konzola je na 9600 b/s. Ak v nej nič nevidíte, stlačte Enter, prípadne zvoľte inú rýchlosť.": "El dispositivo no respondió – la consola está a 9600 b/s. Si no ve nada en ella, pulse Intro o elija otra velocidad.",
+        "Zistiť automaticky": "Detectar automáticamente",
+        "Zisťujem rýchlosť linky…": "Detectando la velocidad de la línea…",
+        "Záznam sa ukladá do priečinka na disku – otvorte ho v paneli.": "El registro se guarda en una carpeta del disco – abra una en el panel.",
+        "konzola": "consola",
+        "✓ Konzola je otvorená (%@ b/s).": "✓ La consola está abierta (%@ b/s).",
+        "✓ Rýchlosť %@ b/s": "✓ Velocidad %@ b/s",
     ]
     static let cs: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nNěkteré disky Koš nemají – zkuste Smazat natrvalo.",
@@ -5029,6 +5113,27 @@ enum Translations {
         "⚠︎ Rozdielov: %@": "⚠︎ Rozdílů: %@",
         "\nOverenie – rozdielov: %@.\n": "\nOvěření – rozdílů: %@.\n",
         "Overenie našlo rozdiely (%@)%@": "Ověření našlo rozdíly (%@)%@",
+        " – zariadenie odpovedá: %@": " – zařízení odpovídá: %@",
+        "K portu nemáte prístup.": "K portu nemáte přístup.",
+        "Koniec: Ctrl-A, potom K a Y. Break (napr. obnova hesla): Ctrl-A, potom B.": "Konec: Ctrl-A, potom K a Y. Break (např. obnova hesla): Ctrl-A, potom B.",
+        "Konzola switcha, routera a podobných zariadení cez USB konzolový kábel. Appka kábel nájde sama, zistí rýchlosť linky a otvorí konzolu v termináli (Nastavenia → AI → Terminál).": "Konzole switche, routeru a podobných zařízení přes USB konzolový kabel. Aplikace kabel najde sama, zjistí rychlost linky a otevře konzoli v terminálu (Nastavení → AI → Terminál).",
+        "Kábel:": "Kabel:",
+        "Nenašiel sa žiadny kábel – zapojte USB konzolový kábel": "Nenašel se žádný kabel – připojte USB konzolový kabel",
+        "Otvoriť konzolu": "Otevřít konzoli",
+        "Port používa iný program (napr. už otvorená konzola).": "Port používá jiný program (např. už otevřená konzole).",
+        "Rýchlosť:": "Rychlost:",
+        "Sériová konzola": "Sériová konzole",
+        "Sériová konzola…": "Sériová konzole…",
+        "USB sériový port": "USB sériový port",
+        "Uložiť záznam relácie do priečinka panela": "Uložit záznam relace do složky panelu",
+        "V systéme chýba program screen.": "V systému chybí program screen.",
+        "Zariadenie neodpovedalo – konzola je na 9600 b/s. Ak v nej nič nevidíte, stlačte Enter, prípadne zvoľte inú rýchlosť.": "Zařízení neodpovědělo – konzole běží na 9600 b/s. Pokud v ní nic nevidíte, stiskněte Enter, případně zvolte jinou rychlost.",
+        "Zistiť automaticky": "Zjistit automaticky",
+        "Zisťujem rýchlosť linky…": "Zjišťuji rychlost linky…",
+        "Záznam sa ukladá do priečinka na disku – otvorte ho v paneli.": "Záznam se ukládá do složky na disku – otevřete ji v panelu.",
+        "konzola": "konzole",
+        "✓ Konzola je otvorená (%@ b/s).": "✓ Konzole je otevřená (%@ b/s).",
+        "✓ Rýchlosť %@ b/s": "✓ Rychlost %@ b/s",
     ]
     static let pl: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nNiektóre woluminy nie mają kosza – spróbuj Usuń trwale.",
@@ -6035,6 +6140,27 @@ enum Translations {
         "⚠︎ Rozdielov: %@": "⚠︎ Różnice: %@",
         "\nOverenie – rozdielov: %@.\n": "\nWeryfikacja – różnice: %@.\n",
         "Overenie našlo rozdiely (%@)%@": "Weryfikacja wykryła różnice (%@)%@",
+        " – zariadenie odpovedá: %@": " – urządzenie odpowiada: %@",
+        "K portu nemáte prístup.": "Nie masz dostępu do portu.",
+        "Koniec: Ctrl-A, potom K a Y. Break (napr. obnova hesla): Ctrl-A, potom B.": "Koniec: Ctrl-A, potem K i Y. Break (np. odzyskiwanie hasła): Ctrl-A, potem B.",
+        "Konzola switcha, routera a podobných zariadení cez USB konzolový kábel. Appka kábel nájde sama, zistí rýchlosť linky a otvorí konzolu v termináli (Nastavenia → AI → Terminál).": "Konsola switcha, routera i podobnych urządzeń przez kabel konsolowy USB. Aplikacja sama znajdzie kabel, wykryje prędkość linii i otworzy konsolę w terminalu (Ustawienia → AI → Terminal).",
+        "Kábel:": "Kabel:",
+        "Nenašiel sa žiadny kábel – zapojte USB konzolový kábel": "Nie znaleziono kabla – podłącz kabel konsolowy USB",
+        "Otvoriť konzolu": "Otwórz konsolę",
+        "Port používa iný program (napr. už otvorená konzola).": "Port jest używany przez inny program (np. już otwartą konsolę).",
+        "Rýchlosť:": "Prędkość:",
+        "Sériová konzola": "Konsola szeregowa",
+        "Sériová konzola…": "Konsola szeregowa…",
+        "USB sériový port": "Port szeregowy USB",
+        "Uložiť záznam relácie do priečinka panela": "Zapisz dziennik sesji w folderze panelu",
+        "V systéme chýba program screen.": "W systemie brakuje programu screen.",
+        "Zariadenie neodpovedalo – konzola je na 9600 b/s. Ak v nej nič nevidíte, stlačte Enter, prípadne zvoľte inú rýchlosť.": "Urządzenie nie odpowiedziało – konsola działa z prędkością 9600 b/s. Jeśli nic w niej nie widać, naciśnij Enter lub wybierz inną prędkość.",
+        "Zistiť automaticky": "Wykryj automatycznie",
+        "Zisťujem rýchlosť linky…": "Wykrywanie prędkości linii…",
+        "Záznam sa ukladá do priečinka na disku – otvorte ho v paneli.": "Dziennik jest zapisywany w folderze na dysku – otwórz go w panelu.",
+        "konzola": "konsola",
+        "✓ Konzola je otvorená (%@ b/s).": "✓ Konsola jest otwarta (%@ b/s).",
+        "✓ Rýchlosť %@ b/s": "✓ Prędkość %@ b/s",
     ]
 
     static func table(_ language: String) -> [String: String] {

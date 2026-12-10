@@ -12,6 +12,7 @@ Spustenie:  python3 linux/rsync_commander.py   (jadro hľadá v build/linux/rsyn
 from __future__ import annotations
 
 import base64
+import errno
 import fnmatch
 import hashlib
 import http.client
@@ -1028,6 +1029,37 @@ EN = {
     "znak, ktorý Windows v názve nedovolí": "a character Windows does not allow in names",
     "Prenos zlyhal": "Transfer Failed",
     "„%s“ sa z archívu nespúšťa": "“%s” is not run from an archive",
+    # Sériová konzola
+    "Sériová konzola…": "Serial Console…",
+    "Sériová konzola": "Serial Console",
+    "USB sériový port": "USB serial port",
+    "Sériový port": "Serial port",
+    "Port používa iný program (napr. už otvorená konzola).": "Another program is using the port (for example a console that is already open).",
+    "K portu nemáte prístup. Pridajte sa do skupiny %s a znova sa prihláste:\n\nsudo usermod -aG %s $USER": "You have no access to the port. Add yourself to the %s group and log in again:\n\nsudo usermod -aG %s $USER",
+    "Koniec: Ctrl-T, potom Q. Break (napr. obnova hesla): Ctrl-T, potom B.": "Quit: Ctrl-T, then Q. Break (e.g. password recovery): Ctrl-T, then B.",
+    "Koniec: Ctrl-A, potom Ctrl-X. Break (napr. obnova hesla): Ctrl-A, potom Ctrl-\\.": "Quit: Ctrl-A, then Ctrl-X. Break (e.g. password recovery): Ctrl-A, then Ctrl-\\.",
+    "Koniec: Ctrl-A, potom X. Break (napr. obnova hesla): Ctrl-A, potom F.": "Quit: Ctrl-A, then X. Break (e.g. password recovery): Ctrl-A, then F.",
+    "Koniec: Ctrl-A, potom K a Y. Break (napr. obnova hesla): Ctrl-A, potom B.": "Quit: Ctrl-A, then K and Y. Break (e.g. password recovery): Ctrl-A, then B.",
+    "Break (napr. obnova hesla): pravý klik na titulok okna PuTTY → Special Command → Break.": "Break (e.g. password recovery): right-click the PuTTY title bar → Special Command → Break.",
+    "konzola": "console",
+    "Konzola switcha, routera a podobných zariadení cez USB konzolový kábel. Appka kábel nájde sama, zistí rýchlosť linky a otvorí konzolu v termináli (Nastavenia → AI → Terminál).": "Console of a switch, router or similar device over a USB console cable. The app finds the cable, detects the line speed and opens the console in a terminal (Settings → AI → Terminal).",
+    "Konzola switcha, routera a podobných zariadení cez USB konzolový kábel. Appka kábel nájde sama, zistí rýchlosť linky a otvorí konzolu v PuTTY.": "Console of a switch, router or similar device over a USB console cable. The app finds the cable, detects the line speed and opens the console in PuTTY.",
+    "Zistiť automaticky": "Detect automatically",
+    'Uložiť záznam relácie do priečinka panela': "Save a session log to the pane's folder",
+    "Záznam sa ukladá do priečinka na disku – otvorte ho v paneli.": "The log is saved to a folder on disk – open one in the pane.",
+    "Kábel:": "Cable:",
+    "Rýchlosť:": "Speed:",
+    "Otvoriť konzolu": "Open Console",
+    "Nenašiel sa žiadny kábel – zapojte USB konzolový kábel": "No cable found – plug in a USB console cable",
+    "sériovú konzolu": "the serial console",
+    "Zisťujem rýchlosť linky…": "Detecting the line speed…",
+    "✓ Rýchlosť %d b/s": "✓ Speed %d bps",
+    " – zariadenie odpovedá: %s": " – the device replies: %s",
+    "Zariadenie neodpovedalo – konzola je na 9600 b/s. Ak v nej nič nevidíte, stlačte Enter, prípadne zvoľte inú rýchlosť.": "The device did not reply – the console runs at 9600 bps. If you see nothing in it, press Enter or choose another speed.",
+    "✓ Konzola je otvorená (%d b/s).": "✓ The console is open (%d bps).",
+    "Na sériovú konzolu treba PuTTY": "The serial console needs PuTTY",
+    "Nainštalovať ho teraz cez winget? Potom znova kliknite na „Otvoriť konzolu“.": "Install it now with winget? Then click “Open Console” again.",
+    "Stiahnite ho z putty.org a nainštalujte.": "Download it from putty.org and install it.",
 }
 
 
@@ -10024,6 +10056,476 @@ class TFTPDialog(QDialog):
         super().done(result)
 
 
+class SerialFailed(Exception):
+    """Port sa nedá otvoriť; text je pre používateľa."""
+
+
+class SerialConsole:
+    """Sériová konzola switcha, routera a pod. cez USB konzolový kábel: nájde kábel, zistí rýchlosť linky (pošle Enter
+    a hľadá čitateľnú odpoveď) a otvorí konzolu v externom programe – na Linuxe tio, picocom, minicom alebo screen
+    v termináli, na Windowse PuTTY. To isté ako SerialConsole.swift na macOS (tam screen v Termináli)."""
+    # 9600: Cisco, HP/Aruba, Juniper, väčšina switchov; 115200: MikroTik, Ubiquiti, routery s Linuxom.
+    PROBE_ORDER = (9600, 115200, 38400, 19200, 57600)
+    SPEEDS = (9600, 19200, 38400, 57600, 115200)
+    CHIPS = {0x0403: "FTDI", 0x067B: "Prolific PL2303", 0x1A86: "WCH CH340", 0x10C4: "Silicon Labs CP210x",
+             0x05A6: "Cisco USB Console", 0x0557: "ATEN", 0x2341: "Arduino"}
+    LINUX_TOOLS = ("tio", "picocom", "minicom", "screen")
+
+    @staticmethod
+    def describe(name: str, product: str | None, vendor_id: int | None) -> str:
+        label = (product or "").strip() or SerialConsole.CHIPS.get(vendor_id or -1) or T("USB sériový port")
+        return f"{label} – {name}"
+
+    @staticmethod
+    def ports() -> list[tuple[str, str]]:
+        """[(cesta alebo COMx, názov)] káblov ku konzole."""
+        return SerialConsole.windows_ports() if ON_WINDOWS else SerialConsole.linux_ports()
+
+    @staticmethod
+    def linux_ports(root: str = "/sys/class/tty", dev: str = "/dev") -> list[tuple[str, str]]:
+        """USB sériové porty (ttyUSB*, ttyACM*); názov a výrobca z USB zariadenia v /sys."""
+        found = []
+        try:
+            names = sorted(n for n in os.listdir(root) if re.fullmatch(r"tty(USB|ACM)\d+", n))
+        except OSError:
+            return []
+        for name in names:
+            product, vendor = None, None
+            folder = os.path.realpath(os.path.join(root, name, "device"))
+            for _ in range(6):  # rozhranie → USB zariadenie (má idVendor)
+                if os.path.isfile(os.path.join(folder, "idVendor")):
+                    try:
+                        vendor = int(Path(folder, "idVendor").read_text().strip(), 16)
+                        product = Path(folder, "product").read_text().strip() if os.path.isfile(os.path.join(folder, "product")) else None
+                    except (OSError, ValueError):
+                        pass
+                    break
+                folder = os.path.dirname(folder)
+            found.append((os.path.join(dev, name), SerialConsole.describe(name, product, vendor)))
+        return found
+
+    @staticmethod
+    def windows_ports() -> list[tuple[str, str]]:
+        """COM porty zo zoznamu systému (bez Bluetooth); názov z ovládača zariadenia (FriendlyName)."""
+        import winreg
+        ports: list[str] = []
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DEVICEMAP\SERIALCOMM") as key:
+                index = 0
+                while True:
+                    try:
+                        device, port, _kind = winreg.EnumValue(key, index)
+                    except OSError:
+                        break
+                    index += 1
+                    if "bth" not in device.lower() and isinstance(port, str):
+                        ports.append(port)
+        except OSError:
+            return []
+        names: dict[str, str] = {}
+
+        def walk(path: str, depth: int) -> None:
+            try:
+                key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, path)
+            except OSError:
+                return
+            with key:
+                try:
+                    with winreg.OpenKey(key, "Device Parameters") as params:
+                        port = winreg.QueryValueEx(params, "PortName")[0]
+                        friendly = winreg.QueryValueEx(key, "FriendlyName")[0]
+                        if isinstance(port, str) and isinstance(friendly, str):
+                            names[port.upper()] = re.sub(r"\s*\(COM\d+\)$", "", friendly)
+                except OSError:
+                    pass
+                if depth:
+                    index = 0
+                    while True:
+                        try:
+                            child = winreg.EnumKey(key, index)
+                        except OSError:
+                            break
+                        index += 1
+                        walk(path + "\\" + child, depth - 1)
+        for bus in ("USB", "FTDIBUS"):
+            walk(r"SYSTEM\CurrentControlSet\Enum" + "\\" + bus, 2)
+        return [(p, f"{names.get(p.upper()) or T('Sériový port')} – {p}")
+                for p in sorted(ports, key=lambda p: int(re.sub(r"\D", "", p) or 0))]
+
+    @staticmethod
+    def probe(port: str, speed: int, wait: float = 0.7) -> bytes:
+        """Otvorí port na danej rýchlosti (8N1, bez riadenia toku), pošle Enter a vráti, čo zariadenie odpovedalo."""
+        if ON_WINDOWS:
+            return SerialConsole._probe_windows(port, speed, wait)
+        import termios
+        try:
+            fd = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        except OSError as error:
+            if error.errno == errno.EBUSY:
+                raise SerialFailed(T("Port používa iný program (napr. už otvorená konzola).")) from error
+            if error.errno == errno.EACCES:
+                raise SerialFailed(SerialConsole.access_hint(port)) from error
+            raise SerialFailed(error.strerror or str(error)) from error
+        try:
+            try:
+                attrs = termios.tcgetattr(fd)
+                attrs[0] &= ~(termios.IGNBRK | termios.BRKINT | termios.PARMRK | termios.ISTRIP | termios.INLCR | termios.IGNCR
+                              | termios.ICRNL | termios.IXON | termios.IXOFF | termios.IXANY)
+                attrs[1] &= ~termios.OPOST
+                attrs[2] &= ~(termios.CSIZE | termios.PARENB | termios.CSTOPB | getattr(termios, "CRTSCTS", 0))
+                attrs[2] |= termios.CS8 | termios.CREAD | termios.CLOCAL
+                attrs[3] &= ~(termios.ECHO | termios.ECHONL | termios.ICANON | termios.ISIG | termios.IEXTEN)
+                attrs[4] = attrs[5] = getattr(termios, f"B{speed}")
+                termios.tcsetattr(fd, termios.TCSANOW, attrs)
+                termios.tcflush(fd, termios.TCIOFLUSH)
+            except termios.error:
+                pass
+            os.write(fd, b"\r")
+            data = b""
+            end = time.monotonic() + wait
+            import select
+            while time.monotonic() < end and len(data) < 4096:
+                ready, _w, _x = select.select([fd], [], [], 0.05)
+                if ready:
+                    try:
+                        chunk = os.read(fd, 512)
+                    except BlockingIOError:
+                        continue
+                    if not chunk:
+                        break
+                    data += chunk
+            return data
+        finally:
+            os.close(fd)
+
+    @staticmethod
+    def _probe_windows(port: str, speed: int, wait: float) -> bytes:
+        import ctypes
+        from ctypes import wintypes
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.CreateFileW.restype = wintypes.HANDLE
+        kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD,
+                                       wintypes.DWORD, wintypes.HANDLE]
+        handle = kernel.CreateFileW("\\\\.\\" + port, 0xC0000000, 0, None, 3, 0, None)  # GENERIC_READ|WRITE, OPEN_EXISTING
+        if handle in (None, wintypes.HANDLE(-1).value):
+            code = ctypes.get_last_error()
+            if code == 5:  # ERROR_ACCESS_DENIED: port má otvorený iný program
+                raise SerialFailed(T("Port používa iný program (napr. už otvorená konzola)."))
+            raise SerialFailed(ctypes.FormatError(code).strip())
+
+        class DCB(ctypes.Structure):
+            _fields_ = [("DCBlength", wintypes.DWORD), ("BaudRate", wintypes.DWORD), ("flags", wintypes.DWORD),
+                        ("wReserved", wintypes.WORD), ("XonLim", wintypes.WORD), ("XoffLim", wintypes.WORD),
+                        ("ByteSize", wintypes.BYTE), ("Parity", wintypes.BYTE), ("StopBits", wintypes.BYTE),
+                        ("XonChar", ctypes.c_char), ("XoffChar", ctypes.c_char), ("ErrorChar", ctypes.c_char),
+                        ("EofChar", ctypes.c_char), ("EvtChar", ctypes.c_char), ("wReserved1", wintypes.WORD)]
+
+        class Timeouts(ctypes.Structure):
+            _fields_ = [(name, wintypes.DWORD) for name in ("ReadInterval", "ReadMultiplier", "ReadConstant",
+                                                            "WriteMultiplier", "WriteConstant")]
+        try:
+            dcb = DCB()
+            dcb.DCBlength = ctypes.sizeof(DCB)
+            kernel.GetCommState(handle, ctypes.byref(dcb))
+            dcb.BaudRate, dcb.ByteSize, dcb.Parity, dcb.StopBits = speed, 8, 0, 0
+            dcb.flags = 0x0001 | (1 << 4) | (1 << 12)  # fBinary, DTR a RTS zapnuté, bez riadenia toku
+            if not kernel.SetCommState(handle, ctypes.byref(dcb)):
+                raise SerialFailed(ctypes.FormatError(ctypes.get_last_error()).strip())
+            timeouts = Timeouts(0xFFFFFFFF, 0, 0, 0, 500)  # čítanie hneď vráti, čo prišlo
+            kernel.SetCommTimeouts(handle, ctypes.byref(timeouts))
+            kernel.PurgeComm(handle, 0x000F)
+            written = wintypes.DWORD()
+            kernel.WriteFile(handle, b"\r", 1, ctypes.byref(written), None)
+            data = b""
+            buffer = ctypes.create_string_buffer(512)
+            count = wintypes.DWORD()
+            end = time.monotonic() + wait
+            while time.monotonic() < end and len(data) < 4096:
+                if kernel.ReadFile(handle, buffer, 512, ctypes.byref(count), None) and count.value:
+                    data += buffer.raw[:count.value]
+                else:
+                    time.sleep(0.05)
+            return data
+        finally:
+            kernel.CloseHandle(handle)
+
+    @staticmethod
+    def score(data: bytes) -> float:
+        """0…1: podiel čitateľných znakov. Pri zlej rýchlosti prichádzajú nezmysly (vysoké bity, riadiace znaky)."""
+        if len(data) < 3:
+            return 0.0
+        return sum(1 for b in data if 0x20 <= b <= 0x7E or b in (0x09, 0x0A, 0x0D, 0x1B)) / len(data)
+
+    @staticmethod
+    def preview(data: bytes) -> str:
+        """Posledný neprázdny riadok odpovede (výzva ako „Switch>“ či „login:“)."""
+        text = bytes(b for b in data if 0x20 <= b <= 0x7E or b in (0x0A, 0x0D)).decode("ascii")
+        lines = [line.strip() for line in re.split(r"[\r\n]+", text) if line.strip()]
+        return lines[-1][:40] if lines else ""
+
+    @staticmethod
+    def detect(port: str, cancelled=lambda: False, probe=None) -> tuple[int | None, str]:
+        """(rýchlosť, na ktorej zariadenie odpovedá čitateľne – None = neodpovedalo, jeho výzva)."""
+        probe = probe or (lambda p, s: SerialConsole.probe(p, s))
+        best: tuple[int, float, bytes] | None = None
+        for speed in SerialConsole.PROBE_ORDER:
+            if cancelled():
+                break
+            data = probe(port, speed)
+            value = SerialConsole.score(data)
+            if value >= 0.9:
+                return speed, SerialConsole.preview(data)
+            if value > (best[1] if best else 0.6):
+                best = (speed, value, data)
+        return (best[0], SerialConsole.preview(best[2])) if best else (None, "")
+
+    @staticmethod
+    def access_hint(port: str) -> str:
+        """Linux: port patrí skupine (dialout, uucp …), v ktorej používateľ nie je."""
+        try:
+            import grp
+            group = grp.getgrgid(os.stat(port).st_gid).gr_name
+        except (OSError, KeyError, ImportError):
+            group = "dialout"
+        return T("K portu nemáte prístup. Pridajte sa do skupiny %s a znova sa prihláste:\n\nsudo usermod -aG %s $USER") % (group, group)
+
+    @staticmethod
+    def putty() -> str | None:
+        found = shutil.which("putty")
+        if found:
+            return found
+        for base in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)")):
+            if base and os.path.isfile(os.path.join(base, "PuTTY", "putty.exe")):
+                return os.path.join(base, "PuTTY", "putty.exe")
+        return None
+
+    @staticmethod
+    def tool() -> str | None:
+        """Program na konzolu: PuTTY na Windowse, inak prvý nainštalovaný z LINUX_TOOLS."""
+        if ON_WINDOWS:
+            return SerialConsole.putty()
+        return next((t for t in SerialConsole.LINUX_TOOLS if shutil.which(t)), None)
+
+    @staticmethod
+    def tool_name(tool: str) -> str:
+        """„tio“, „putty“ … z cesty k programu (aj s opačnými lomkami Windowsu)."""
+        return os.path.splitext(re.split(r"[\\/]", tool)[-1])[0].lower()
+
+    @staticmethod
+    def command(tool: str, port: str, speed: int, log: str | None) -> list[str]:
+        name = SerialConsole.tool_name(tool)
+        if name == "putty":
+            return [tool, "-serial", port, "-sercfg", f"{speed},8,n,1,N"] + (["-sessionlog", log] if log else [])
+        if name == "tio":
+            return [tool, "-b", str(speed), port] + (["--log", "--log-file", log] if log else [])
+        if name == "picocom":
+            return [tool, "-b", str(speed), port] + (["--logfile", log] if log else [])
+        if name == "minicom":
+            return [tool, "-D", port, "-b", str(speed)] + (["-C", log] if log else [])
+        command = [tool, port, str(speed)]
+        return ["script", "-q", "-c", shlex.join(command), log] if log and shutil.which("script") else command
+
+    @staticmethod
+    def hint(tool: str) -> str:
+        return {"tio": T("Koniec: Ctrl-T, potom Q. Break (napr. obnova hesla): Ctrl-T, potom B."),
+                "picocom": T("Koniec: Ctrl-A, potom Ctrl-X. Break (napr. obnova hesla): Ctrl-A, potom Ctrl-\\."),
+                "minicom": T("Koniec: Ctrl-A, potom X. Break (napr. obnova hesla): Ctrl-A, potom F."),
+                "screen": T("Koniec: Ctrl-A, potom K a Y. Break (napr. obnova hesla): Ctrl-A, potom B."),
+                "putty": T("Break (napr. obnova hesla): pravý klik na titulok okna PuTTY → Special Command → Break.")
+                }.get(SerialConsole.tool_name(tool), "")
+
+    @staticmethod
+    def log_name(port: str, when: float | None = None) -> str:
+        device = re.sub(r"[^A-Za-z0-9._-]", "-", os.path.basename(port))
+        return f"{T('konzola')}-{device}-{time.strftime('%Y-%m-%d-%H%M', time.localtime(when))}.log"
+
+    @staticmethod
+    def open(tool: str, port: str, speed: int, log: str | None) -> bool:
+        """Spustí konzolu; na Linuxe v termináli s krátkou nápovedou pred ňou. False = terminál sa nenašiel."""
+        command = SerialConsole.command(tool, port, speed, log)
+        if ON_WINDOWS:
+            subprocess.Popen(command, cwd=str(Path.home()))  # noqa: S603 – PuTTY je okno, nie konzola
+            return True
+        wrapped = ["/bin/sh", "-c", 'printf "%s\\n" "$1"; sleep 2; shift; exec "$@"', "sh", SerialConsole.hint(tool)] + command
+        return Terminals.open(None, wrapped)
+
+
+class SerialConsoleDialog(QDialog):
+    """Výber kábla a rýchlosti, „Otvoriť konzolu“. Ako SerialConsoleController na macOS."""
+    detected = Signal(object)
+
+    def __init__(self, parent: QWidget, folder: str | None) -> None:
+        super().__init__(parent)
+        self.folder = folder
+        self.running = False
+        self.closed = False
+        self.known: list[tuple[str, str]] | None = None
+        self.pending_log: str | None = None
+        self.setWindowTitle(T("Sériová konzola"))
+        title = QLabel(T("Sériová konzola"))
+        font = title.font()
+        font.setBold(True)
+        title.setFont(font)
+        note = QLabel(T("Konzola switcha, routera a podobných zariadení cez USB konzolový kábel. Appka kábel nájde sama, zistí rýchlosť linky a otvorí konzolu v termináli (Nastavenia → AI → Terminál).")
+                      if not ON_WINDOWS else
+                      T("Konzola switcha, routera a podobných zariadení cez USB konzolový kábel. Appka kábel nájde sama, zistí rýchlosť linky a otvorí konzolu v PuTTY."))
+        note.setWordWrap(True)
+        note.setStyleSheet("color: palette(placeholder-text)")
+        self.port = QComboBox()
+        self.port.setMinimumWidth(380)
+        self.speed = QComboBox()
+        self.speed.addItem(T("Zistiť automaticky"), 0)
+        for speed in SerialConsole.SPEEDS:
+            self.speed.addItem(f"{speed} b/s", speed)
+        try:
+            saved = int(Favorites.settings().value("serialSpeed", 0) or 0)
+        except (TypeError, ValueError):
+            saved = 0
+        self.speed.setCurrentIndex(max(0, self.speed.findData(saved)))
+        self.log = QCheckBox(T("Uložiť záznam relácie do priečinka panela"))
+        self.log.setChecked(folder is not None and Prefs.flag("serialLog"))
+        self.log.setEnabled(folder is not None)
+        if folder is None:
+            self.log.setToolTip(T("Záznam sa ukladá do priečinka na disku – otvorte ho v paneli."))
+        form = QFormLayout()
+        form.addRow(T("Kábel:"), self.port)
+        form.addRow(T("Rýchlosť:"), self.speed)
+        form.addRow("", self.log)
+        self.status = QLabel("")
+        self.status.setWordWrap(True)
+        self.status.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        close = QPushButton(T("Zavrieť"))
+        close.setAutoDefault(False)
+        close.clicked.connect(self.reject)
+        self.open_button = QPushButton(T("Otvoriť konzolu"))
+        self.open_button.setDefault(True)
+        self.open_button.clicked.connect(self.open_console)
+        bottom = QHBoxLayout()
+        bottom.addStretch(1)
+        bottom.addWidget(close)
+        bottom.addWidget(self.open_button)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(18, 18, 18, 18)
+        layout.addWidget(title)
+        layout.addWidget(note)
+        layout.addLayout(form)
+        layout.addWidget(self.status)
+        layout.addLayout(bottom)
+        self.resize(580, 0)
+        self.detected.connect(self._detected)
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.refresh_ports)
+        self.timer.start(1500)  # kábel zapojený až teraz sa ukáže sám
+        self.refresh_ports()
+
+    def done(self, result: int) -> None:
+        self.closed = True
+        self.timer.stop()
+        super().done(result)
+
+    def refresh_ports(self) -> None:
+        found = SerialConsole.ports()
+        if found == self.known:
+            return
+        previous = self.port.currentData() or Prefs.text("serialPort", "")
+        # Kábel zapojený pri otvorenom okne má prednosť, inak naposledy použitý.
+        appeared = next((p for p in found if p not in self.known), None) if self.known is not None else None
+        self.known = found
+        self.port.clear()
+        for path, title in found:
+            self.port.addItem(title, path)
+        if not found:
+            self.port.addItem(T("Nenašiel sa žiadny kábel – zapojte USB konzolový kábel"), None)
+        wanted = appeared[0] if appeared else previous
+        index = self.port.findData(wanted)
+        if index >= 0:
+            self.port.setCurrentIndex(index)
+        self.port.setEnabled(bool(found))
+        self.open_button.setEnabled(bool(found) and not self.running)
+
+    def open_console(self) -> None:
+        port = self.port.currentData()
+        if self.running or not port:
+            return
+        tool = SerialConsole.tool()
+        if not tool:
+            if ON_WINDOWS:
+                self._offer_putty()
+            else:
+                offer_packages(self, ["tio"], T("sériovú konzolu"), self.open_console)
+            return
+        if not ON_WINDOWS and not os.access(port, os.R_OK | os.W_OK):
+            self.status.setText("✗ " + SerialConsole.access_hint(port))
+            return
+        chosen = int(self.speed.currentData() or 0)
+        Prefs.set("serialPort", port)
+        Prefs.set("serialSpeed", chosen)
+        Prefs.set("serialLog", self.log.isChecked())
+        log = os.path.join(self.folder, SerialConsole.log_name(port)) if self.log.isChecked() and self.folder else None
+        if chosen:
+            self._launch(tool, port, chosen, log, "")
+            return
+        self.running = True
+        self.open_button.setEnabled(False)
+        self.status.setText(T("Zisťujem rýchlosť linky…"))
+
+        def work() -> None:
+            try:
+                result = SerialConsole.detect(port, lambda: self.closed)
+            except SerialFailed as error:
+                result = str(error)
+            except OSError as error:
+                result = str(error)
+            try:
+                self.detected.emit((result, tool, port, log))
+            except RuntimeError:  # okno sa medzitým zavrelo
+                pass
+        threading.Thread(target=work, daemon=True).start()
+
+    def _detected(self, payload) -> None:
+        result, tool, port, log = payload
+        self.running = False
+        self.open_button.setEnabled(bool(self.known))
+        if self.closed:
+            return
+        if isinstance(result, str):
+            self.status.setText("✗ " + result)
+            return
+        speed, reply = result
+        if speed:
+            note = T("✓ Rýchlosť %d b/s") % speed + (T(" – zariadenie odpovedá: %s") % reply if reply else "")
+            self._launch(tool, port, speed, log, note)
+        else:
+            self._launch(tool, port, 9600, log, T("Zariadenie neodpovedalo – konzola je na 9600 b/s. Ak v nej nič nevidíte, stlačte Enter, prípadne zvoľte inú rýchlosť."))
+
+    def _launch(self, tool: str, port: str, speed: int, log: str | None, note: str) -> None:
+        try:
+            opened = SerialConsole.open(tool, port, speed, log)
+        except OSError as error:
+            self.status.setText("✗ " + str(error))
+            return
+        if not opened:
+            self.status.setText("✗ " + T("Terminál sa nenašiel"))
+            return
+        hint = SerialConsole.hint(tool)
+        self.status.setText((note or T("✓ Konzola je otvorená (%d b/s).") % speed) + ("\n" + hint if hint else ""))
+
+    def _offer_putty(self) -> None:
+        box = QMessageBox(QMessageBox.Icon.Question, "Rsync Commander", T("Na sériovú konzolu treba PuTTY"), parent=self)
+        winget = shutil.which("winget")
+        if winget:
+            box.setInformativeText(T("Nainštalovať ho teraz cez winget? Potom znova kliknite na „Otvoriť konzolu“."))
+            go = box.addButton(T("Nainštalovať"), QMessageBox.ButtonRole.AcceptRole)
+            box.addButton(QMessageBox.StandardButton.Cancel)
+            box.setDefaultButton(go)
+        else:
+            box.setInformativeText(T("Stiahnite ho z putty.org a nainštalujte."))
+            go = None
+        box.exec()
+        if go is not None and box.clickedButton() is go:
+            subprocess.Popen([winget, "install", "--id", "PuTTY.PuTTY", "-e"], creationflags=0x00000010)  # noqa: S603 – CREATE_NEW_CONSOLE
+
+
 class Attributes:
     """Hromadná zmena dátumu zmeny a atribútov (len na čítanie, skrytý, spustiteľný), voliteľne aj obsahu priečinkov;
     dátum aj z EXIF fotky. To isté ako Attributes.swift na macOS."""
@@ -11697,6 +12199,7 @@ class MainWindow(QMainWindow):
         tools.addSeparator()
         add(tools, "Otvoriť Terminál v tomto priečinku", self.open_terminal, "Ctrl+Alt+T")
         add(tools, "TFTP – zariadenie v sieti…", self.tftp)
+        add(tools, "Sériová konzola…", self.serial_console)
         tools.addSeparator()
         add(tools, "Spýtať sa AI…", self.ask_ai, "Ctrl+Alt+J")
         add(tools, "Otvoriť AI agenta v tomto priečinku", self.open_ai_agent, "Ctrl+Alt+Shift+J")
@@ -11975,6 +12478,13 @@ class MainWindow(QMainWindow):
         dialog.exec()
         if dialog.downloaded:
             pane.navigate(pane.path, {os.path.basename(dialog.downloaded)}, remember=False)
+
+    def serial_console(self) -> None:
+        """Sériová konzola switcha a pod. cez USB kábel; záznam relácie ide do lokálneho priečinka aktívneho panela."""
+        pane = self.active
+        dialog = SerialConsoleDialog(self, None if pane.remote or pane.archive or not pane.path else pane.path)
+        self.serial_dialog = dialog
+        dialog.exec()
 
     def space_usage(self) -> None:
         """Čo zaberá miesto v priečinku aktívneho panela (aj na serveri)."""

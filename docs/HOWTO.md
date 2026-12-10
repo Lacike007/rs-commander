@@ -37,6 +37,7 @@ Step-by-step recipes for common tasks.
 - [Rename several items at once](#rename-several-items-at-once)
 - [Terminal in the open folder](#terminal-in-the-open-folder)
 - [TFTP: firmware to a switch or router](#tftp-firmware-to-a-switch-or-router)
+- [Serial console of a switch or router](#serial-console-of-a-switch-or-router)
 - [Transfer queue](#transfer-queue)
 - [Light and dark appearance](#light-and-dark-appearance)
 - [Themes: Norton / Volkov Commander and custom colors](#themes-norton--volkov-commander-and-custom-colors)
@@ -704,6 +705,27 @@ Switches, routers, IP phones and other devices often take firmware or a configur
 TFTP has no password and no encryption, so use it only on your local network. If the device does
 not answer, check the address, that its TFTP server is on (UDP port 69) and the firewall. The app is
 a TFTP *client* – when the device fetches the file from the computer by itself, you need a TFTP server.
+
+## Serial console of a switch or router
+
+**Tools → Serial Console…** opens the console of a switch, router or similar device over a USB
+console cable, without looking up the port name or the line speed:
+
+- The app finds the cable by itself and names it after its chip (FTDI, Prolific, CH340, CP210x,
+  Cisco USB Console …). Bluetooth ports are left out. A cable plugged in while the window is open
+  appears on its own.
+- **Speed: Detect automatically** sends Enter at 9600, 115200, 38400, 19200 and 57600 bps and
+  takes the speed at which the device answers with readable text (`Switch>`, `login:` …). Most
+  switches use 9600, MikroTik and many routers 115200. You can also pick the speed yourself.
+- **Open Console** opens it in your terminal (Settings → AI → Terminal): on the Mac with `screen`,
+  on Linux with `tio`, `picocom`, `minicom` or `screen` – whichever is installed; if none is, the app
+  offers to install `tio`. On Windows it opens PuTTY and offers to install it with winget.
+- **Save a session log to the pane's folder** keeps everything the console showed (e.g. the output
+  of `show running-config`).
+
+How to quit and send a Break (password recovery) is shown in the window and in the terminal:
+in `screen` Ctrl-A then K, Break Ctrl-A then B. On Linux, if you have no access to the port, the
+app tells you which group to join (usually `dialout`).
 
 ## Transfer queue
 

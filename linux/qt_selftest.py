@@ -2022,6 +2022,55 @@ avahi_out = ("+;wlp3s0;IPv4;MacBook\\032Air\\032u\\197\\190\\195\\173vate\\196\\
 check(rc.Discovery.parse_avahi(avahi_out) == [("MacBook Air užívateľa", "MacBook-Air.local", 22, "ssh"), ("NAS", "nas.local", 445, "smb")],
       f"v sieti: výpis avahi-browse {rc.Discovery.parse_avahi(avahi_out)}")
 
+# Sériová konzola: káble zo /sys, rýchlosť podľa čitateľnosti odpovede, príkazy programov, skutočný port cez pty
+SC = rc.SerialConsole
+check(SC.describe("ttyUSB0", None, 0x0403) == "FTDI – ttyUSB0" and SC.describe("ttyACM0", "Cisco USB Console", 0x05A6)
+      == "Cisco USB Console – ttyACM0" and SC.describe("ttyUSB1", "", None).endswith(" – ttyUSB1"), "sériová konzola: názvy káblov")
+sysfs = base / "sys-tty"
+(sysfs / "usb1" / "1-1" / "1-1:1.0" / "ttyUSB0").mkdir(parents=True)
+(sysfs / "usb1" / "1-1" / "idVendor").write_text("067b\n")
+(sysfs / "usb1" / "1-1" / "product").write_text("USB-Serial Controller\n")
+(sysfs / "class").mkdir()
+(sysfs / "class" / "ttyUSB0").mkdir()
+if not WIN:
+    (sysfs / "class" / "ttyUSB0" / "device").symlink_to(sysfs / "usb1" / "1-1" / "1-1:1.0")
+(sysfs / "class" / "ttyS0").mkdir()
+if not WIN:
+    check(SC.linux_ports(str(sysfs / "class"), "/dev") == [("/dev/ttyUSB0", "USB-Serial Controller – ttyUSB0")],
+          f"sériová konzola: káble v /sys {SC.linux_ports(str(sysfs / 'class'), '/dev')}")
+garbage = bytes([0x80, 0xF8, 0x00, 0xE0, 0x78, 0x86, 0x00, 0xFE])
+check(SC.detect("x", probe=lambda _p, s: b"\r\nMikroTik Login: " if s == 115200 else garbage) == (115200, "MikroTik Login:")
+      and SC.detect("x", probe=lambda _p, _s: b"") == (None, "") and SC.score(garbage) < 0.5, "sériová konzola: rýchlosť")
+check(SC.command("/usr/bin/tio", "/dev/ttyUSB0", 9600, "/t/k.log") == ["/usr/bin/tio", "-b", "9600", "/dev/ttyUSB0", "--log", "--log-file", "/t/k.log"]
+      and SC.command("picocom", "/dev/ttyUSB0", 115200, None) == ["picocom", "-b", "115200", "/dev/ttyUSB0"]
+      and SC.command("minicom", "/dev/ttyACM0", 9600, None) == ["minicom", "-D", "/dev/ttyACM0", "-b", "9600"]
+      and SC.command(r"C:\Program Files\PuTTY\putty.exe", "COM3", 9600, None)[1:] == ["-serial", "COM3", "-sercfg", "9600,8,n,1,N"]
+      and SC.command("screen", "/dev/ttyUSB0", 9600, None) == ["screen", "/dev/ttyUSB0", "9600"]
+      and "Ctrl-T" in SC.hint("/usr/bin/tio") and SC.log_name("/dev/ttyUSB0").endswith(".log"), "sériová konzola: príkazy programov")
+if not WIN:
+    import pty
+    master, slave = pty.openpty()
+    slave_name = os.ttyname(slave)
+
+    def device() -> None:
+        while True:
+            try:
+                byte = os.read(master, 1)
+            except OSError:
+                return
+            if not byte:
+                return
+            if byte == b"\r":
+                os.write(master, b"\r\nSwitch>")
+    threading.Thread(target=device, daemon=True).start()
+    reply = SC.preview(SC.probe(slave_name, 9600))
+    os.close(slave)
+    check(reply == "Switch>", f"sériová konzola: odpoveď zariadenia {reply!r}")
+    os.close(master)
+serial_dialog = rc.SerialConsoleDialog(window, str(base))
+check(serial_dialog.speed.count() == 6 and serial_dialog.log.isEnabled(), "sériová konzola: okno")
+serial_dialog.done(0)
+
 # Jedna bežiaca appka
 if WIN:
     listening = rc.single_instance()

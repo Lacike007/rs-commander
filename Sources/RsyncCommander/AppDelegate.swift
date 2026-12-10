@@ -935,6 +935,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         toolsMenu.addItem(.separator())
         toolsMenu.addItem(command(L("Otvoriť Terminál v tomto priečinku"), .terminal, "t", [.command, .option]))
         toolsMenu.addItem(command(L("TFTP – zariadenie v sieti…"), .tftp, ""))
+        toolsMenu.addItem(command(L("Sériová konzola…"), .serialConsole, ""))
         toolsMenu.addItem(.separator())
         toolsMenu.addItem(command(L("Spýtať sa AI…"), .askAI, "j", [.command, .option]))
         toolsMenu.addItem(command(L("Otvoriť AI agenta v tomto priečinku"), .aiAgent, "j", [.command, .option, .shift]))

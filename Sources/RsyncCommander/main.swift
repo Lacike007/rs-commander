@@ -538,6 +538,37 @@ if CommandLine.arguments.contains("--tools-selftest") {
           ["3", "true", "755", "555", "true"], "dátum a atribúty")
     try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: attrFile.path)
     try? FileManager.default.removeItem(at: attrDir)
+    // Sériová konzola: výber portov, rýchlosť podľa čitateľnosti odpovede, skript pre terminál, skutočný port cez pty.
+    check([SerialConsole.describe(path: "/dev/cu.usbserial-1420", product: nil, vendorID: 0x0403)?.title ?? "nil",
+           SerialConsole.describe(path: "/dev/cu.usbmodem14101", product: "Cisco USB Console", vendorID: 0x05A6)?.title ?? "nil",
+           SerialConsole.describe(path: "/dev/cu.JBLCharge4", product: nil, vendorID: nil)?.title ?? "nil",
+           SerialConsole.describe(path: "/dev/cu.Bluetooth-Incoming-Port", product: nil, vendorID: nil)?.title ?? "nil",
+           SerialConsole.describe(path: "/dev/cu.debug-console", product: nil, vendorID: nil)?.title ?? "nil"],
+          ["FTDI – cu.usbserial-1420", "Cisco USB Console – cu.usbmodem14101", "nil", "nil", "nil"], "sériová konzola: káble")
+    let garbage = Data([0x80, 0xF8, 0x00, 0xE0, 0x78, 0x86, 0x00, 0xFE])
+    let detected = try? SerialConsole.detect("x") { _, speed in speed == 115200 ? Data("\r\nMikroTik Login: ".utf8) : garbage }
+    let silent = try? SerialConsole.detect("x") { _, _ in Data() }
+    check(["\(detected?.speed ?? 0)", detected?.reply ?? "", "\(silent?.speed ?? -1)",
+           "\(SerialConsole.score(Data("Switch>".utf8)))", "\(SerialConsole.score(garbage) < 0.5)"],
+          ["115200", "MikroTik Login:", "-1", "1.0", "true"], "sériová konzola: rýchlosť")
+    let serialScript = SerialConsole.script(port: "/dev/cu.usbserial-1", speed: 9600, log: "/tmp/a b/k.log")
+    check([serialScript.contains("exec /usr/bin/script -q '/tmp/a b/k.log' /usr/bin/screen /dev/cu.usbserial-1 9600") ? "ok" : serialScript,
+           SerialConsole.logName(port: "/dev/cu.usbserial-14 20", date: Date(timeIntervalSince1970: 0)).contains("-usbserial-14-20-1970-01-01-") ? "ok" : "zlé meno"],
+          ["ok", "ok"], "sériová konzola: skript pre terminál")
+    var ptyMaster: Int32 = 0, ptySlave: Int32 = 0
+    if openpty(&ptyMaster, &ptySlave, nil, nil, nil) == 0, let slaveName = ttyname(ptySlave).map({ String(cString: $0) }) {
+        let device = Thread {
+            var byte: UInt8 = 0
+            while read(ptyMaster, &byte, 1) == 1 {
+                if byte == 0x0D { _ = write(ptyMaster, "\r\nSwitch>", 9) }
+            }
+        }
+        device.start()
+        let reply = (try? SerialConsole.probe(slaveName, speed: 9600)).map(SerialConsole.preview) ?? "chyba"
+        close(ptySlave)
+        close(ptyMaster)
+        check([reply], ["Switch>"], "sériová konzola: odpoveď zariadenia")
+    }
     // TFTP proti malému skúšobnému serveru na 127.0.0.1 (scripts/testing/tftp_server.py), ak je python3.
     let tftpScript = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().appendingPathComponent("scripts/testing/tftp_server.py")

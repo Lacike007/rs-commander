@@ -9,7 +9,7 @@ enum WindowCommand: Int {
     case back, forward, newTab, nextTab, previousTab
     case multiRename, search, terminal, toggleHidden
     case pauseJob, cancelJob
-    case connect, preview, checksums, askAI, aiAgent, diffFiles, duplicates, tftp, attributes, spaceUsage
+    case connect, preview, checksums, askAI, aiAgent, diffFiles, duplicates, tftp, serialConsole, attributes, spaceUsage
 }
 
 /// Dvojpanelové okno: aktívny panel je zdroj, druhý panel je cieľ.
@@ -52,6 +52,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
     private var duplicateFinder: DuplicatesController?
     private var spaceWindow: SpaceUsageController?
     private var tftpWindow: TFTPController?
+    private var serialWindow: SerialConsoleController?
     private var attributesWindow: AttributesController?
 
     var onClose: (() -> Void)?
@@ -616,6 +617,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         case .duplicates: findDuplicates()
         case .spaceUsage: spaceUsage()
         case .tftp: tftp()
+        case .serialConsole: serialConsole()
         case .attributes: changeAttributes()
         case .askAI: askAI()
         case .aiAgent: openAIAgent()
@@ -912,6 +914,14 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         let controller = TFTPController(folder: pane.path, file: file)
         controller.onDownloaded = { path in pane.navigate(to: pane.path, select: [(path as NSString).lastPathComponent]) }
         tftpWindow = controller
+        controller.begin(on: window)
+    }
+
+    /// Sériová konzola switcha a pod. cez USB kábel; záznam relácie ide do lokálneho priečinka aktívneho panela.
+    private func serialConsole() {
+        let pane = active
+        let controller = SerialConsoleController(folder: pane.isRemote || pane.isArchive || pane.path.isEmpty ? nil : pane.path)
+        serialWindow = controller
         controller.begin(on: window)
     }
 

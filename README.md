@@ -216,6 +216,7 @@ or cancel each job, change its speed limit, or open a Terminal window with the p
   With your own API key (Claude, OpenAI, Gemini) or your own server (Ollama, LM Studio) the AI answers right in the
   app and suggests file names by content in Batch Rename; off by default, Settings → AI with Key.
 - **TFTP** (Tools): send firmware or a configuration to a switch, router etc., or get a file from it.
+- **Serial console** (Tools): finds the USB console cable and the line speed by itself and opens the console of a switch or router in your terminal (PuTTY on Windows).
 - **Date and Attributes** (`⌥⌘A`): date modified (also from a photo's EXIF), read-only, hidden, executable – in bulk.
 - **What Takes Up Space** (`⌥⌘U`): the largest items of a folder, also on a server; go deeper, show in the pane, move to the Trash.
 - **Find Duplicates** (`⌥⇧⌘F`): files with identical content (SHA-256), mark the copies and move them to the Trash.
