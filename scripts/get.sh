@@ -76,12 +76,14 @@ openssl3() {
 }
 
 # signed_sha256 <verzia> <druh: linux|macos> → podpísaný súčet z manifestu vydania; prázdne len vtedy, keď chýba
-# OpenSSL 3 (alebo pri vydaní staršom než 2.8, ktoré súbory pre Linux a macOS ešte nepodpisovalo). Každé vydanie
+# OpenSSL 3 (alebo pri dnešnom vydaní 2.7.6, ktoré súbory pre Linux a macOS ešte nepodpisovalo). Každé vydanie
 # od 2.8 ich v manifeste nesie, takže chýbajúci manifest, súbor v ňom či neplatný podpis inštaláciu
 # zastavia – inak by stačilo manifest z vydania zmazať a podpis by sa obišiel.
 signed_sha256() {
+    # Výnimka len pre presne to vydanie, ktoré je zverejnené teraz (nepodpisovalo súbory pre Linux a macOS); číslo
+    # verzie prichádza zo siete, takže iný rozsah by si útočník vybral vydaním „staršej“ verzie. Pri vydaní 2.8 sa zmaže.
     case "$1" in
-        0.* | 1.* | 2.[0-7] | 2.[0-7].*) say "– vydanie $1 je staršie než podpisovanie, len SHA-256 / older release, SHA-256 only" >&2; return 0 ;;
+        2.7.6) say "– vydanie $1 je staršie než podpisovanie, len SHA-256 / older release, SHA-256 only" >&2; return 0 ;;
     esac
     tool="$(openssl3)" || { say "– podpis sa nedá overiť (chýba OpenSSL 3), len SHA-256 / signature not checked (no OpenSSL 3), SHA-256 only" >&2; return 0; }
     curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$WORK/manifest.json" "$RELEASES/download/v$1/rsync-commander-update.json" 2> /dev/null \
