@@ -186,6 +186,11 @@ EN = {
     "Pripojiť sa k serveru alebo sieťovému priečinku": "Connect to a server or network folder",
     "/cesta alebo user@server:/cesta": "/path or user@server:/path",
     "Disky": "Disks", "Servery": "Servers",
+    "Vysunúť": "Eject", "Vysúvam…": "Ejecting…", "Vysunuté: %s": "Ejected: %s",
+    "Disk sa nepodarilo vysunúť": "The volume could not be ejected",
+    "%s\n\nNajčastejšie ho ešte používa iná aplikácia alebo prebiehajúci prenos.": "%s\n\nUsually another application or a running transfer is still using it.",
+    "Najprv skúška nanečisto": "Dry Run First",
+    "Priečinok sa nepodarilo vytvoriť": "The folder could not be created",
     "Vymeniť obsah panelov": "Swap the two panes",
     "Otvoriť v druhom paneli rovnaký priečinok ako v aktívnom": "Open the active pane's folder in the other pane",
     "Obnoviť oba panely (Ctrl+R)": "Refresh both panes (Ctrl+R)",
@@ -4230,6 +4235,16 @@ class Pane(QWidget):
         self.transferRequested.emit(sources, destination, move)
 
     def open_current(self) -> None:
+        # Viac označených súborov: otvorí sa najviac 20 (v archíve 5), priečinky sa preskočia (ako na macOS).
+        chosen = [e for e in self.selected_entries() if not e.is_parent]
+        if len(chosen) > 1 and not self.remote:
+            files = [e for e in chosen if not e.is_dir]
+            if self.archive:
+                self.window_ref.open_from_archive([e.path for e in files[:5]])
+            else:
+                for e in files[:20]:
+                    open_external(e.path)
+            return
         entry = self.current_entry()
         if entry is None:
             return
@@ -4331,6 +4346,7 @@ class Pane(QWidget):
                                         lambda p=item["path"]: self.navigate(p))
                 action.setToolTip(plain(item["path"]))
         disks = []
+        ejectable = []
         for volume in QStorageInfo.mountedVolumes():
             root = volume.rootPath()
             if ON_WINDOWS:
@@ -4344,15 +4360,24 @@ class Pane(QWidget):
             if volume.fileSystemType() in (b"tmpfs", b"squashfs", b"overlay", b"devtmpfs", b"efivarfs"):
                 continue
             disks.append((volume.displayName() or root, root))
+            if root.startswith(("/media/", "/run/media/", "/mnt/")):
+                ejectable.append((volume.displayName() or root, root))
         # Disky zo siete pripojené cez gio (SMB, AFP, NFS).
         gvfs = MainWindow.gvfs_folder()
         if gvfs.is_dir():
-            disks += [(name, str(gvfs / name)) for name in sorted(os.listdir(gvfs))]
+            network = [(name, str(gvfs / name)) for name in sorted(os.listdir(gvfs))]
+            disks += network
+            ejectable += network
         if disks:
             menu.addSection(T("Disky"))
             for title, root in disks:
                 action = menu.addAction(themed("drive-harddisk"), title, lambda p=root: self.navigate(p))
                 action.setToolTip(plain(root))
+        # Vysunutie externých a sieťových diskov cez gio (ako na macOS); na Windowse a bez gio sa ponuka nezobrazí.
+        if ejectable and not ON_WINDOWS and shutil.which("gio"):
+            eject_menu = menu.addMenu(themed("media-eject"), T("Vysunúť"))
+            for title, root in ejectable:
+                eject_menu.addAction(title, lambda t=title, p=root: self.eject_volume(t, p)).setToolTip(plain(root))
         clouds = cloud_places()
         if clouds:
             menu.addSection(T("Cloudové úložiská"))
@@ -4377,6 +4402,27 @@ class Pane(QWidget):
             add.setEnabled(self.archive is None)
         # Export a import sú v okne Upraviť obľúbené (ako na macOS).
         menu.addAction(T("Upraviť obľúbené…"), lambda: FavoritesDialog(self).exec())
+
+    def eject_volume(self, title: str, root: str) -> None:
+        """Vysunie disk cez `gio mount -e`; panely, ktoré sú na ňom, sa najprv vrátia domov, inak by bol „používaný“."""
+        home = str(Path.home())
+        for pane in (self.window_ref.left, self.window_ref.right):
+            if not pane.remote and not pane.archive and (pane.path == root or pane.path.startswith(root.rstrip("/") + "/")):
+                pane.navigate(home)
+        self.footer.setText(T("Vysúvam…"))
+        QApplication.processEvents()
+        try:
+            done = subprocess.run(["gio", "mount", "-e", root], capture_output=True, text=True, timeout=60,
+                                  encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+            failure = "" if done.returncode == 0 else (done.stderr or done.stdout).strip() or str(done.returncode)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            failure = str(error)
+        if failure:
+            self.window_ref.warn(T("Disk sa nepodarilo vysunúť"),
+                                 T("%s\n\nNajčastejšie ho ešte používa iná aplikácia alebo prebiehajúci prenos.") % failure)
+        else:
+            self.footer.setText(T("Vysunuté: %s") % title)
+        self.reload()
 
     def _context_menu(self, position) -> None:
         """Pravý klik, rovnaké položky ako na macOS."""
@@ -11378,14 +11424,14 @@ class MainWindow(QMainWindow):
 
         tools = bar.addMenu(T("Nástroje"))
         add(tools, "Porovnať priečinky…", self.compare_folders, "Ctrl+D")
+        add(tools, "Porovnať súbory…", self.diff_files, "Ctrl+Alt+D")
         add(tools, "Hľadať súbory…", self.search_files, "Ctrl+Shift+F")
         add(tools, "Hľadať duplicity…", self.find_duplicates, "Ctrl+Alt+Shift+F")
-        add(tools, "Čo zaberá miesto…", self.space_usage, "Ctrl+Alt+U")
         add(tools, "Hromadne premenovať…", self.multi_rename, "Ctrl+Shift+R")
         add(tools, "Zmeniť dátum a atribúty…", self.change_attributes, "Ctrl+Alt+A")
         add(tools, "Kontrolné súčty…", self.checksums, "Ctrl+Alt+K")
-        add(tools, "Porovnať súbory…", self.diff_files, "Ctrl+Alt+D")
         add(tools, "Spočítať veľkosť priečinkov", lambda: self.active.compute_sizes(), "Ctrl+Alt+I")
+        add(tools, "Čo zaberá miesto…", self.space_usage, "Ctrl+Alt+U")
         tools.addSeparator()
         add(tools, "Otvoriť Terminál v tomto priečinku", self.open_terminal, "Ctrl+Alt+T")
         add(tools, "TFTP – zariadenie v sieti…", self.tftp)
@@ -12441,23 +12487,27 @@ class MainWindow(QMainWindow):
             if any(target_here == canon(s) or target_here.startswith(canon(s).rstrip(os.sep) + os.sep) for s in sources):
                 self.warn(T("Cieľ je vnútri zdroja"))
                 return
-        if mode == "move":
+        flags += self.options.flags() if option_flags is None else option_flags
+        # Pri zapnutej skúške nanečisto sa nič nemaže ani nepresúva, preto sa nepotvrdzuje (ako na macOS).
+        dry = "--dry-run" in flags
+        if mode == "move" and not dry:
             answer = QMessageBox.question(self, T("Presunúť → F6").split(" →")[0], T("Presunúť položky (%d) do\n%s?") % (len(sources), destination))
             if answer != QMessageBox.StandardButton.Yes:
                 return
-        if mode == "mirror":
+        if mode == "mirror" and not dry:
             box = QMessageBox(QMessageBox.Icon.Warning, T("Zrkadliť priečinok"),
                               T("Cieľ bude presnou kópiou zdroja:\n\n%s\n→ %s\n\nSúbory, ktoré v zdroji nie sú, sa v cieli ZMAŽÚ.")
                               % (", ".join(sources), destination), parent=self)
+            first = box.addButton(T("Najprv skúška nanečisto"), QMessageBox.ButtonRole.AcceptRole)
             go = box.addButton(T("Zrkadliť"), QMessageBox.ButtonRole.DestructiveRole)
             box.addButton(QMessageBox.StandardButton.Cancel)
             box.exec()
-            if box.clickedButton() is not go:
+            if box.clickedButton() is first:
+                flags.append("--dry-run")
+            elif box.clickedButton() is not go:
                 return
         title = f"{T({'copy': 'Kopírovať → F5', 'move': 'Presunúť → F6', 'mirror': 'Zrkadliť →', 'verify': 'Overiť →'}[mode]).split(' ')[0]}: " \
                 f"{', '.join(os.path.basename(s.rstrip('/')) or s for s in sources[:3])}{'…' if len(sources) > 3 else ''} → {destination}"
-
-        flags += self.options.flags() if option_flags is None else option_flags
 
         def start(real_sources: list[str], extra: list[str]) -> None:
             job = Job(mode, destination, real_sources, flags + extra, title)
@@ -12625,14 +12675,23 @@ class MainWindow(QMainWindow):
             box.exec()
         elif not result.get("ok") and result.get("state") != "cancelled":
             message = result.get("error") or result.get("text", "")
-            if not AIAPI.ready():
+            log_path = (job.log if job is not None else "") or result.get("log") or ""
+            if log_path and not os.path.exists(log_path):
+                log_path = ""
+            explain = None
+            if not log_path and not AIAPI.ready():
                 self.warn(T("Prenos"), message)
                 return
-            box = QMessageBox(QMessageBox.Icon.Warning, T("Prenos"), message, parent=self)
+            box = QMessageBox(QMessageBox.Icon.Warning, T("Prenos zlyhal"), message, parent=self)
             box.addButton(QMessageBox.StandardButton.Ok)
-            explain = box.addButton(T("Vysvetliť cez AI"), QMessageBox.ButtonRole.HelpRole)
+            if log_path:
+                open_log = box.addButton(T("Otvoriť log"), QMessageBox.ButtonRole.ActionRole)
+            if AIAPI.ready():
+                explain = box.addButton(T("Vysvetliť cez AI"), QMessageBox.ButtonRole.HelpRole)
             box.exec()
-            if box.clickedButton() is explain:
+            if log_path and box.clickedButton() is open_log:
+                open_external(log_path)
+            elif explain is not None and box.clickedButton() is explain:
                 AIAnswerDialog.explain(self, T("Prenos zlyhal"), message)
 
     # Úpravy priečinkov
@@ -12680,20 +12739,26 @@ class MainWindow(QMainWindow):
             return
         name, ok = QInputDialog.getText(self, T("Nový priečinok"), T("Názov nového priečinka:"))
         name = name.strip()
-        if not ok or not name or "/" in name or name in (".", ".."):
+        if not ok or not name:
             return
+        parts = [p for p in name.split("/") if p]
+        # Lomky vytvoria vnorené priečinky (ako na macOS); „.“, „..“ a absolútna cesta sa odmietnu.
+        if not parts or name.startswith("/") or any(p in (".", "..") for p in parts):
+            self.warn(T("Priečinok sa nepodarilo vytvoriť"), name)
+            return
+        name = "/".join(parts)
         target = child_of(pane.path, name)
         if pane.remote:
             host, path = split_remote(target)
-            code, message = self._ssh(host, "mkdir -- " + self._remote_arg(path))
+            code, message = self._ssh(host, ("mkdir -p -- " if len(parts) > 1 else "mkdir -- ") + self._remote_arg(path))
             if code != 0:
                 self.warn(T("Nepodarilo sa"), message)
         else:
             try:
-                os.mkdir(target)
+                os.makedirs(target, exist_ok=True)
             except OSError as error:
                 self.warn(T("Nepodarilo sa"), str(error))
-        pane.navigate(pane.path, {name}, remember=False)
+        pane.navigate(pane.path, {parts[0]}, remember=False)
 
     def rename(self) -> None:
         pane = self.active

@@ -271,6 +271,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
                 case .spaceUsage: self.perform(.spaceUsage)
                 case .connect: self.connectDialog()
                 case .edit: self.editSelection()
+                case .refreshBoth: self.refreshPanes()
                 }
             }
         }
