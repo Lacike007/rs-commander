@@ -5,6 +5,16 @@ import PDFKit
 import Foundation
 #endif
 
+// Appka spustená z relácie Claude Code (napr. cez build.sh) by jej premenné odovzdala AI agentovi
+// v Termináli a ten by sa správal ako vnorená relácia (vypnuté ukladanie prepisu). Zahodia sa hneď na začiatku,
+// len keď appku naozaj spustila relácia (CLAUDECODE); vlastné nastavenia z profilu si shell agenta načíta znova.
+if ProcessInfo.processInfo.environment["CLAUDECODE"] != nil {
+    for key in ProcessInfo.processInfo.environment.keys
+    where key == "CLAUDECODE" || key == "CLAUDE_PID" || key == "CLAUDE_EFFORT" || key.hasPrefix("CLAUDE_CODE_") {
+        unsetenv(key)
+    }
+}
+
 // Appka sa do verzie 2.2 volala RsyncFinder (`local.rsyncfinder`), do verzie 2.4 Rsync Commander
 // (`local.rsynccommander`) a vo verziách 2.5 a 2.6 RS Commander (`local.rscommander`). Od verzie 2.7 je to
 // opäť Rsync Commander. Pri prvom spustení prevezme nastavenia, logy a vlastné príklady premenovania
@@ -50,6 +60,13 @@ if Bundle.main.bundleIdentifier == "local.rsynccommander" {
 #if canImport(AppKit)
 if let flag = CommandLine.arguments.firstIndex(of: "--status-icon-preview"), flag + 1 < CommandLine.arguments.count {
     Icons.writeStatusPreview(to: CommandLine.arguments[flag + 1])
+    exit(0)
+}
+
+// Karty Nastavení do PNG (kontrola rozloženia bez obrazovky): --settings-snapshot <priečinok>
+if let flag = CommandLine.arguments.firstIndex(of: "--settings-snapshot"), flag + 1 < CommandLine.arguments.count {
+    _ = NSApplication.shared
+    SettingsWindowController.writeSnapshots(to: CommandLine.arguments[flag + 1])
     exit(0)
 }
 
@@ -573,6 +590,9 @@ if CommandLine.arguments.contains("--tools-selftest") {
     let inner = String(decoding: unwrapped.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
     check([inner.hasPrefix("cd -- '/tmp/a'\\''b' || exit 1;") ? "ok" : inner, inner.contains("then claude; else printf") ? "ok" : inner],
           ["ok", "ok"], "AI: agent v Termináli")
+    // Spustené z relácie Claude Code (test.sh): premenné relácie appka hneď na začiatku zahodila.
+    check([getenv("CLAUDECODE") == nil ? "preč" : "ostalo", getenv("CLAUDE_CODE_CHILD_SESSION") == nil ? "preč" : "ostalo"], ["preč", "preč"],
+          "AI: agent nezdedí premenné relácie Claude Code")
     check([ArchiveReader.unescapeTar("a\\\\b.txt"), ArchiveReader.unescapeTar("tab\\tx"), ArchiveReader.unescapeTar("o\\303\\241"),
            ArchiveReader.unescapeTar("bez zmeny"), ArchiveReader.unescapeTar("koniec\\")],
           ["a\\b.txt", "tab\tx", "oá", "bez zmeny", "koniec\\"], "názvy z výpisu tar")

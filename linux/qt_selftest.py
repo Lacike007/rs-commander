@@ -1585,6 +1585,12 @@ if not WIN:
     unwrapped = subprocess.run(["/bin/sh", "-c", "printf %s " + rc.shlex.quote(agent[-1])], capture_output=True, text=True).stdout
     check(agent[1:3] == ["-l", "-c"] and unwrapped.startswith("cd -- '/tmp/a'\"'\"'b' || exit 1;") and "then claude; else" in unwrapped,
           "AI: agent v termináli")
+session_env = {"CLAUDECODE": "1", "CLAUDE_CODE_CHILD_SESSION": "1", "CLAUDE_PID": "7", "CLAUDE_CONFIG_DIR": "/c", "PATH": "/bin"}
+rc.scrub_agent_session(session_env)
+own_env = {"CLAUDE_CODE_USE_BEDROCK": "1"}
+rc.scrub_agent_session(own_env)
+check(session_env == {"CLAUDE_CONFIG_DIR": "/c", "PATH": "/bin"} and own_env == {"CLAUDE_CODE_USE_BEDROCK": "1"},
+      "AI: agent nezdedí premenné relácie Claude Code")
 opened = []
 real_open = rc.open_external
 rc.open_external = lambda url: opened.append(url)

@@ -224,6 +224,22 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         window.center()
     }
 
+    /// Každú kartu vykreslí do <priečinok>/settings-<id>.png (ladenie rozloženia).
+    static func writeSnapshots(to folder: String) {
+        let controller = SettingsWindowController()
+        controller.window.appearance = NSAppearance(named: .aqua)
+        let root = controller.window.contentView!
+        for item in controller.tabs.tabViewItems {
+            controller.tabs.selectTabViewItem(item)
+            root.layoutSubtreeIfNeeded()
+            guard let rep = root.bitmapImageRepForCachingDisplay(in: root.bounds) else { continue }
+            root.cacheDisplay(in: root.bounds, to: rep)
+            let id = (item.identifier as? String) ?? "tab"
+            try? rep.representation(using: .png, properties: [:])?
+                .write(to: URL(fileURLWithPath: folder).appendingPathComponent("settings-\(id).png"))
+        }
+    }
+
     func show() {
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)

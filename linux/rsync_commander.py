@@ -13262,10 +13262,21 @@ def single_instance():
 
 # MARK: - Spustenie ----------------------------------------------------------------------------------
 
+def scrub_agent_session(env) -> None:
+    """Appka spustená z relácie Claude Code (napr. pri zostavovaní) by jej premenné odovzdala ďalej a AI agent
+    v termináli by sa správal ako vnorená relácia (vypnuté ukladanie prepisu). Zahodia sa hneď pri štarte, len keď
+    appku naozaj spustila relácia (CLAUDECODE); vlastné nastavenia z profilu si shell agenta načíta znova."""
+    if "CLAUDECODE" not in env:
+        return
+    for key in [k for k in env if k in ("CLAUDECODE", "CLAUDE_PID", "CLAUDE_EFFORT") or k.startswith("CLAUDE_CODE_")]:
+        env.pop(key, None)
+
+
 def main() -> int:
     if "--version" in sys.argv:
         print(f"Rsync Commander {VERSION} (Qt)")
         return 0
+    scrub_agent_session(os.environ)
     migrate_old_name()
     if "--update-now" in sys.argv and SelfUpdate._test():
         # Len na skúšky (RSC_UPDATE_TEST=1): celá aktualizácia bez okien – stiahnuť, overiť, spustiť inštalátor.
