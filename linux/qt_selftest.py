@@ -152,22 +152,61 @@ wait(lambda: idle(window), 60)
 check((dst / "priečinok s medzerou" / "hlbšie" / "c.txt").read_text() == "tretí\n"
       and (dst / "súbor č. 1.txt").exists(), "kopírovanie F5")
 
-# Znova, cieľ sa líši: Preskočiť existujúce
-(dst / "súbor č. 1.txt").write_text("zmenené v cieli\n")
-os.utime(dst / "súbor č. 1.txt", (1, 1))
-answers["box"] = "Preskočiť existujúce"
+# Znova, cieľ sa líši: otázka pri každom súbore (ako na macOS) – odpoveď podľa mena v nadpise okna
+asked = []
+
+
+def overwrite_exec(self):
+    asked.append((self.title.text(), self.target.text(), self.source.text(), self.apply_all.isVisible()))
+    answer, apply_all = answers["overwrite"](self.title.text())
+    self.apply_all.setChecked(apply_all)
+    self.answer = answer
+    return 1
+
+
+rc.OverwriteDialog.exec = overwrite_exec
+O = rc.OverwriteDialog
+for name in ("súbor č. 1.txt", "priečinok s medzerou/b.txt"):
+    (dst / name).write_text("zmenené v cieli\n")
+    os.utime(dst / name, (1, 1))
+answers["overwrite"] = lambda title: (O.SKIP if "súbor č. 1.txt" in title else O.OVERWRITE, False)
+select(window.left, ["súbor č. 1.txt", "priečinok s medzerou"])
+window.run_command("copy")
+wait(lambda: idle(window), 60)
+check((dst / "súbor č. 1.txt").read_text() == "zmenené v cieli\n" and (dst / "priečinok s medzerou" / "b.txt").read_text() == "druhý\n",
+      f"otázka pred prepísaním: jeden preskočiť, druhý prepísať {asked}")
+check(len(asked) == 2 and "(1 z 2)" in asked[0][0] and asked[0][3] and not asked[1][3]
+      and "->" not in asked[0][1] and "," in asked[0][1] and "," in asked[0][2],
+      f"otázka pred prepísaním: poradie, veľkosti a „pre všetky ostatné“ {asked}")
+check(not list(Path(tempfile.gettempdir()).glob("rsc-skip-*.txt")), "otázka pred prepísaním: zoznam preskočených jadro zmazalo")
+asked.clear()
+jobs_before = len(window.transfers.jobs)
+answers["overwrite"] = lambda title: (O.CANCEL, False)
 select(window.left, ["súbor č. 1.txt"])
 window.run_command("copy")
 wait(lambda: idle(window), 60)
-check((dst / "súbor č. 1.txt").read_text() == "zmenené v cieli\n", "otázka pred prepísaním: preskočiť existujúce")
-check("súbor č. 1.txt" in answers["info"] and "->" in answers["info"] and "iný čas zmeny" in answers["info"],
-      f"otázka pred prepísaním: zoznam má dôvod, veľkosti a časy {answers['info']!r}")
-answers["box"] = "Prepísať"
+check(len(asked) == 1 and len(window.transfers.jobs) == jobs_before and (dst / "súbor č. 1.txt").read_text() == "zmenené v cieli\n",
+      "otázka pred prepísaním: Zrušiť nespustí prenos")
+answers["overwrite"] = lambda title: (O.OVERWRITE, True)
 select(window.left, ["súbor č. 1.txt"])
 window.run_command("copy")
 wait(lambda: idle(window), 60)
 check((dst / "súbor č. 1.txt").read_text() == "prvý\n", "otázka pred prepísaním: prepísať")
+# Všetko už v cieli je: povie to a ponúkne overenie obsahu
+answers["box"], answers["shown"] = "Overiť obsah", []
+select(window.left, ["súbor č. 1.txt"])
+window.run_command("copy")
+wait(lambda: idle(window), 60)
+check("V cieli už všetko je" in answers["shown"] and any(j.mode == "verify" for j in window.transfers.jobs),
+      f"kopírovanie, keď v cieli už všetko je: hlásenie a overenie obsahu {answers['shown']}")
 answers["box"] = None
+# Rozbor výstupu jadra a vzory pre --exclude-from (ako Overwrite.swift)
+parsed = rc.OverwriteCheck.parse(["new=1 conflicts=1 other=2", "  a | b.txt | iná veľkosť | 1 kB, 1. 1. 2026 -> 2 kB, 2. 1. 2026"])
+check(parsed == {"new": 1, "other": 2, "conflicts": [("a | b.txt", "iná veľkosť", "1 kB, 1. 1. 2026", "2 kB, 2. 1. 2026")]}
+      and rc.OverwriteCheck.parse(["chyba"]) is None
+      and [rc.OverwriteCheck.exclude_pattern(p) for p in ("a/b c.txt", "x[1]*.txt", "a\\b?")] == ["/a/b c.txt", "/x\\[1\\]\\*.txt", "/a\\\\b\\?"]
+      and not rc.OverwriteCheck.can_exclude(["zly\\#012meno"]) and rc.OverwriteCheck.can_exclude(["dobré"]),
+      f"otázka pred prepísaním: rozbor a vzory {parsed}")
 
 # Archív ako priečinok a kopírovanie z neho
 window.left.navigate(str(work))

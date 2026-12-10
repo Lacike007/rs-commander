@@ -1082,7 +1082,7 @@ if let flag = CommandLine.arguments.firstIndex(of: "--overwrite-check"), flag + 
     options.sources = Array(rest[1...])
     OverwriteCheck.run(options) { result in
         guard let result else { print("chyba"); exit(1) }
-        print("new=\(result.newFiles) conflicts=\(result.conflicts.count)")
+        print("new=\(result.newFiles) conflicts=\(result.conflicts.count) other=\(result.otherChanges)")
         OverwriteCheck.details(result, options: options) { target, source in
             for (index, conflict) in result.conflicts.enumerated() {
                 // Podrobnosti sú len k prvým `OverwriteCheck.listed` súborom.
@@ -1155,6 +1155,11 @@ if let flag = CommandLine.arguments.firstIndex(of: "--headless") {
     // Zoznam súborov (cesty vzhľadom na zdroj) z porovnania priečinkov; jadro ho po prenose zmaže.
     if let i = rest.firstIndex(of: "--files-from"), i + 1 < rest.count {
         options.filesFromPath = rest[i + 1]
+        rest.removeSubrange(i...(i + 1))
+    }
+    // Súbory, pri ktorých okno odpovedalo „Preskočiť“ (vzory pre --exclude-from); jadro zoznam po prenose zmaže.
+    if let i = rest.firstIndex(of: "--skip-list"), i + 1 < rest.count {
+        options.skipListPath = rest[i + 1]
         rest.removeSubrange(i...(i + 1))
     }
     if let i = rest.firstIndex(of: "--bw"), i + 1 < rest.count {

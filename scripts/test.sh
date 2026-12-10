@@ -84,8 +84,15 @@ transfers() {
 
     print "zmena" >> "$WORK/dst/src/súbor č. 1.txt"
     "$BIN" $flags --overwrite-check "$WORK/dst" "$WORK/src" > "$WORK/overwrite.txt" 2>&1
-    grep -q "^new=0 conflicts=1$" "$WORK/overwrite.txt" && pass "$label: otázka pred prepísaním" \
+    grep -q "^new=0 conflicts=1 other=0$" "$WORK/overwrite.txt" && pass "$label: otázka pred prepísaním" \
         || { fail "$label: otázka pred prepísaním"; sed 's/^/        /' "$WORK/overwrite.txt" }
+    # „Preskočiť“ pri jednom súbore: zoznam pre --exclude-from, súbor v cieli ostane, ostatné sa prenesú.
+    print "/src/súbor č. 1.txt" > "$WORK/rsc-skip-test.txt"
+    print "nový" > "$WORK/src/nový.txt"
+    check "$label: prenos s preskočeným súborom" "$BIN" $flags --headless copy "$WORK/dst" "$WORK/src" --skip-list "$WORK/rsc-skip-test.txt"
+    [[ $(tail -1 "$WORK/dst/src/súbor č. 1.txt") == zmena && -f "$WORK/dst/src/nový.txt" && ! -e "$WORK/rsc-skip-test.txt" ]] \
+        && pass "$label: preskočený súbor ostal, zoznam zmazaný" || fail "$label: preskočený súbor ostal, zoznam zmazaný"
+    rm -f "$WORK/src/nový.txt" "$WORK/dst/src/nový.txt"
 
     "$BIN" $flags --compare "$WORK/src" "$WORK/dst/src" > "$WORK/compare.txt" 2>&1
     [[ $(grep -c "súbor č. 1.txt" "$WORK/compare.txt") == 1 && $(wc -l < "$WORK/compare.txt") -eq 1 ]] \

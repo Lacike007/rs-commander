@@ -643,6 +643,21 @@ EN = {
         "apt has not found a version newer than %s yet. The repository is refreshed together with the release; try again in a while.",
     "Rsync Commander %s je nainštalovaný": "Rsync Commander %s Is Installed",
     "Nová verzia sa použije po opätovnom spustení.": "The new version is used after a restart.",
+    "Súbor v cieli už je": "The file already exists in the destination",
+    "„%s“ v cieli už je  (%d z %d)": "“%s” already exists in the destination  (%d of %d)",
+    "„%s“ v cieli už je": "“%s” already exists in the destination",
+    "V cieli:   %s": "Destination:   %s",
+    "Zdroj:     %s": "Source:        %s",
+    "Použiť pre všetky ostatné (%d)": "Apply to all the rest (%d)",
+    "Zruší celý prenos, nič sa neprenesie": "Cancels the whole transfer, nothing is transferred",
+    "Prenos zrušený – nič sa nezmenilo.": "Transfer cancelled – nothing was changed.",
+    "Preskočené súbory sa nedajú z prenosu vynechať – prenos sa nespustil.": "The skipped files cannot be left out of the transfer – the transfer did not start.",
+    "V cieli už všetko je": "Everything is already in the destination",
+    "Všetky súbory z výberu sú v cieli „%s“ s rovnakou veľkosťou aj časom zmeny, preto sa nič nekopíruje a nie je ani čo prepísať.\n\nAk chcete istotu, že sa zhoduje aj obsah, dajte ho overiť kontrolnými súčtami.": "All files from the selection are in the destination “%s” with the same size and modification time, so nothing is copied and there is nothing to overwrite.\n\nIf you want to be sure the contents match too, verify them with checksums.",
+    "Overiť obsah": "Verify Contents",
+    "V cieli už všetko je – nebolo čo kopírovať.": "Everything is already in the destination – there was nothing to copy.",
+    "Preskočiť": "Skip",
+    "líši sa": "differs",
     "Ešte beží verzia %s spustená pred aktualizáciou. Nová sa použije po opätovnom spustení.": "Version %s, started before the update, is still running. The new version is used after a restart.",
     "Spustiť znova": "Restart",
     "V sieti…": "Nearby…",
@@ -5795,7 +5810,7 @@ class Transfers(QWidget):
             del flags[flags.index("--bw"):flags.index("--bw") + 2]
         # Voľby s hodnotou (--excludes, --extra-args, --files-from) číta jadro ako prvé, --bw preto patrí za ne.
         position = 0
-        while position + 1 < len(flags) and flags[position] in ("--excludes", "--extra-args", "--files-from"):
+        while position + 1 < len(flags) and flags[position] in ("--excludes", "--extra-args", "--files-from", "--skip-list"):
             position += 2
         job.flags = flags[:position] + (["--bw", f"{megabytes:g}"] if megabytes > 0 else []) + flags[position:]
         if job.process is not None:
@@ -6242,6 +6257,142 @@ class InstalledVersion:
         box.exec()
         if box.clickedButton() is again:
             AptUpdate.relaunch(window, InstalledVersion.launcher())
+
+
+class OverwriteCheck:
+    """Výsledok kontroly pred prepísaním (jadro --overwrite-check) a zoznam preskočených súborov pre rsync
+    (--exclude-from) – to isté ako OverwriteCheck v Overwrite.swift."""
+
+    @staticmethod
+    def parse(lines: list[str]) -> dict | None:
+        """{"new", "other", "conflicts": [(cesta, čo sa líši, v cieli, v zdroji)]}; None, keď kontrola zlyhala."""
+        result = None
+        for line in lines:
+            match = re.match(r"^new=(\d+) conflicts=(\d+)(?: other=(\d+))?$", line)
+            if match:
+                result = {"new": int(match.group(1)), "other": int(match.group(3) or 0), "conflicts": []}
+            elif result is not None and line.startswith("  "):
+                # „  cesta | čo sa líši | veľkosť, čas v cieli -> veľkosť, čas v zdroji“; cesta môže obsahovať „ | “.
+                parts = line[2:].rsplit(" | ", 2)
+                if len(parts) == 3:
+                    target, _, source = parts[2].rpartition(" -> ")
+                    result["conflicts"].append((parts[0], parts[1], target or "?", source or "?"))
+                else:
+                    result["conflicts"].append((line[2:], T("líši sa"), "?", "?"))
+        return result
+
+    @staticmethod
+    def exclude_pattern(path: str) -> str:
+        """Vzor, ktorý vynechá presne tento súbor. rsync berie „\\“ ako únikový znak len vo vzore so zástupným
+        znakom (* ? [), inak doslova – preto sa znaky rušia len v takých názvoch."""
+        if not any(c in "*?[" for c in path):
+            return "/" + path
+        return "/" + "".join("\\" + c if c in "*?[]\\" else c for c in path)
+
+    @staticmethod
+    def can_exclude(paths: list[str]) -> bool:
+        """Názov s novým riadkom (rsync ho vypíše ako \\#012) či neplatným UTF-8 sa do zoznamu zapísať nedá."""
+        return not any(bad in p for p in paths for bad in ("\\#012", "\\#015", "�", "\n", "\r"))
+
+    @staticmethod
+    def write_excludes(paths: list[str]) -> str | None:
+        """Dočasný zoznam (len pre tohto používateľa); jadro ho po prenose zmaže (meno začína „rsc-“)."""
+        try:
+            handle, name = tempfile.mkstemp(prefix="rsc-skip-", suffix=".txt")
+            with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as file:
+                file.write("\n".join(OverwriteCheck.exclude_pattern(p) for p in paths) + "\n")
+            return name
+        except OSError:
+            return None
+
+
+class OverwriteDialog(QDialog):
+    """„Súbor v cieli už je“: pri každom súbore, ktorý v cieli je a líši sa, Preskočiť / Prepísať / Zrušiť celý prenos;
+    „Použiť pre všetky ostatné“ odpoveď zopakuje pre zvyšok. Ako OverwriteCheck.askEach na macOS."""
+
+    CANCEL, SKIP, OVERWRITE = 0, 1, 2
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(T("Súbor v cieli už je"))
+        self.setMinimumWidth(560)
+        self.answer = self.CANCEL
+        self.title = QLabel()
+        font = self.title.font()
+        font.setBold(True)
+        self.title.setFont(font)
+        self.folder = QLabel()
+        self.folder.setStyleSheet("color: palette(placeholder-text)")
+        self.target = QLabel()
+        self.source = QLabel()
+        for label in (self.title, self.folder, self.target, self.source):
+            label.setTextFormat(Qt.TextFormat.PlainText)
+        digits = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+        self.target.setFont(digits)
+        self.source.setFont(digits)
+        self.apply_all = QCheckBox()
+        cancel = QPushButton(T("Zrušiť"))
+        cancel.setToolTip(T("Zruší celý prenos, nič sa neprenesie"))
+        self.skip = QPushButton(T("Preskočiť"))
+        self.overwrite = QPushButton(T("Prepísať"))
+        self.overwrite.setDefault(True)
+        cancel.clicked.connect(lambda: self._answer(self.CANCEL))
+        self.skip.clicked.connect(lambda: self._answer(self.SKIP))
+        self.overwrite.clicked.connect(lambda: self._answer(self.OVERWRITE))
+        bottom = QHBoxLayout()
+        bottom.addWidget(self.apply_all)
+        bottom.addStretch(1)
+        for button in (cancel, self.skip, self.overwrite):
+            bottom.addWidget(button)
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.title)
+        layout.addWidget(self.folder)
+        layout.addSpacing(8)
+        layout.addWidget(self.target)
+        layout.addWidget(self.source)
+        layout.addSpacing(10)
+        layout.addLayout(bottom)
+
+    def _answer(self, value: int) -> None:
+        self.answer = value
+        self.accept()
+
+    def reject(self) -> None:  # Esc a zatvorenie okna = Zrušiť
+        self.answer = self.CANCEL
+        super().reject()
+
+    def show_conflict(self, conflicts: list, index: int, destination: str) -> None:
+        path, reason, target, source = conflicts[index]
+        parent, _, name = path.rpartition("/")
+        self.title.setText(T("„%s“ v cieli už je  (%d z %d)") % (name, index + 1, len(conflicts)) if len(conflicts) > 1
+                           else T("„%s“ v cieli už je") % name)
+        separator = "/" if is_remote(destination) or not ON_WINDOWS else "\\"
+        self.folder.setText(destination.rstrip("/\\") + separator + parent.replace("/", separator) if parent else destination)
+        self.target.setText(T("V cieli:   %s") % (target if target != "?" else reason))
+        self.source.setText(T("Zdroj:     %s") % source)
+        remaining = len(conflicts) - index - 1
+        self.apply_all.setVisible(remaining > 0)
+        self.apply_all.setText(T("Použiť pre všetky ostatné (%d)") % remaining)
+        self.apply_all.setChecked(False)
+        self.overwrite.setFocus()
+
+    @staticmethod
+    def ask_each(parent: QWidget, conflicts: list, destination: str) -> list[str] | None:
+        """Cesty súborov, ktoré sa majú preskočiť; None = zrušiť celý prenos."""
+        dialog = OverwriteDialog(parent)
+        skipped: list[str] = []
+        for index in range(len(conflicts)):
+            dialog.show_conflict(conflicts, index, destination)
+            dialog.answer = OverwriteDialog.CANCEL
+            dialog.exec()
+            if dialog.answer == OverwriteDialog.CANCEL:
+                return None
+            rest = conflicts[index:] if dialog.apply_all.isChecked() else conflicts[index:index + 1]
+            if dialog.answer == OverwriteDialog.SKIP:
+                skipped += [c[0] for c in rest]
+            if dialog.apply_all.isChecked():
+                break
+        return skipped
 
 
 class Tray(QObject):
@@ -12672,39 +12823,8 @@ class MainWindow(QMainWindow):
             self.pending -= 1
             output = bytes(process.readAllStandardOutput()).decode("utf-8", "replace").splitlines()
             process.deleteLater()
-            conflicts = []
-            count = 0
-            for line in output:
-                match = re.match(r"^new=(\d+) conflicts=(\d+)$", line)
-                if match:
-                    count = int(match.group(2))
-                elif line.startswith("  ") and count:
-                    parts = line.strip().split(" | ")
-                    # cesta, čo sa líši, „veľkosť, čas v cieli -> veľkosť, čas v zdroji“ (ako v otázke na macOS)
-                    conflicts.append(parts[0] if len(parts) < 3 else f"{parts[0]}  ({parts[1]}; {parts[2]})")
             self.status("")
-            if count == 0:
-                self.transfers.add(job)
-                return
-            box = QMessageBox(QMessageBox.Icon.Question, "Rsync Commander",
-                              T("V cieli už sú súbory, ktoré sa líšia (%d)") % count, parent=self)
-            box.setDetailedText("\n".join(conflicts[:500]))
-            box.setInformativeText("\n".join(conflicts[:8]) + ("\n…" if len(conflicts) > 8 else ""))
-            overwrite = box.addButton(T("Prepísať"), QMessageBox.ButtonRole.AcceptRole)
-            skip = box.addButton(T("Preskočiť existujúce"), QMessageBox.ButtonRole.AcceptRole)
-            older = box.addButton(T("Prepísať len staršie"), QMessageBox.ButtonRole.AcceptRole)
-            box.addButton(QMessageBox.StandardButton.Cancel)
-            box.setDefaultButton(skip)
-            box.exec()
-            clicked = box.clickedButton()
-            if clicked is overwrite:
-                self.transfers.add(job)
-            elif clicked is skip:
-                job.flags.append("--skip-existing")
-                self.transfers.add(job)
-            elif clicked is older:
-                job.flags.append("--update-only")
-                self.transfers.add(job)
+            self.overwrite_answered(job, OverwriteCheck.parse(output))
 
         process.finished.connect(finished)
         process.errorOccurred.connect(lambda error: finished() if error == QProcess.ProcessError.FailedToStart else None)
@@ -12716,6 +12836,43 @@ class MainWindow(QMainWindow):
                 options += [flag, flags[index + 1]]
         options += [flag for flag in ("--contents", "--no-archive", "--checksum-compare", "--keep-ds-store") if flag in flags]
         process.start(ENGINE, [*ENGINE_LANGUAGE, "--overwrite-check", *options, job.destination, *job.sources])
+
+    def overwrite_answered(self, job: Job, check: "dict | None") -> None:
+        """Ako na macOS: všetko už v cieli je → povie to; súbory, čo sa líšia → otázka pri každom zvlášť."""
+        if check is None:
+            # Kontrola zlyhala: prenos to ohlási sám.
+            self.transfers.add(job)
+            return
+        if job.mode == "copy" and check["new"] == 0 and check["other"] == 0 and not check["conflicts"]:
+            self.status(T("V cieli už všetko je – nebolo čo kopírovať."))
+            box = QMessageBox(QMessageBox.Icon.Information, "Rsync Commander", T("V cieli už všetko je"), parent=self)
+            box.setInformativeText(T("Všetky súbory z výberu sú v cieli „%s“ s rovnakou veľkosťou aj časom zmeny, preto sa nič "
+                                     "nekopíruje a nie je ani čo prepísať.\n\nAk chcete istotu, že sa zhoduje aj obsah, dajte "
+                                     "ho overiť kontrolnými súčtami.") % job.destination)
+            box.addButton(QMessageBox.StandardButton.Ok)
+            verify = box.addButton(T("Overiť obsah"), QMessageBox.ButtonRole.ActionRole)
+            box.exec()
+            if box.clickedButton() is verify:
+                flags = [f for f in job.flags if f not in ("--dry-run",)]
+                self.transfers.add(Job("verify", job.destination, list(job.sources), flags,
+                                       job.title.replace(job.title.split(":")[0], T("Overiť →").split(" ")[0], 1)))
+            return
+        if not check["conflicts"]:
+            self.transfers.add(job)
+            return
+        skipped = OverwriteDialog.ask_each(self, check["conflicts"], job.destination)
+        if skipped is None:
+            self.status(T("Prenos zrušený – nič sa nezmenilo."))
+            return
+        if skipped:
+            # Bez zoznamu by sa preskočené súbory prepísali – vtedy radšej prenos nespustiť.
+            listing = OverwriteCheck.write_excludes(skipped) if OverwriteCheck.can_exclude(skipped) else None
+            if listing is None:
+                self.status(T("Preskočené súbory sa nedajú z prenosu vynechať – prenos sa nespustil."))
+                QApplication.beep()
+                return
+            job.flags = ["--skip-list", listing] + job.flags
+        self.transfers.add(job)
 
     def extract(self, paths: list[str], then) -> None:
         self.status(T("Rozbaľujem z archívu…"))
@@ -12766,7 +12923,11 @@ class MainWindow(QMainWindow):
         box.exec()
         if box.clickedButton() is not go:
             return
+        # Prenos cez SSH prenesie všetko (tar), voľby pre súbory v cieli preň neplatia; zoznam preskočených jadro
+        # po neúspešnom prenose už zmazalo.
         flags = [f for f in job.flags if f not in ("--skip-existing", "--update-only")]
+        if "--skip-list" in flags[:-1]:
+            del flags[flags.index("--skip-list"):flags.index("--skip-list") + 2]
         self.transfers.add(Job(job.mode, job.destination, list(job.sources), flags + ["--via-ssh", "--no-verify"],
                                job.title + " (SSH)"))
 
