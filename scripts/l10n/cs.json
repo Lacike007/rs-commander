@@ -1237,5 +1237,6 @@
  "\nOverenie – rozdielov: %@.\n": "\nOvěření – rozdílů: %@.\n",
  "Overenie našlo rozdiely (%@)%@": "Ověření našlo rozdíly (%@)%@",
  "Presunúť položky (%@) do\n%@?": "Přesunout položky (%@) do\n%@?",
- "Ešte beží verzia %@ spustená pred aktualizáciou. Nová sa použije po opätovnom spustení.": "Stále běží verze %@ spuštěná před aktualizací. Nová verze se použije po opětovném spuštění."
+ "Ešte beží verzia %@ spustená pred aktualizáciou. Nová sa použije po opätovnom spustení.": "Stále běží verze %@ spuštěná před aktualizací. Nová verze se použije po opětovném spuštění.",
+ "Uložiť do peňaženky aj heslá k serverom zo súboru (%@)": "Uložit do peněženky i hesla k serverům ze souboru (%@)"
 }

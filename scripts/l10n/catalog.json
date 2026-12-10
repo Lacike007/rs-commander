@@ -851,6 +851,7 @@
  "Uložiť ako úlohu…": "Save as Job…",
  "Uložiť do Kľúčenky": "Save in Keychain",
  "Uložiť do Kľúčenky aj heslá k serverom zo súboru (%@)": "Also save the server passwords from the file to the Keychain (%@)",
+ "Uložiť do peňaženky aj heslá k serverom zo súboru (%@)": "Also save the server passwords from the file to the wallet (%@)",
  "Uložiť do peňaženky systému": "Save to the system wallet",
  "Uložiť…": "Save…",
  "Uloží obľúbené priečinky a servery do súboru zašifrovaného heslom": "Saves favorite folders and servers to a password-encrypted file",

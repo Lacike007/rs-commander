@@ -319,7 +319,9 @@ EN = {
     "Miesta typu SFTP sa pridajú do obľúbených aj s portom, používateľom, kľúčovým súborom a priečinkom. Miesta typu FTP rsync nepodporuje, tie sa preskočia. Vo FileZille sa nič nezmení.":
         "SFTP sites are added to Favorites together with their port, user, key file and folder. rsync does not support FTP sites, so those are skipped. Nothing changes in FileZilla.",
     "Importovať aj uložené heslá do peňaženky systému": "Also import stored passwords into the system wallet",
-    "Importovať": "Import", "Pridané do obľúbených (%d): ": "Added to Favorites (%d): ",
+    "Importovať": "Import", "Importovať obľúbené?": "Import favorites?",
+    "Položiek v súbore: %d. Pridajú sa tie, ktoré ešte nemáte; existujúce položky, porty, kľúče ani heslá sa neprepíšu.": "Items in the file: %d. Those you do not have yet will be added; existing items, ports, keys and passwords are not overwritten.",
+    "Uložiť do peňaženky aj heslá k serverom zo súboru (%d)": "Also save the server passwords from the file to the wallet (%d)", "Pridané do obľúbených (%d): ": "Added to Favorites (%d): ",
     "Už v obľúbených, nastavenia aktualizované (%d): ": "Already in Favorites, settings updated (%d): ",
     "Heslá uložené do peňaženky: %d": "Passwords stored in the wallet: %d", "Preskočené (%d): ": "Skipped (%d): ",
     "Vo FileZille sa nenašli žiadne miesta.": "No sites were found in FileZilla.",
@@ -5205,6 +5207,21 @@ class Favorites:
         if not isinstance(payload, dict) or not isinstance(payload.get("items", []), list):
             QMessageBox.warning(parent, "Rsync Commander", T("Nesprávne heslo alebo poškodený súbor."))
             return
+        listed = [i for i in payload.get("items", [])[:2000] if isinstance(i, dict) and isinstance(i.get("path"), str) and i["path"]]
+        secrets = sum(1 for i in listed if isinstance(i.get("password"), str) and i["password"])
+        confirm = QMessageBox(QMessageBox.Icon.Question, "Rsync Commander", T("Importovať obľúbené?"), parent=parent)
+        confirm.setInformativeText(T("Položiek v súbore: %d. Pridajú sa tie, ktoré ešte nemáte; existujúce položky, porty, kľúče ani heslá sa neprepíšu.") % len(listed))
+        keep = QCheckBox(T("Uložiť do peňaženky aj heslá k serverom zo súboru (%d)") % secrets)
+        keep.setChecked(False)
+        if secrets and Secrets.available():
+            confirm.setCheckBox(keep)
+        do_import = confirm.addButton(T("Importovať"), QMessageBox.ButtonRole.AcceptRole)
+        confirm.addButton(T("Zrušiť"), QMessageBox.ButtonRole.RejectRole)
+        confirm.setDefaultButton(do_import)
+        confirm.exec()
+        if confirm.clickedButton() is not do_import:
+            return
+        save_passwords = secrets > 0 and keep.isChecked()
         added = existing = skipped = passwords = 0
         home = str(Path.home())
         for item in payload.get("items", [])[:2000]:
@@ -5244,7 +5261,7 @@ class Favorites:
                                  key if isinstance(key, str) else None, overwrite=False)
                 # Heslo zo súboru ide do peňaženky systému; čo tam už je, sa neprepíše.
                 secret, host = item.get("password"), split_remote(raw)[0]
-                if isinstance(secret, str) and secret and Secrets.available() and not Secrets.exists(host):
+                if save_passwords and isinstance(secret, str) and secret and Secrets.available() and not Secrets.exists(host):
                     passwords += 1 if Secrets.set(host, secret) else 0
             if Favorites.add(path_here, name[:200]):
                 added += 1
@@ -10773,6 +10790,24 @@ class PreviewWindow(QDialog):
         layout.addWidget(self.info)
         self.pixmap: QPixmap | None = None
         self.kind = ""
+        self.pane: "Pane | None" = None
+        self.entries: list = []  # viac označených položiek: šípky vľavo/vpravo medzi nimi listujú
+        self.index = 0
+
+    def show_selection(self, pane: "Pane", entries: list) -> None:
+        self.pane, self.entries, self.index = pane, list(entries), 0
+        self.show_entry(pane, self.entries[0] if self.entries else None)
+        self._count()
+
+    def _count(self) -> None:
+        if len(self.entries) > 1:
+            self.setWindowTitle(f"{self.windowTitle().split('  (')[0]}  ({self.index + 1}/{len(self.entries)})")
+
+    def step(self, delta: int) -> None:
+        if len(self.entries) > 1 and self.pane is not None:
+            self.index = (self.index + delta) % len(self.entries)
+            self.show_entry(self.pane, self.entries[self.index])
+            self._count()
 
     def show_entry(self, pane: "Pane", entry: "Entry | None") -> None:
         self.pixmap, self.kind = None, "info"
@@ -10846,6 +10881,8 @@ class PreviewWindow(QDialog):
         if event.key() in (Qt.Key.Key_Space, Qt.Key.Key_Escape) or (
                 event.key() == Qt.Key.Key_Y and event.modifiers() == Qt.KeyboardModifier.ControlModifier):
             self.close()
+        elif len(self.entries) > 1 and event.key() in (Qt.Key.Key_Left, Qt.Key.Key_Up, Qt.Key.Key_Right, Qt.Key.Key_Down):
+            self.step(-1 if event.key() in (Qt.Key.Key_Left, Qt.Key.Key_Up) else 1)
         elif event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_PageUp, Qt.Key.Key_PageDown, Qt.Key.Key_Home,
                              Qt.Key.Key_End):
             QApplication.sendEvent(self.window_.active.table, event)
@@ -11906,13 +11943,19 @@ class MainWindow(QMainWindow):
             return
         if self.preview_window is None:
             self.preview_window = PreviewWindow(self)
-        self.preview_window.show_entry(self.active, self.active.current_entry())
+        chosen = [e for e in self.active.selected_entries() if not e.is_parent]
+        if len(chosen) > 1:
+            self.preview_window.show_selection(self.active, chosen)
+        else:
+            self.preview_window.entries = []
+            self.preview_window.show_entry(self.active, self.active.current_entry())
         self.preview_window.show()
         self.preview_window.raise_()
         self.preview_window.activateWindow()
 
     def refresh_preview(self) -> None:
-        if self.preview_window and self.preview_window.isVisible():
+        # Pri listovaní medzi viacerými označenými položkami sa náhľad nemení podľa kurzora.
+        if self.preview_window and self.preview_window.isVisible() and len(self.preview_window.entries) < 2:
             self.preview_window.show_entry(self.active, self.active.current_entry())
 
     # Aktualizácie
@@ -12636,7 +12679,9 @@ class MainWindow(QMainWindow):
                 if match:
                     count = int(match.group(2))
                 elif line.startswith("  ") and count:
-                    conflicts.append(line.strip().split(" | ")[0])
+                    parts = line.strip().split(" | ")
+                    # cesta, čo sa líši, „veľkosť, čas v cieli -> veľkosť, čas v zdroji“ (ako v otázke na macOS)
+                    conflicts.append(parts[0] if len(parts) < 3 else f"{parts[0]}  ({parts[1]}; {parts[2]})")
             self.status("")
             if count == 0:
                 self.transfers.add(job)
