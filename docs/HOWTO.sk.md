@@ -703,7 +703,7 @@ konzolový kábel bez hľadania názvu portu a rýchlosti linky:
   rýchlosť, pri ktorej zariadenie odpovie čitateľným textom (`Switch>`, `login:` …). Väčšina switchov
   má 9600, MikroTik a mnohé routery 115200. Rýchlosť sa dá zvoliť aj ručne.
 - **Otvoriť konzolu** ju otvorí v termináli (Nastavenia → AI → Terminál): na Macu cez `screen`, na
-  Linuxe cez `tio`, `picocom`, `minicom` alebo `screen` – ktorý je nainštalovaný; ak žiadny, appka
+  Linuxe cez `tio`, `picocom`, `screen` alebo `minicom` – ktorý je nainštalovaný; ak žiadny, appka
   ponúkne inštaláciu `tio`. Na Windowse otvorí PuTTY a ponúkne jeho inštaláciu cez winget.
 - **Uložiť záznam relácie do priečinka panela** si nechá všetko, čo konzola ukázala (napr. výpis
   `show running-config`).

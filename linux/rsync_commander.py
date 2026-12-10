@@ -10069,7 +10069,9 @@ class SerialConsole:
     SPEEDS = (9600, 19200, 38400, 57600, 115200)
     CHIPS = {0x0403: "FTDI", 0x067B: "Prolific PL2303", 0x1A86: "WCH CH340", 0x10C4: "Silicon Labs CP210x",
              0x05A6: "Cisco USB Console", 0x0557: "ATEN", 0x2341: "Arduino"}
-    LINUX_TOOLS = ("tio", "picocom", "minicom", "screen")
+    # minicom až nakoniec: predvolene má zapnuté riadenie toku RTS/CTS, s ktorým konzolové káble často nič neukážu.
+    LINUX_TOOLS = ("tio", "picocom", "screen", "minicom")
+    MINIRC = "rsc"  # ~/.minirc.rsc: 8N1 bez riadenia toku, bez inicializácie modemu
 
     @staticmethod
     def describe(name: str, product: str | None, vendor_id: int | None) -> str:
@@ -10321,7 +10323,7 @@ class SerialConsole:
         if name == "picocom":
             return [tool, "-b", str(speed), port] + (["--logfile", log] if log else [])
         if name == "minicom":
-            return [tool, "-D", port, "-b", str(speed)] + (["-C", log] if log else [])
+            return [tool, "-o", "-D", port, "-b", str(speed)] + (["-C", log] if log else []) + [SerialConsole.MINIRC]
         command = [tool, port, str(speed)]
         return ["script", "-q", "-c", shlex.join(command), log] if log and shutil.which("script") else command
 
@@ -10335,6 +10337,18 @@ class SerialConsole:
                 }.get(SerialConsole.tool_name(tool), "")
 
     @staticmethod
+    def write_minirc(home: Path | None = None) -> None:
+        """Nastavenie pre minicom (minicom … rsc): bez riadenia toku a bez reťazcov pre modem. Vlastný súbor sa neprepíše."""
+        path = (home or Path.home()) / f".minirc.{SerialConsole.MINIRC}"
+        if path.exists():
+            return
+        try:
+            path.write_text("# Rsync Commander – sériová konzola (8N1, bez riadenia toku)\n"
+                            "pu rtscts           No\npu xonxoff          No\npu minit\npu mreset\n", encoding="utf-8")
+        except OSError:
+            pass
+
+    @staticmethod
     def log_name(port: str, when: float | None = None) -> str:
         device = re.sub(r"[^A-Za-z0-9._-]", "-", os.path.basename(port))
         return f"{T('konzola')}-{device}-{time.strftime('%Y-%m-%d-%H%M', time.localtime(when))}.log"
@@ -10343,6 +10357,8 @@ class SerialConsole:
     def open(tool: str, port: str, speed: int, log: str | None) -> bool:
         """Spustí konzolu; na Linuxe v termináli s krátkou nápovedou pred ňou. False = terminál sa nenašiel."""
         command = SerialConsole.command(tool, port, speed, log)
+        if SerialConsole.tool_name(tool) == "minicom":
+            SerialConsole.write_minirc()
         if ON_WINDOWS:
             subprocess.Popen(command, cwd=str(Path.home()))  # noqa: S603 – PuTTY je okno, nie konzola
             return True

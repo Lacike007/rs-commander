@@ -718,7 +718,7 @@ console cable, without looking up the port name or the line speed:
   takes the speed at which the device answers with readable text (`Switch>`, `login:` …). Most
   switches use 9600, MikroTik and many routers 115200. You can also pick the speed yourself.
 - **Open Console** opens it in your terminal (Settings → AI → Terminal): on the Mac with `screen`,
-  on Linux with `tio`, `picocom`, `minicom` or `screen` – whichever is installed; if none is, the app
+  on Linux with `tio`, `picocom`, `screen` or `minicom` – whichever is installed; if none is, the app
   offers to install `tio`. On Windows it opens PuTTY and offers to install it with winget.
 - **Save a session log to the pane's folder** keeps everything the console showed (e.g. the output
   of `show running-config`).

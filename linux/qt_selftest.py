@@ -2043,7 +2043,7 @@ check(SC.detect("x", probe=lambda _p, s: b"\r\nMikroTik Login: " if s == 115200 
       and SC.detect("x", probe=lambda _p, _s: b"") == (None, "") and SC.score(garbage) < 0.5, "sériová konzola: rýchlosť")
 check(SC.command("/usr/bin/tio", "/dev/ttyUSB0", 9600, "/t/k.log") == ["/usr/bin/tio", "-b", "9600", "/dev/ttyUSB0", "--log", "--log-file", "/t/k.log"]
       and SC.command("picocom", "/dev/ttyUSB0", 115200, None) == ["picocom", "-b", "115200", "/dev/ttyUSB0"]
-      and SC.command("minicom", "/dev/ttyACM0", 9600, None) == ["minicom", "-D", "/dev/ttyACM0", "-b", "9600"]
+      and SC.command("minicom", "/dev/ttyACM0", 9600, None) == ["minicom", "-o", "-D", "/dev/ttyACM0", "-b", "9600", "rsc"]
       and SC.command(r"C:\Program Files\PuTTY\putty.exe", "COM3", 9600, None)[1:] == ["-serial", "COM3", "-sercfg", "9600,8,n,1,N"]
       and SC.command("screen", "/dev/ttyUSB0", 9600, None) == ["screen", "/dev/ttyUSB0", "9600"]
       and "Ctrl-T" in SC.hint("/usr/bin/tio") and SC.log_name("/dev/ttyUSB0").endswith(".log"), "sériová konzola: príkazy programov")
@@ -2067,6 +2067,8 @@ if not WIN:
     os.close(slave)
     check(reply == "Switch>", f"sériová konzola: odpoveď zariadenia {reply!r}")
     os.close(master)
+SC.write_minirc(base)
+check("pu rtscts           No" in (base / ".minirc.rsc").read_text(), "sériová konzola: minicom bez riadenia toku")
 serial_dialog = rc.SerialConsoleDialog(window, str(base))
 check(serial_dialog.speed.count() == 6 and serial_dialog.log.isEnabled(), "sériová konzola: okno")
 serial_dialog.done(0)
