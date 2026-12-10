@@ -1879,8 +1879,12 @@ check(rc.Discovery.parse_avahi(avahi_out) == [("MacBook Air užívateľa", "MacB
 # Jedna bežiaca appka
 if WIN:
     listening = rc.single_instance()
-    check(listening not in (None, False) and rc.single_instance() is False, "druhé spustenie nájde bežiacu appku")
-    listening.close()
+    if listening is False:
+        # Zámok je spoločný pre celú reláciu: keď v nej beží nainštalovaný Rsync Commander, test sa dá len preskočiť.
+        print("      (jedna bežiaca appka: v relácii už beží Rsync Commander, preskočené)")
+    else:
+        check(listening is not None and rc.single_instance() is False, "druhé spustenie nájde bežiacu appku")
+        listening.close()
 else:
     old_runtime = os.environ.get("XDG_RUNTIME_DIR")
     os.environ["XDG_RUNTIME_DIR"] = str(runtime)
