@@ -1237,5 +1237,6 @@
  "\nOverenie – rozdielov: %@.\n": "\nVerificación – diferencias: %@.\n",
  "Overenie našlo rozdiely (%@)%@": "La verificación ha encontrado diferencias (%@)%@",
  "Presunúť položky (%@) do\n%@?": "¿Mover los elementos (%@) a\n%@?",
- "Ešte beží verzia %@ spustená pred aktualizáciou. Nová sa použije po opätovnom spustení.": "Sigue en ejecución la versión %@, iniciada antes de la actualización. La nueva versión se usará tras reiniciar."
+ "Ešte beží verzia %@ spustená pred aktualizáciou. Nová sa použije po opätovnom spustení.": "Sigue en ejecución la versión %@, iniciada antes de la actualización. La nueva versión se usará tras reiniciar.",
+ "Uložiť do peňaženky aj heslá k serverom zo súboru (%@)": "Guardar también en la cartera las contraseñas de servidor del archivo (%@)"
 }

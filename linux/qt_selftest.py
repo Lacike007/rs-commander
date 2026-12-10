@@ -84,6 +84,7 @@ original_exec = QMessageBox.exec
 
 def box_exec(self):
     answers.setdefault("shown", []).append(self.text())
+    answers["info"] = self.informativeText()
     wanted = answers["box"]
     for button in self.buttons():
         if wanted and button.text() == wanted:
@@ -159,6 +160,8 @@ select(window.left, ["súbor č. 1.txt"])
 window.run_command("copy")
 wait(lambda: idle(window), 60)
 check((dst / "súbor č. 1.txt").read_text() == "zmenené v cieli\n", "otázka pred prepísaním: preskočiť existujúce")
+check("súbor č. 1.txt" in answers["info"] and "->" in answers["info"] and "iný čas zmeny" in answers["info"],
+      f"otázka pred prepísaním: zoznam má dôvod, veľkosti a časy {answers['info']!r}")
 answers["box"] = "Prepísať"
 select(window.left, ["súbor č. 1.txt"])
 window.run_command("copy")
@@ -667,6 +670,16 @@ wait(lambda: pw.kind == "info", 5)
 check(pw.kind == "info" and "Priečinok" in pw.info.text(), "náhľad: priečinok ukáže údaje")
 window.toggle_preview()
 check(not pw.isVisible(), "náhľad: druhý medzerník ho zavrie")
+select(window.left, ["text.txt", "obrázok.png"])
+window.toggle_preview()
+check(pw.isVisible() and len(pw.entries) == 2 and pw.kind == "image" and "1/2" in pw.windowTitle(), f"náhľad: viac označených ({pw.windowTitle()!r})")
+from PySide6.QtCore import Qt, QEvent  # noqa: E402
+from PySide6.QtGui import QKeyEvent  # noqa: E402
+pw.keyPressEvent(QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Right, Qt.KeyboardModifier.NoModifier))
+check(pw.index == 1 and pw.kind == "text" and "2/2" in pw.windowTitle(), "náhľad: šípka doprava ide na ďalší označený súbor")
+pw.keyPressEvent(QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Left, Qt.KeyboardModifier.NoModifier))
+check(pw.index == 0 and pw.kind == "image", "náhľad: šípka doľava späť")
+window.toggle_preview()
 
 # Naposledy použité ciele: počet podľa Nastavení, vypnutie, vymazanie
 rc.Recents.clear()
@@ -829,6 +842,21 @@ check("Staré FTP" in window.filezilla_report and "FTP – rsync" in window.file
       "FileZilla: FTP preskočené, chýbajúci kľúč ohlásený")
 rc.Secrets.delete("web@sftp.rsc-selftest.invalid")
 rc.Servers.remember("web@sftp.rsc-selftest.invalid", None, None)
+rc.Favorites.save([])
+
+# Import obľúbených: najprv potvrdenie (počet položiek), Zrušiť nič nepridá
+export = work / "obľúbené.rscfav"
+export.write_bytes(rc.Favorites.encrypt({"items": [{"path": str(src), "name": "Zdroj"}]}, "tajne"))
+rc.QFileDialog.getOpenFileName = staticmethod(lambda *a, **k: (str(export), ""))
+answers["text"] = ("tajne", True)
+answers["box"], answers["shown"] = "Zrušiť", []
+rc.Favorites.import_file(window)
+check("Importovať obľúbené?" in answers["shown"] and "Položiek v súbore: 1." in answers["info"] and rc.Favorites.load() == [],
+      f"import obľúbených: potvrdenie a Zrušiť nič nepridá {answers['info'][:40]!r}")
+answers["box"] = "Importovať"
+rc.Favorites.import_file(window)
+check([i["path"] for i in rc.Favorites.load()] == [str(src)], "import obľúbených: Importovať pridá položky")
+answers["box"], answers["text"] = None, ("", False)
 rc.Favorites.save([])
 
 # Aktualizácie (bez siete: odpoveď GitHubu je tu daná)
