@@ -157,7 +157,7 @@ asked = []
 
 
 def overwrite_exec(self):
-    asked.append((self.title.text(), self.target.text(), self.source.text(), self.apply_all.isVisible()))
+    asked.append((self.title.text(), self.target.text(), self.source.text(), not self.apply_all.isHidden()))
     answer, apply_all = answers["overwrite"](self.title.text())
     self.apply_all.setChecked(apply_all)
     self.answer = answer
