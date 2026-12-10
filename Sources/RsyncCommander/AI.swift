@@ -391,7 +391,14 @@ final class AskAIController: NSObject, NSTextViewDelegate {
         chosen.prefills && AI.url(chosen, prompt: prompt, desktopApp: usesApp) != nil
     }
 
+    /// Pokyn, pri ktorom treba niečo vložiť (⌘V) či pretiahnuť: červený a tučný, inak si ho ľudia nevšimnú.
+    private func emphasize(_ on: Bool) {
+        hint.textColor = on ? .systemRed : .secondaryLabelColor
+        hint.font = on ? NSFont.boldSystemFont(ofSize: NSFont.smallSystemFontSize) : NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+    }
+
     private func update() {
+        emphasize(false)
         if servicePopup.selectedItem?.representedObject as? String == "api-setup" {
             servicePopup.selectItem(at: 0)
             parent?.endSheet(panel)
@@ -411,6 +418,7 @@ final class AskAIController: NSObject, NSTextViewDelegate {
         goButton.title = L("Otvoriť \(servicePopup.selectedItem?.title ?? service.title)")
         let inlined = inlineToggle.state == .on && inline != nil
         let name = servicePopup.selectedItem?.title ?? service.title
+        emphasize(!(viaLink && inlined))
         if viaLink {
             hint.stringValue = inlined
                 ? L("Otvorí sa \(name) s vašou otázkou aj obsahom súborov. Pred odoslaním ju ešte uvidíte a môžete upraviť.")

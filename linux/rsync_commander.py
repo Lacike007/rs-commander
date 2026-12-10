@@ -7732,6 +7732,7 @@ class AskAIDialog(QDialog):
         self.reject()
 
     def update_hint(self, *_args) -> None:
+        self.emphasize(False)
         if self.service.currentData() == "api-setup":
             self.go_button.setText(T("Nastavenia…"))
             self.hint.setText("")
@@ -7757,7 +7758,12 @@ class AskAIDialog(QDialog):
             text = (T("Otázka je na odkaz pridlhá.") if AI.prefills(service) else T("%s nevie prevziať otázku z odkazu.") % name) + " " + \
                 (T("Otázka aj obsah súborov budú v schránke – v okne AI ich vložte (⌘V).") if inlined
                  else T("Otázka bude v schránke – vložte ju (⌘V) a súbory tam pretiahnite z panela."))
+        # Kde treba niečo vložiť (⌘V) či pretiahnuť, je pokyn červený a tučný – inak si ho ľudia nevšimnú.
+        self.emphasize(not (self.via_link() and inlined))
         self.hint.setText(text.replace("⌘V", "Ctrl+V") if sys.platform != "darwin" else text)
+
+    def emphasize(self, on: bool) -> None:
+        self.hint.setStyleSheet("color: #d93a3a; font-weight: bold;" if on else "color: palette(placeholder-text)")
 
     def go(self) -> None:
         if self.service.currentData() == "api-setup":

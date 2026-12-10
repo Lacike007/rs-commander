@@ -1563,6 +1563,8 @@ dialog = rc.AskAIDialog(window, [bin_path])
 dialog.service.setCurrentIndex(dialog.service.findData("gemini"))
 dialog.prompt.setPlainText("Čo je to?")
 check(dialog.via_link() and not dialog.inline_box.isVisible(), "AI: Gemini otázku prevezme z odkazu")
+check("bold" in dialog.hint.styleSheet() and "Ctrl+V" in dialog.hint.text() or "⌘V" in dialog.hint.text(),
+      f"AI: pokyn na vloženie súborov je zvýraznený {dialog.hint.styleSheet()}")
 dialog.go()
 check(opened == ["https://gemini.google.com/app?q=%C4%8Co%20je%20to%3F"] and rc.Prefs.text("aiService") == "gemini",
       f"AI: Gemini s otázkou v odkaze {opened}")
