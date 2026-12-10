@@ -10120,7 +10120,8 @@ class SerialConsole:
                     except OSError:
                         break
                     index += 1
-                    if "bth" not in device.lower() and isinstance(port, str):
+                    # Len skutočné „COMn“: názov ide ako argument do PuTTY a do CreateFileW.
+                    if "bth" not in device.lower() and isinstance(port, str) and re.fullmatch(r"COM\d{1,3}", port, re.I):
                         ports.append(port)
         except OSError:
             return []
@@ -10337,6 +10338,16 @@ class SerialConsole:
                 }.get(SerialConsole.tool_name(tool), "")
 
     @staticmethod
+    def free_log_path(folder: str, port: str) -> str:
+        """Záznam relácie v priečinku; existujúci súbor sa neprepíše (…-2.log, …-3.log)."""
+        base = os.path.join(folder, SerialConsole.log_name(port))
+        path, number = base, 2
+        while os.path.lexists(path):
+            path = f"{base[:-4]}-{number}.log"
+            number += 1
+        return path
+
+    @staticmethod
     def write_minirc(home: Path | None = None) -> None:
         """Nastavenie pre minicom (minicom … rsc): bez riadenia toku a bez reťazcov pre modem. Vlastný súbor sa neprepíše."""
         path = (home or Path.home()) / f".minirc.{SerialConsole.MINIRC}"
@@ -10477,7 +10488,7 @@ class SerialConsoleDialog(QDialog):
         Prefs.set("serialPort", port)
         Prefs.set("serialSpeed", chosen)
         Prefs.set("serialLog", self.log.isChecked())
-        log = os.path.join(self.folder, SerialConsole.log_name(port)) if self.log.isChecked() and self.folder else None
+        log = SerialConsole.free_log_path(self.folder, port) if self.log.isChecked() and self.folder else None
         if chosen:
             self._launch(tool, port, chosen, log, "")
             return

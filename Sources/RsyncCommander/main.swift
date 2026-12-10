@@ -555,6 +555,13 @@ if CommandLine.arguments.contains("--tools-selftest") {
     check([serialScript.contains("exec /usr/bin/script -q '/tmp/a b/k.log' /usr/bin/screen /dev/cu.usbserial-1 9600") ? "ok" : serialScript,
            SerialConsole.logName(port: "/dev/cu.usbserial-14 20", date: Date(timeIntervalSince1970: 0)).contains("-usbserial-14-20-1970-01-01-") ? "ok" : "zlé meno"],
           ["ok", "ok"], "sériová konzola: skript pre terminál")
+    let logDir = FileManager.default.temporaryDirectory.appendingPathComponent("rsc-selftest-\(Platform.pid)-serial")
+    try? FileManager.default.createDirectory(at: logDir, withIntermediateDirectories: true)
+    let firstLog = SerialConsole.freeLogPath(folder: logDir.path, port: "/dev/cu.usbserial-1")
+    FileManager.default.createFile(atPath: firstLog, contents: nil)
+    check([SerialConsole.freeLogPath(folder: logDir.path, port: "/dev/cu.usbserial-1") == String(firstLog.dropLast(4)) + "-2.log" ? "ok" : "prepíše"],
+          ["ok"], "sériová konzola: záznam neprepíše starý")
+    try? FileManager.default.removeItem(at: logDir)
     var ptyMaster: Int32 = 0, ptySlave: Int32 = 0
     if openpty(&ptyMaster, &ptySlave, nil, nil, nil) == 0, let slaveName = ttyname(ptySlave).map({ String(cString: $0) }) {
         let device = Thread {

@@ -1251,7 +1251,7 @@
  "Konzola switcha, routera a podobných zariadení cez USB konzolový kábel. Appka kábel nájde sama, zistí rýchlosť linky a otvorí konzolu v termináli (Nastavenia → AI → Terminál).": "Consola de un switch, router o dispositivo similar mediante un cable de consola USB. La app encuentra el cable, detecta la velocidad de la línea y abre la consola en un terminal (Ajustes → IA → Terminal).",
  "Kábel:": "Cable:",
  "Na sériovú konzolu treba PuTTY": "La consola serie necesita PuTTY",
- "Nainštalovať ho teraz cez winget? Potom znova kliknite na „Otvoriť konzolu“.": "¿Instalarlo ahora con winget? Después vuelva a hacer clic en «Abrir consola».",
+ "Nainštalovať ho teraz cez winget? Potom znova kliknite na „Otvoriť konzolu“.": "¿Instalarlo ahora con winget? Después vuelva a hacer clic en “Abrir consola”.",
  "Nenašiel sa žiadny kábel – zapojte USB konzolový kábel": "No se encontró ningún cable – conecte un cable de consola USB",
  "Otvoriť konzolu": "Abrir consola",
  "Port používa iný program (napr. už otvorená konzola).": "Otro programa está usando el puerto (p. ej. una consola ya abierta).",

@@ -140,6 +140,18 @@ enum SerialConsole {
         return "\(L("konzola"))-\(device)-\(formatter.string(from: date)).log"
     }
 
+    /// Záznam relácie v priečinku; existujúci súbor sa neprepíše (…-2.log, …-3.log).
+    static func freeLogPath(folder: String, port: String) -> String {
+        let base = (folder as NSString).appendingPathComponent(logName(port: port))
+        var path = base
+        var number = 2
+        while (try? FileManager.default.attributesOfItem(atPath: path)) != nil {
+            path = String(base.dropLast(4)) + "-\(number).log"
+            number += 1
+        }
+        return path
+    }
+
     static func open(port: String, speed: Int, log: String?) throws {
         guard FileManager.default.isExecutableFile(atPath: "/usr/bin/screen") else {
             throw Failure(message: L("V systéme chýba program screen."))
@@ -274,7 +286,7 @@ final class SerialConsoleController: NSObject {
         UserDefaults.standard.set(port, forKey: "serialPort")
         UserDefaults.standard.set(chosen, forKey: "serialSpeed")
         UserDefaults.standard.set(logBox.state == .on, forKey: "serialLog")
-        let log = logBox.state == .on ? folder.map { ($0 as NSString).appendingPathComponent(SerialConsole.logName(port: port)) } : nil
+        let log = logBox.state == .on ? folder.map { SerialConsole.freeLogPath(folder: $0, port: port) } : nil
         guard chosen == 0 else {
             launch(port: port, speed: chosen, log: log, note: "")
             return
