@@ -75,26 +75,28 @@ openssl3() {
     return 1
 }
 
-# signed_sha256 <verzia> <druh: linux|macos> → podpísaný súčet z manifestu vydania; prázdne, keď sa podpis
-# nedá overiť (chýba OpenSSL 3 alebo staršie vydanie bez neho). Neplatný podpis inštaláciu zastaví.
+# signed_sha256 <verzia> <druh: linux|macos> → podpísaný súčet z manifestu vydania; prázdne len vtedy, keď chýba
+# OpenSSL 3 (alebo pri vydaní staršom než 2.8, ktoré súbory pre Linux a macOS ešte nepodpisovalo). Každé vydanie
+# od 2.8 ich v manifeste nesie, takže chýbajúci manifest, súbor v ňom či neplatný podpis inštaláciu
+# zastavia – inak by stačilo manifest z vydania zmazať a podpis by sa obišiel.
 signed_sha256() {
+    case "$1" in
+        0.* | 1.* | 2.[0-7] | 2.[0-7].*) say "– vydanie $1 je staršie než podpisovanie, len SHA-256 / older release, SHA-256 only" >&2; return 0 ;;
+    esac
     tool="$(openssl3)" || { say "– podpis sa nedá overiť (chýba OpenSSL 3), len SHA-256 / signature not checked (no OpenSSL 3), SHA-256 only" >&2; return 0; }
     curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$WORK/manifest.json" "$RELEASES/download/v$1/rsync-commander-update.json" 2> /dev/null \
         && curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$WORK/manifest.sig" "$RELEASES/download/v$1/rsync-commander-update.json.sig" 2> /dev/null \
-        || { say "– vydanie nemá podpísaný manifest, len SHA-256 / no signed manifest, SHA-256 only" >&2; return 0; }
+        || fail "vydanie nemá podpísaný manifest / the release has no signed manifest"
     printf '%s\n' "$PUBLIC_KEY" > "$WORK/public.pem"
     base64 -d < "$WORK/manifest.sig" > "$WORK/manifest.sig.bin" 2> /dev/null \
         || base64 -D < "$WORK/manifest.sig" > "$WORK/manifest.sig.bin" 2> /dev/null || fail "podpis sa nedá prečítať / unreadable signature"
     "$tool" pkeyutl -verify -rawin -pubin -inkey "$WORK/public.pem" -in "$WORK/manifest.json" -sigfile "$WORK/manifest.sig.bin" > /dev/null 2>&1 \
         || fail "podpis vydania nesedí / release signature is invalid"
-    grep -q "\"version\": \"$1\"" "$WORK/manifest.json" || fail "podpísaný manifest je pre inú verziu / signed manifest is for another version"
+    grep -qF "\"version\": \"$1\"" "$WORK/manifest.json" || fail "podpísaný manifest je pre inú verziu / signed manifest is for another version"
     # Súčet z bloku "sha256" (manifest píše update-manifest.sh, jeden kľúč na riadok).
     digest="$(awk -v kind="\"$2\":" '/"sha256": \{/ { block = 1; next } block && /\}/ { block = 0 }
         block && $1 == kind { gsub(/[",]/, "", $2); print $2 }' "$WORK/manifest.json")"
-    if [ -z "$digest" ]; then
-        say "– podpísaný manifest bez súboru $2, len SHA-256 / not in the signed manifest, SHA-256 only" >&2
-        return 0
-    fi
+    [ -n "$digest" ] || fail "v podpísanom manifeste chýba súbor pre $2 / the signed manifest lacks the $2 file"
     say "✓ podpis vydania / release signature" >&2
     printf '%s' "$digest"
 }
