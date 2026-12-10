@@ -398,7 +398,7 @@ final class MultiRenameController: NSObject, NSTableViewDataSource, NSTableViewD
             renameButton.isEnabled = false
             return
         }
-        status.stringValue = bad > 0 ? L("Názvy s problémom: \(bad) – upravte pravidlá.") : L("Zmení sa \(changed) z \(names.count) názvov.")
+        status.stringValue = bad > 0 ? L("Názvy s problémom: \(bad) – upravte pravidlá.") : L("Zmenených názvov: \(changed) z \(names.count).")
         renameButton.isEnabled = bad == 0 && changed > 0
     }
 
@@ -423,7 +423,7 @@ final class MultiRenameController: NSObject, NSTableViewDataSource, NSTableViewD
         // Pred prvým odoslaním v tomto okne povedať, čo a kam pôjde.
         if !aiConfirmed {
             let alert = NSAlert()
-            alert.messageText = L("Odoslať obsah \(names.count) položiek do \(AIAPI.endpointHost(AIAPI.provider))?")
+            alert.messageText = L("Odoslať obsah položiek (\(names.count)) do \(AIAPI.endpointHost(AIAPI.provider))?")
             alert.informativeText = L("AI prečíta textové súbory (do 200 kB), obrázky (zmenšené) a PDF a navrhne názvy. Priečinky, odkazy a iné súbory sa neodošlú. Nič sa nepremenuje, kým to nepotvrdíte.")
             alert.addButton(withTitle: L("Odoslať"))
             alert.addButton(withTitle: L("Zrušiť"))
@@ -453,7 +453,7 @@ final class MultiRenameController: NSObject, NSTableViewDataSource, NSTableViewD
             if let failure {
                 status.stringValue = failure
             } else {
-                status.stringValue = L("AI navrhla \(found) názvov – skontrolujte ich v tabuľke a potom Premenovať.") + " " + status.stringValue
+                status.stringValue = L("AI navrhla názvy (\(found)) – skontrolujte ich v tabuľke a potom Premenovať.") + " " + status.stringValue
             }
         }
         func run(_ next: Int) {

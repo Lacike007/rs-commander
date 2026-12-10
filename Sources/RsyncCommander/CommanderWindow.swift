@@ -1294,7 +1294,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
 
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = paths.count == 1 ? L("Zmazať „\(names[0])“?") : L("Zmazať \(paths.count) položiek?")
+        alert.messageText = paths.count == 1 ? L("Zmazať „\(names[0])“?") : L("Zmazať položky (\(paths.count))?")
         alert.informativeText = L("Z priečinka \(pane.path):\n\n\(list)")
             + (folders > 0 ? L("\n\nPriečinky sa zmažú aj s celým obsahom.") : "")
             + L("\n\nZ Koša sa dajú položky obnoviť, zmazanie natrvalo sa vrátiť nedá.")
@@ -1310,7 +1310,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
             case .alertSecondButtonReturn: permanent = true
             default: return
             }
-            self.statusLabel.stringValue = L("Mažem \(paths.count == 1 ? names[0] : L("\(paths.count) položiek"))…")
+            self.statusLabel.stringValue = L("Mažem \(paths.count == 1 ? names[0] : L("položky (\(paths.count))"))…")
             DispatchQueue.global(qos: .userInitiated).async {
                 var errors: [String] = []
                 for path in paths {
@@ -1351,7 +1351,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         if names.count > 8 { list += L("\n… a ďalších \(names.count - 8)") }
         let alert = NSAlert()
         alert.alertStyle = .critical
-        alert.messageText = paths.count == 1 ? L("Zmazať „\(names[0])“?") : L("Zmazať \(paths.count) položiek?")
+        alert.messageText = paths.count == 1 ? L("Zmazať „\(names[0])“?") : L("Zmazať položky (\(paths.count))?")
         alert.informativeText = L("Zo servera \(pane.path):\n\n\(list)")
             + (folders > 0 ? L("\n\nPriečinky sa zmažú aj s celým obsahom.") : "")
             + L("\n\nNa serveri Kôš nie je – zmazanie sa nedá vrátiť.")
@@ -1362,7 +1362,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         alert.buttons[1].keyEquivalent = "\r"
         alert.beginKeyedSheet(for: window) { [weak self] response in
             guard let self, response == .alertFirstButtonReturn else { return }
-            self.statusLabel.stringValue = L("Mažem \(paths.count == 1 ? names[0] : L("\(paths.count) položiek"))…")
+            self.statusLabel.stringValue = L("Mažem \(paths.count == 1 ? names[0] : L("položky (\(paths.count))"))…")
             let command = "rm -rf -- " + remotePaths.map { SSH.quote($0) }.joined(separator: " ")
             SSH.run(host: folder.host, command: command) { status, output in
                 pane.reload()

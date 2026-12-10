@@ -1439,8 +1439,8 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
         let selected = selectedEntries
         let shownCount = entries.filter { !$0.isParent }.count
         if selected.isEmpty {
-            parts.append(filterText.isEmpty ? L("\(shownCount) položiek")
-                         : L("filter: \(shownCount) z \(allEntries.count) položiek"))
+            parts.append(filterText.isEmpty ? L("položiek: \(shownCount)")
+                         : L("filter: \(shownCount) z \(allEntries.count)"))
         } else {
             let bytes = selected.reduce(Int64(0)) { $0 + (shownSize($1) ?? 0) }
             var text = L("označené \(selected.count) z \(shownCount)")
@@ -1976,7 +1976,7 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
                 sub.addItem(entry)
             }
             let files = rows.filter { !entries[$0].isDirectory }.count
-            add(files > 1 ? L("Spýtať sa AI na \(files) súborov…") : L("Spýtať sa AI…"), #selector(contextAskAI), isPlainFolder && files > 0)
+            add(files > 1 ? L("Spýtať sa AI na označené súbory (\(files))…") : L("Spýtať sa AI…"), #selector(contextAskAI), isPlainFolder && files > 0)
             add(L("Otvoriť AI agenta v tomto priečinku"), #selector(contextAIAgent), isPlainFolder)
             sub.addItem(.separator())
             add(L("Nastavenia AI…"), #selector(contextAISettings), true)
@@ -2053,7 +2053,7 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
         if !pdfSources.isEmpty {
             // Dokumenty bez LibreOffice: položka je zošednutá a v zátvorke hovorí, čo treba doinštalovať.
             let needsOffice = pdfSources.contains(where: QuickActions.isOffice) && QuickActions.officeTool() == nil
-            add((pdfSources.count > 1 ? L("Vytvoriť PDF z \(pdfSources.count) súborov") : L("Vytvoriť PDF"))
+            add((pdfSources.count > 1 ? L("Vytvoriť PDF z označených súborov (\(pdfSources.count))") : L("Vytvoriť PDF"))
                 + (needsOffice ? " " + L("(treba LibreOffice)") : ""),
                 #selector(quickMakePDF(_:)), pdfSources,
                 enabled: !needsOffice && !(pdfSources.count == 1 && QuickActions.isPDF(pdfSources[0])), to: menu)

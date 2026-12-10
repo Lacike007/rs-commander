@@ -478,7 +478,7 @@ final class ChecksumController: NSObject, NSTableViewDataSource, NSTableViewDele
             status.stringValue = L("Žiadne súbory.")
         } else if match + mismatch == 0 && missing == 0 {
             status.stringValue = rows.count == 1 ? L("Hotovo. Na porovnanie vložte očakávaný súčet.")
-                : L("Hotovo: \(rows.count) súborov.")
+                : L("Hotovo, súborov: \(rows.count).")
         } else if mismatch == 0 && missing == 0 {
             status.stringValue = rows.count == 1 ? L("✓ Súčet sa zhoduje.") : L("✓ Všetky súčty sa zhodujú (\(match)).")
         } else {

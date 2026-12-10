@@ -150,7 +150,7 @@ final class AttributesController: NSObject {
         let title = NSTextField(labelWithString: L("Zmeniť dátum a atribúty"))
         title.font = NSFont.boldSystemFont(ofSize: NSFont.systemFontSize)
         let names = paths.map { ($0 as NSString).lastPathComponent }
-        let summary = NSTextField(labelWithString: names.count == 1 ? names[0] : L("\(names.count) položiek"))
+        let summary = NSTextField(labelWithString: names.count == 1 ? names[0] : L("položiek: \(names.count)"))
         summary.textColor = .secondaryLabelColor
         summary.lineBreakMode = .byTruncatingMiddle
         datePopup.addItems(withTitles: [L("Nemeniť"), L("Teraz"), L("Podľa EXIF (dátum fotenia)"), L("Nastaviť na:")])

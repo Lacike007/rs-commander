@@ -302,7 +302,7 @@ final class DuplicatesController: NSObject, NSTableViewDataSource, NSTableViewDe
             return
         }
         let alert = NSAlert()
-        alert.messageText = L("Presunúť \(marked.count) súborov do koša?")
+        alert.messageText = L("Presunúť označené súbory (\(marked.count)) do koša?")
         alert.informativeText = L("Z koša ich ešte môžete vrátiť.")
         alert.addButton(withTitle: L("Presunúť do koša"))
         alert.addButton(withTitle: L("Zrušiť"))

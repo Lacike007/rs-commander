@@ -151,8 +151,6 @@ enum Translations {
             "All Files Are Marked in Some Group",
         "Aspoň jeden súbor z každej skupiny musí ostať. Odznačte ho a skúste znova.":
             "At least one file of each group has to stay. Unmark it and try again.",
-        "Presunúť %@ súborov do koša?":
-            "Move %@ Files to the Trash?",
         "Z koša ich ešte môžete vrátiť.":
             "You can still restore them from the Trash.",
         "Presunúť do koša":
@@ -217,8 +215,6 @@ enum Translations {
             "Open in the Claude App",
         "Spýtať sa AI":
             "Ask AI",
-        "%@ súborov: %@%@":
-            "%@ files: %@%@",
         "Služba:":
             "Service:",
         "Hotová otázka…":
@@ -293,8 +289,6 @@ enum Translations {
             "The AI Agent Runs in a Folder on This Computer",
         "Na serveri ho spustíte sami v Termináli (Nástroje → Otvoriť Terminál v tomto priečinku), ak je tam nainštalovaný.":
             "On a server start it yourself in Terminal (Tools → Open Terminal in This Folder) if it is installed there.",
-        "Spýtať sa AI na %@ súborov…":
-            "Ask AI About %@ Files…",
         "Všeobecné":
             "General",
         "Kontrolné súčty…":
@@ -345,8 +339,6 @@ enum Translations {
             "No files.",
         "Hotovo. Na porovnanie vložte očakávaný súčet.":
             "Done. Paste the expected checksum to compare.",
-        "Hotovo: %@ súborov.":
-            "Done: %@ files.",
         "✓ Súčet sa zhoduje.":
             "✓ The checksum matches.",
         "✓ Všetky súčty sa zhodujú (%@).":
@@ -383,12 +375,6 @@ enum Translations {
             "Only Files Are Checked on a Server",
         "Označte súbory – priečinky na serveri sa neprechádzajú.":
             "Select files – folders on a server are not scanned.",
-        "prenos":
-            "A transfer",
-        "%@ prenosov":
-            "%@ transfers",
-        "Prebieha %@":
-            "%@ in progress",
         "Ukončením sa prebiehajúce prenosy zrušia. Neskôr sa dajú spustiť znova a rsync naviaže tam, kde skončil.":
             "Quitting cancels the running transfers. You can start them again later and rsync will pick up where it left off.",
         "Ukončiť a zrušiť prenosy":
@@ -399,8 +385,6 @@ enum Translations {
             "No files were selected.",
         "obsah priečinka „%@“":
             "the contents of “%@”",
-        "%@ položiek":
-            "%@ items",
         "Zrkadlenie maže súbory v cieli":
             "Mirroring deletes files in the destination",
         "Priečinok „%@“ sa stane presnou kópiou priečinka „%@“. Všetko, čo je v cieli navyše, sa ZMAŽE. Nedá sa to vrátiť.":
@@ -565,8 +549,6 @@ enum Translations {
             "Select the items you want to delete in the active pane.",
         "Zmazať „%@“?":
             "Delete “%@”?",
-        "Zmazať %@ položiek?":
-            "Delete %@ items?",
         "Z priečinka %@:\n\n%@":
             "From folder %@:\n\n%@",
         "\n\nPriečinky sa zmažú aj s celým obsahom.":
@@ -737,8 +719,6 @@ enum Translations {
             "%@ left",
         "✓ Zhoduje sa":
             "✓ Match",
-        "⚠︎ %@ rozdielov":
-            "⚠︎ %@ differences",
         "✓ Hotovo":
             "✓ Done",
         " (nanečisto)":
@@ -755,12 +735,8 @@ enum Translations {
             "rsync exited with code %@%@",
         "\nOverenie: zdroj a cieľ sa zhodujú.\n":
             "\nVerification: source and destination match.\n",
-        "\nOverenie: %@ rozdielov.\n":
-            "\nVerification: %@ differences.\n",
         " – zdroj ostal nedotknutý":
             " – the source was left untouched",
-        "Overenie našlo %@ rozdielov%@":
-            "Verification found %@ differences%@",
         "Priečinok nie je prázdny, ostáva v zdroji: %@\n":
             "Folder is not empty, left in the source: %@\n",
         "✓ Už je medzi obľúbenými":
@@ -1039,8 +1015,6 @@ enum Translations {
             "Filter names in this folder",
         "Nie je tu žiadny priečinok na spočítanie":
             "There is no folder here to calculate",
-        "filter: %@ z %@ položiek":
-            "filter: %@ of %@ items",
         "Spočítať veľkosť priečinka":
             "Calculate Folder Size",
         "Nástroje":
@@ -1163,8 +1137,6 @@ enum Translations {
             "Run the job “%@”?",
         "Spustiť":
             "Run",
-        "%@ položiek z %@":
-            "%@ items from %@",
         "Premenovať úlohu":
             "Rename Job",
         "Predošlý priečinok":
@@ -1251,8 +1223,6 @@ enum Translations {
             "The regular expression is not valid.",
         "Názvy s problémom: %@ – upravte pravidlá.":
             "Names with a problem: %@ – adjust the rules.",
-        "Zmení sa %@ z %@ názvov.":
-            "%@ of %@ names will change.",
         "Premenúvam…":
             "Renaming…",
         "Hľadať súbory":
@@ -1605,8 +1575,6 @@ enum Translations {
             "The export is damaged or was made by a newer version of the app.",
         "Importovať obľúbené?":
             "Import favorites?",
-        "V súbore je %@ položiek. Pridajú sa tie, ktoré ešte nemáte; existujúce položky, porty, kľúče ani heslá sa neprepíšu.":
-            "The file holds %@ items. Those you do not have yet will be added; existing items, ports, keys and passwords are not overwritten.",
         "Uložiť do Kľúčenky aj heslá k serverom zo súboru (%@)":
             "Also save the server passwords from the file to the Keychain (%@)",
         "Pridané: %@":
@@ -1639,10 +1607,10 @@ enum Translations {
             "My example: date first",
         "Rýchle akcie":
             "Quick Actions",
+        "Konvertovať obrázky (%@)":
+            "Convert Images (%@)",
         "Konvertovať obrázok":
             "Convert Image",
-        "Vytvoriť PDF z %@ súborov":
-            "Create PDF from %@ Files",
         "Vytvoriť PDF":
             "Create PDF",
         "Otočiť doľava":
@@ -1729,8 +1697,6 @@ enum Translations {
             "Convert Images (%@)…",
         "Konvertovať obrázok…":
             "Convert Image…",
-        "Konvertovať %@ obrázkov":
-            "Convert %@ Images",
         "Nové súbory vzniknú vedľa originálov, originály ostanú.":
             "The new files are created next to the originals; the originals stay.",
         "Konvertovať":
@@ -1949,8 +1915,6 @@ enum Translations {
             "Needs your own API key: Settings → AI with Key.",
         "AI:":
             "AI:",
-        "AI navrhla %@ názvov – skontrolujte ich v tabuľke a potom Premenovať.":
-            "The AI suggested %@ names – check them in the table, then Rename.",
         "AI číta súbory %@–%@ z %@…":
             "The AI is reading files %@–%@ of %@…",
         "Vysvetliť chybu: %@":
@@ -1987,14 +1951,10 @@ enum Translations {
             "Total %@ · items: %@",
         "Presunúť „%@“ do koša?":
             "Move “%@” to the Trash?",
-        "Presunúť %@ položiek do koša?":
-            "Move %@ items to the Trash?",
         "Uvoľní sa približne %@, keď kôš vyprázdnite. Z koša ich ešte môžete vrátiť.":
             "About %@ is freed once you empty the Trash. You can still restore them from the Trash.",
         "odkaz na iný súbor":
             "a link to another file",
-        "Odoslať obsah %@ položiek do %@?":
-            "Send the content of %@ items to %@?",
         "AI prečíta textové súbory (do 200 kB), obrázky (zmenšené) a PDF a navrhne názvy. Priečinky, odkazy a iné súbory sa neodošlú. Nič sa nepremenuje, kým to nepotvrdíte.":
             "The AI reads text files (up to 200 kB), images (scaled down) and PDFs and suggests names. Folders, links and other files are not sent. Nothing is renamed until you confirm.",
         "Na tomto serveri sa súčty počítať nedajú":
@@ -2011,6 +1971,46 @@ enum Translations {
             "Terminal (macOS)",
         "Na serveri je to odkaz alebo zvláštny súbor, nie obyčajný súbor.":
             "On the server this is a link or a special file, not a regular file.",
+        "Presunúť označené súbory (%@) do koša?":
+            "Move the marked files (%@) to the Trash?",
+        "Súbory (%@): %@%@":
+            "Files (%@): %@%@",
+        "Spýtať sa AI na označené súbory (%@)…":
+            "Ask AI About the Selected Files (%@)…",
+        "Vytvoriť PDF z označených súborov (%@)":
+            "Create PDF from the Selected Files (%@)",
+        "Hotovo, súborov: %@.":
+            "Done, files: %@.",
+        "Prebieha prenos":
+            "A transfer is in progress",
+        "Prebiehajú prenosy (%@)":
+            "Transfers in progress (%@)",
+        "položiek: %@":
+            "items: %@",
+        "filter: %@ z %@":
+            "filter: %@ of %@",
+        "Položky (%@) z %@":
+            "Items (%@) from %@",
+        "Zmazať položky (%@)?":
+            "Delete the items (%@)?",
+        "položky (%@)":
+            "items (%@)",
+        "Presunúť položky (%@) do koša?":
+            "Move the items (%@) to the Trash?",
+        "Položiek v súbore: %@. Pridajú sa tie, ktoré ešte nemáte; existujúce položky, porty, kľúče ani heslá sa neprepíšu.":
+            "Items in the file: %@. Those you do not have yet will be added; existing items, ports, keys and passwords are not overwritten.",
+        "Zmenených názvov: %@ z %@.":
+            "Names to change: %@ of %@.",
+        "Odoslať obsah položiek (%@) do %@?":
+            "Send the content of the items (%@) to %@?",
+        "AI navrhla názvy (%@) – skontrolujte ich v tabuľke a potom Premenovať.":
+            "The AI suggested names (%@) – check them in the table, then Rename.",
+        "⚠︎ Rozdielov: %@":
+            "⚠︎ Differences: %@",
+        "\nOverenie – rozdielov: %@.\n":
+            "\nVerification – differences: %@.\n",
+        "Overenie našlo rozdiely (%@)%@":
+            "Verification found differences (%@)%@",
     ]
     static let fr: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nCertains volumes n’ont pas de Corbeille – essayez Supprimer définitivement.",
@@ -2019,7 +2019,6 @@ enum Translations {
         "\n\nZ Koša sa dajú položky obnoviť, zmazanie natrvalo sa vrátiť nedá.": "\n\nLes éléments peuvent être restaurés depuis la Corbeille ; la suppression définitive est irréversible.",
         "\n\nZdroj sa zmaže hneď po úspešnom prenose.": "\n\nLa source est supprimée juste après un transfert réussi.",
         "\n=== Prenos cez SSH (bez rsyncu) ===\n": "\n=== Transfert via SSH (sans rsync) ===\n",
-        "\nOverenie: %@ rozdielov.\n": "\nVérification : %@ différences.\n",
         "\nOverenie: zdroj a cieľ sa zhodujú.\n": "\nVérification : la source et la destination concordent.\n",
         "\nPrenesené: %@\n": "\nTransféré : %@\n",
         "\n[pokračujem]\n": "\n[repris]\n",
@@ -2038,11 +2037,7 @@ enum Translations {
         "%@ min %@ s": "%@ min %@ s",
         "%@ nevie prevziať otázku z odkazu.": "%@ ne peut pas recevoir de question via un lien.",
         "%@ nie je nainštalovaný. Návod: %@": "%@ n’est pas installé. Installation : %@",
-        "%@ položiek": "%@ éléments",
-        "%@ položiek z %@": "%@ éléments de %@",
-        "%@ prenosov": "%@ transferts",
         "%@ sa na serveri počítať nedá – zvoľte SHA-256, SHA-1, MD5 alebo SHA-512.": "%@ ne peut pas être calculé sur un serveur – choisissez SHA-256, SHA-1, MD5 ou SHA-512.",
-        "%@ súborov: %@%@": "%@ fichiers : %@%@",
         "%@ × %@": "%@ × %@",
         "%@ – rsync vie len SSH/SFTP": "%@ – rsync ne fonctionne que via SSH/SFTP",
         "%@: kľúč je vo formáte PuTTY (.ppk), ktorý ssh nevie čítať – treba ho previesť": "%@ : la clé est au format PuTTY (.ppk), que ssh ne sait pas lire – elle doit être convertie",
@@ -2061,7 +2056,6 @@ enum Translations {
         "AI agent sa spúšťa v priečinku na tomto počítači": "L’agent IA s’exécute dans un dossier de cet ordinateur",
         "AI agent v Termináli": "Agent IA dans le Terminal",
         "AI funguje so súbormi na tomto počítači": "L’IA travaille avec les fichiers de cet ordinateur",
-        "AI navrhla %@ názvov – skontrolujte ich v tabuľke a potom Premenovať.": "L’IA a proposé %@ noms – vérifiez-les dans le tableau, puis Renommer.",
         "AI odmietla na túto otázku odpovedať.": "L’IA a refusé de répondre à cette demande.",
         "AI prečíta textové súbory (do 200 kB), obrázky (zmenšené) a PDF a navrhne názvy. Priečinky, odkazy a iné súbory sa neodošlú. Nič sa nepremenuje, kým to nepotvrdíte.": "L’IA lit les fichiers texte (jusqu’à 200 Ko), les images (réduites) et les PDF et propose des noms. Les dossiers, liens et autres fichiers ne sont pas envoyés. Rien n’est renommé avant votre confirmation.",
         "AI s kľúčom": "IA avec clé",
@@ -2153,7 +2147,6 @@ enum Translations {
         "Hotovo": "Terminé",
         "Hotovo. Na porovnanie vložte očakávaný súčet.": "Terminé. Collez la somme de contrôle attendue pour comparer.",
         "Hotovo. Vráťte sa do Rsync Commandera – nový rsync si nájde sám.": "Terminé. Revenez à Rsync Commander – il trouvera le nouveau rsync tout seul.",
-        "Hotovo: %@ súborov.": "Terminé : %@ fichiers.",
         "Hotová otázka…": "Question toute prête…",
         "Hromadne premenovať…": "Renommer par lot…",
         "Hromadné premenovanie (%@)": "Renommer par lot (%@)",
@@ -2192,7 +2185,7 @@ enum Translations {
         "Kontrolný súčet": "Somme de contrôle",
         "Kontrolujem, čo už v cieli je…": "Vérification de ce qui se trouve déjà dans la destination…",
         "Konvertovať": "Convertir",
-        "Konvertovať %@ obrázkov": "Convertir %@ images",
+        "Konvertovať obrázky (%@)": "Convertir les images (%@)",
         "Konvertovať obrázky (%@)…": "Convertir les images (%@)…",
         "Konvertovať obrázok": "Convertir l’image",
         "Konvertovať obrázok…": "Convertir l’image…",
@@ -2349,7 +2342,6 @@ enum Translations {
         "Odoslané:": "Envoyé :",
         "Odoslať": "Envoyer",
         "Odoslať na server": "Envoyer au serveur",
-        "Odoslať obsah %@ položiek do %@?": "Envoyer le contenu de %@ éléments à %@ ?",
         "Odoslať súbor do zariadenia": "Envoyer un fichier à l’appareil",
         "Odošle sa len otázka do %@.": "Seule la question est envoyée à %@.",
         "Odošle sa len text chyby do %@.": "Seul le texte de l’erreur est envoyé à %@.",
@@ -2395,7 +2387,6 @@ enum Translations {
         "Otázka bude v schránke – vložte ju (⌘V) a súbory tam pretiahnite z panela.": "La question sera dans le presse-papiers – collez-la (⌘V) et faites-y glisser les fichiers depuis le panneau.",
         "Otázka je na odkaz pridlhá.": "La question est trop longue pour un lien.",
         "Overenie je vypnuté – zdrojové súbory sa mažú hneď po prenesení.": "La vérification est désactivée – les fichiers source sont supprimés dès qu’ils sont transférés.",
-        "Overenie našlo %@ rozdielov%@": "La vérification a trouvé %@ différences%@",
         "Overiť": "Vérifier",
         "Overiť kontrolné súčty…": "Vérifier les sommes de contrôle…",
         "Overiť obsah": "Vérifier le contenu",
@@ -2482,7 +2473,6 @@ enum Translations {
         "Počítam…": "Calcul…",
         "Počítač (/)": "Ordinateur (/)",
         "Pracujem…": "Traitement…",
-        "Prebieha %@": "%@ en cours",
         "Prechádzam súbory: %@": "Analyse des fichiers : %@",
         "Pred kopírovaním a presunom appka zistí, ktoré súbory v cieli už sú a líšia sa, a spýta sa, čo s nimi. Pri veľkých priečinkoch na serveri to chvíľu trvá.": "Avant de copier ou de déplacer, l’app détermine quels fichiers existent déjà dans la destination et diffèrent, et demande quoi en faire. Avec de gros dossiers sur un serveur, cela prend un moment.",
         "Pred použitím uloženého hesla žiadať Touch ID alebo heslo k Macu": "Exiger Touch ID ou le mot de passe du Mac avant d’utiliser un mot de passe enregistré",
@@ -2519,8 +2509,6 @@ enum Translations {
         "Preskočiť túto verziu": "Ignorer cette version",
         "Presunuté do Koša: %@": "Placé dans la Corbeille : %@",
         "Presunúť": "Déplacer",
-        "Presunúť %@ položiek do koša?": "Placer %@ éléments dans la Corbeille ?",
-        "Presunúť %@ súborov do koša?": "Placer %@ fichiers dans la Corbeille ?",
         "Presunúť %@?": "Déplacer %@ ?",
         "Presunúť cez SSH": "Déplacer via SSH",
         "Presunúť do Koša": "Placer dans la Corbeille",
@@ -2631,7 +2619,6 @@ enum Translations {
         "Spustiť úlohu „%@“?": "Exécuter la tâche « %@ » ?",
         "Späť": "Annuler",
         "Spýtať sa AI": "Demander à l’IA",
-        "Spýtať sa AI na %@ súborov…": "Demander à l’IA à propos de %@ fichiers…",
         "Spýtať sa AI…": "Demander à l’IA…",
         "Stav": "État",
         "Stiahnuté": "Téléchargements",
@@ -2736,7 +2723,6 @@ enum Translations {
         "V schránke: %@ – ⌘V vloží kópiu, ⌥⌘V presunie": "Dans le presse-papiers : %@ – ⌘V colle une copie, ⌥⌘V déplace",
         "V sieti sa nič nenašlo (SSH, SMB)": "Rien trouvé sur le réseau (SSH, SMB)",
         "V sieti…": "À proximité…",
-        "V súbore je %@ položiek. Pridajú sa tie, ktoré ešte nemáte; existujúce položky, porty, kľúče ani heslá sa neprepíšu.": "Le fichier contient %@ éléments. Ceux que vous n’avez pas encore seront ajoutés ; les éléments, ports, clés et mots de passe existants ne sont pas écrasés.",
         "V súbore „%@“ sa nenašli žiadne súčty.": "Aucune somme de contrôle trouvée dans « %@ ».",
         "V súboroch sa nenašiel žiadny text: %@": "Aucun texte trouvé dans les fichiers : %@",
         "V tomto priečinku už existuje položka „%@“.": "Un élément nommé « %@ » existe déjà dans ce dossier.",
@@ -2795,7 +2781,6 @@ enum Translations {
         "Vytiahni dôležité údaje (dátumy, sumy, mená) do tabuľky.": "Extrais les données importantes (dates, montants, noms) dans un tableau.",
         "Vytvoriť": "Créer",
         "Vytvoriť PDF": "Créer un PDF",
-        "Vytvoriť PDF z %@ súborov": "Créer un PDF à partir de %@ fichiers",
         "Vytvorí priečinok v aktívnom paneli (F7 alebo ⇧⌘N)": "Crée un dossier dans le panneau actif (F7 ou ⇧⌘N)",
         "Vytvorí sa v: %@": "Il sera créé dans : %@",
         "Vzdialené umiestnenie sa dá použiť iba ako cieľ. Prepnite sa do panela s lokálnymi súbormi.": "Un emplacement distant ne peut servir que de destination. Passez au panneau contenant les fichiers locaux.",
@@ -2845,7 +2830,6 @@ enum Translations {
         "Zmazané natrvalo: %@": "Supprimé définitivement : %@",
         "Zmazať": "Supprimer",
         "Zmazať  F8": "Supprimer  F8",
-        "Zmazať %@ položiek?": "Supprimer %@ éléments ?",
         "Zmazať natrvalo": "Supprimer définitivement",
         "Zmazať „%@“?": "Supprimer « %@ » ?",
         "Zmaže označené položky v aktívnom paneli vrátane obsahu priečinkov (F8 alebo ⌘⌫)": "Supprime les éléments sélectionnés dans le panneau actif, contenu des dossiers compris (F8 ou ⌘⌫)",
@@ -2857,7 +2841,6 @@ enum Translations {
         "Zmeny sa nepodarilo nahrať na server": "Impossible d’envoyer les modifications vers le serveur",
         "Zmeny zisťuje obsahom namiesto veľkosti a času. Pomalšie.": "Détecte les modifications par le contenu plutôt que par la taille et la date. Plus lent.",
         "Zmení názov, priečinok, a pri serveri aj adresu, používateľa, port a kľúč": "Change le nom, le dossier et, pour un serveur, aussi l’adresse, l’utilisateur, le port et la clé",
-        "Zmení sa %@ z %@ názvov.": "%@ noms sur %@ vont changer.",
         "Zo servera %@:\n\n%@": "Du serveur %@ :\n\n%@",
         "Zobraziť alebo skryť výpis rsyncu": "Afficher ou masquer la sortie de rsync",
         "Zobraziť návod": "Afficher le guide",
@@ -2890,7 +2873,6 @@ enum Translations {
         "chýba": "manquant",
         "chýba alebo sa nedá prečítať": "manquant ou illisible",
         "dokumenty (docx, xlsx, pptx, odt…) v rýchlej akcii Vytvoriť PDF": "documents (docx, xlsx, pptx, odt…) dans l’action rapide Créer un PDF",
-        "filter: %@ z %@ položiek": "filtre : %@ éléments sur %@",
         "heslo alebo číselný kód": "mot de passe ou code numérique",
         "iná veľkosť": "taille différente",
         "iný obsah": "contenu différent",
@@ -2928,7 +2910,6 @@ enum Translations {
         "očakávaný: ": "attendu : ",
         "pokyny pre AI, napr. dátum na začiatok (nepovinné)": "instructions pour l’IA, p. ex. la date en premier (facultatif)",
         "použiť uložené heslo pre %@": "utiliser le mot de passe enregistré pour %@",
-        "prenos": "Un transfert",
         "presunúť": "déplacer",
         "pripojenie na servery (SSH / SFTP)": "connexion aux serveurs (SSH / SFTP)",
         "prvý rozdiel je na bajte %@": "la première différence se trouve à l’octet %@",
@@ -3000,7 +2981,6 @@ enum Translations {
         "„%@“ v cieli už je  (%@ z %@)": "« %@ » existe déjà dans la destination  (%@ sur %@)",
         "„Ukázať vo Finderi“ otvárať v Rsync Commanderi": "Ouvrir « Afficher dans le Finder » dans Rsync Commander",
         "„Ukázať vo Finderi“ v iných aplikáciách (napr. stiahnuté súbory v prehliadači) otvorí priečinok v paneli tejto appky a položku v ňom označí. Vo Finderi samotnom sa priečinky otvárajú ďalej vo Finderi a príkaz open v Termináli ich tiež pošle Finderu – macOS iné nastavenie pre priečinky nedovolí. Vypnutím sa vráti Finder.": "« Afficher dans le Finder » dans d’autres apps (comme les téléchargements d’un navigateur) ouvre le dossier dans un panneau de cette app et y sélectionne l’élément. Dans le Finder lui-même, les dossiers s’ouvrent toujours dans le Finder, et la commande open dans le Terminal les envoie aussi au Finder – macOS ne permet aucun autre réglage pour les dossiers. La désactivation rétablit le Finder.",
-        "⚠︎ %@ rozdielov": "⚠︎ %@ différences",
         "✓ %@ nahrané na server (%@)": "✓ %@ envoyé vers le serveur (%@)",
         "✓ Funguje. Odpoveď: %@": "✓ Ça marche. Réponse : %@",
         "✓ Hotovo": "✓ Terminé",
@@ -3017,6 +2997,26 @@ enum Translations {
         "✓ „%@“ už je medzi obľúbenými": "✓ « %@ » est déjà dans les favoris",
         "✗ %@ sa nepodarilo nahrať na server": "✗ Impossible d’envoyer %@ vers le serveur",
         "✗ nezhoduje sa": "✗ ne concorde pas",
+        "Presunúť označené súbory (%@) do koša?": "Placer les fichiers cochés (%@) dans la Corbeille ?",
+        "Súbory (%@): %@%@": "Fichiers (%@) : %@%@",
+        "Spýtať sa AI na označené súbory (%@)…": "Demander à l’IA à propos des fichiers sélectionnés (%@)…",
+        "Vytvoriť PDF z označených súborov (%@)": "Créer un PDF à partir des fichiers sélectionnés (%@)",
+        "Hotovo, súborov: %@.": "Terminé, fichiers : %@.",
+        "Prebieha prenos": "Un transfert est en cours",
+        "Prebiehajú prenosy (%@)": "Transferts en cours (%@)",
+        "položiek: %@": "éléments : %@",
+        "filter: %@ z %@": "filtre : %@ sur %@",
+        "Položky (%@) z %@": "Éléments (%@) de %@",
+        "Zmazať položky (%@)?": "Supprimer les éléments (%@) ?",
+        "položky (%@)": "éléments (%@)",
+        "Presunúť položky (%@) do koša?": "Placer les éléments (%@) dans la Corbeille ?",
+        "Položiek v súbore: %@. Pridajú sa tie, ktoré ešte nemáte; existujúce položky, porty, kľúče ani heslá sa neprepíšu.": "Éléments dans le fichier : %@. Ceux que vous n’avez pas encore seront ajoutés ; les éléments, ports, clés et mots de passe existants ne sont pas écrasés.",
+        "Zmenených názvov: %@ z %@.": "Noms à modifier : %@ sur %@.",
+        "Odoslať obsah položiek (%@) do %@?": "Envoyer le contenu des éléments (%@) à %@ ?",
+        "AI navrhla názvy (%@) – skontrolujte ich v tabuľke a potom Premenovať.": "L’IA a proposé des noms (%@) – vérifiez-les dans le tableau, puis Renommer.",
+        "⚠︎ Rozdielov: %@": "⚠︎ Différences : %@",
+        "\nOverenie – rozdielov: %@.\n": "\nVérification – différences : %@.\n",
+        "Overenie našlo rozdiely (%@)%@": "La vérification a trouvé des différences (%@)%@",
     ]
     static let es: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nAlgunos volúmenes no tienen Papelera; prueba Eliminar permanentemente.",
@@ -3025,7 +3025,6 @@ enum Translations {
         "\n\nZ Koša sa dajú položky obnoviť, zmazanie natrvalo sa vrátiť nedá.": "\n\nLos ítems se pueden restaurar desde la Papelera; la eliminación permanente no se puede deshacer.",
         "\n\nZdroj sa zmaže hneď po úspešnom prenose.": "\n\nEl origen se elimina justo después de una transferencia correcta.",
         "\n=== Prenos cez SSH (bez rsyncu) ===\n": "\n=== Transferencia por SSH (sin rsync) ===\n",
-        "\nOverenie: %@ rozdielov.\n": "\nVerificación: %@ diferencias.\n",
         "\nOverenie: zdroj a cieľ sa zhodujú.\n": "\nVerificación: el origen y el destino coinciden.\n",
         "\nPrenesené: %@\n": "\nTransferido: %@\n",
         "\n[pokračujem]\n": "\n[reanudado]\n",
@@ -3044,11 +3043,7 @@ enum Translations {
         "%@ min %@ s": "%@ min %@ s",
         "%@ nevie prevziať otázku z odkazu.": "%@ no puede recibir una pregunta desde un enlace.",
         "%@ nie je nainštalovaný. Návod: %@": "%@ no está instalado. Cómo instalarlo: %@",
-        "%@ položiek": "%@ ítems",
-        "%@ položiek z %@": "%@ ítems de %@",
-        "%@ prenosov": "%@ transferencias",
         "%@ sa na serveri počítať nedá – zvoľte SHA-256, SHA-1, MD5 alebo SHA-512.": "%@ no se puede calcular en un servidor; elige SHA-256, SHA-1, MD5 o SHA-512.",
-        "%@ súborov: %@%@": "%@ archivos: %@%@",
         "%@ × %@": "%@ × %@",
         "%@ – rsync vie len SSH/SFTP": "%@ – rsync solo funciona por SSH/SFTP",
         "%@: kľúč je vo formáte PuTTY (.ppk), ktorý ssh nevie čítať – treba ho previesť": "%@: la clave está en formato PuTTY (.ppk), que ssh no puede leer; hay que convertirla",
@@ -3067,7 +3062,6 @@ enum Translations {
         "AI agent sa spúšťa v priečinku na tomto počítači": "El agente de IA se ejecuta en una carpeta de este ordenador",
         "AI agent v Termináli": "Agente de IA en Terminal",
         "AI funguje so súbormi na tomto počítači": "La IA trabaja con archivos de este ordenador",
-        "AI navrhla %@ názvov – skontrolujte ich v tabuľke a potom Premenovať.": "La IA propuso %@ nombres: revíselos en la tabla y luego Renombrar.",
         "AI odmietla na túto otázku odpovedať.": "La IA se negó a responder a esta solicitud.",
         "AI prečíta textové súbory (do 200 kB), obrázky (zmenšené) a PDF a navrhne názvy. Priečinky, odkazy a iné súbory sa neodošlú. Nič sa nepremenuje, kým to nepotvrdíte.": "La IA lee archivos de texto (hasta 200 kB), imágenes (reducidas) y PDF y propone nombres. No se envían carpetas, enlaces ni otros archivos. No se renombra nada hasta que lo confirme.",
         "AI s kľúčom": "IA con clave",
@@ -3159,7 +3153,6 @@ enum Translations {
         "Hotovo": "Hecho",
         "Hotovo. Na porovnanie vložte očakávaný súčet.": "Hecho. Pega la suma de comprobación esperada para compararla.",
         "Hotovo. Vráťte sa do Rsync Commandera – nový rsync si nájde sám.": "Hecho. Vuelve a Rsync Commander; encontrará el nuevo rsync por sí solo.",
-        "Hotovo: %@ súborov.": "Hecho: %@ archivos.",
         "Hotová otázka…": "Pregunta predefinida…",
         "Hromadne premenovať…": "Renombrado por lotes…",
         "Hromadné premenovanie (%@)": "Renombrado por lotes (%@)",
@@ -3198,7 +3191,7 @@ enum Translations {
         "Kontrolný súčet": "Suma de comprobación",
         "Kontrolujem, čo už v cieli je…": "Comprobando lo que ya hay en el destino…",
         "Konvertovať": "Convertir",
-        "Konvertovať %@ obrázkov": "Convertir %@ imágenes",
+        "Konvertovať obrázky (%@)": "Convertir imágenes (%@)",
         "Konvertovať obrázky (%@)…": "Convertir imágenes (%@)…",
         "Konvertovať obrázok": "Convertir imagen",
         "Konvertovať obrázok…": "Convertir imagen…",
@@ -3355,7 +3348,6 @@ enum Translations {
         "Odoslané:": "Enviado:",
         "Odoslať": "Enviar",
         "Odoslať na server": "Enviar al servidor",
-        "Odoslať obsah %@ položiek do %@?": "¿Enviar el contenido de %@ elementos a %@?",
         "Odoslať súbor do zariadenia": "Enviar un archivo al dispositivo",
         "Odošle sa len otázka do %@.": "Solo se envía la pregunta a %@.",
         "Odošle sa len text chyby do %@.": "Solo se envía el texto del error a %@.",
@@ -3401,7 +3393,6 @@ enum Translations {
         "Otázka bude v schránke – vložte ju (⌘V) a súbory tam pretiahnite z panela.": "La pregunta estará en el portapapeles: pégala (⌘V) y arrastra allí los archivos desde el panel.",
         "Otázka je na odkaz pridlhá.": "La pregunta es demasiado larga para un enlace.",
         "Overenie je vypnuté – zdrojové súbory sa mažú hneď po prenesení.": "La verificación está desactivada: los archivos de origen se eliminan en cuanto se transfieren.",
-        "Overenie našlo %@ rozdielov%@": "La verificación ha encontrado %@ diferencias%@",
         "Overiť": "Verificar",
         "Overiť kontrolné súčty…": "Verificar sumas de comprobación…",
         "Overiť obsah": "Verificar contenido",
@@ -3488,7 +3479,6 @@ enum Translations {
         "Počítam…": "Calculando…",
         "Počítač (/)": "Ordenador (/)",
         "Pracujem…": "Trabajando…",
-        "Prebieha %@": "%@ en curso",
         "Prechádzam súbory: %@": "Examinando archivos: %@",
         "Pred kopírovaním a presunom appka zistí, ktoré súbory v cieli už sú a líšia sa, a spýta sa, čo s nimi. Pri veľkých priečinkoch na serveri to chvíľu trvá.": "Antes de copiar y mover, la app averigua qué archivos ya existen en el destino y son diferentes, y pregunta qué hacer con ellos. Con carpetas grandes en un servidor esto tarda un momento.",
         "Pred použitím uloženého hesla žiadať Touch ID alebo heslo k Macu": "Pedir Touch ID o la contraseña del Mac antes de usar una contraseña guardada",
@@ -3525,8 +3515,6 @@ enum Translations {
         "Preskočiť túto verziu": "Omitir esta versión",
         "Presunuté do Koša: %@": "Movido a la Papelera: %@",
         "Presunúť": "Mover",
-        "Presunúť %@ položiek do koša?": "¿Mover %@ elementos a la papelera?",
-        "Presunúť %@ súborov do koša?": "¿Mover %@ archivos a la Papelera?",
         "Presunúť %@?": "¿Mover %@?",
         "Presunúť cez SSH": "Mover por SSH",
         "Presunúť do Koša": "Mover a la Papelera",
@@ -3637,7 +3625,6 @@ enum Translations {
         "Spustiť úlohu „%@“?": "¿Ejecutar la tarea “%@”?",
         "Späť": "Deshacer",
         "Spýtať sa AI": "Preguntar a la IA",
-        "Spýtať sa AI na %@ súborov…": "Preguntar a la IA sobre %@ archivos…",
         "Spýtať sa AI…": "Preguntar a la IA…",
         "Stav": "Estado",
         "Stiahnuté": "Descargas",
@@ -3742,7 +3729,6 @@ enum Translations {
         "V schránke: %@ – ⌘V vloží kópiu, ⌥⌘V presunie": "En el portapapeles: %@; ⌘V pega una copia, ⌥⌘V mueve",
         "V sieti sa nič nenašlo (SSH, SMB)": "No se encontró nada en la red (SSH, SMB)",
         "V sieti…": "Cercanos…",
-        "V súbore je %@ položiek. Pridajú sa tie, ktoré ešte nemáte; existujúce položky, porty, kľúče ani heslá sa neprepíšu.": "El archivo contiene %@ elementos. Se añadirán los que aún no tengas; los elementos, puertos, claves y contraseñas existentes no se sobrescriben.",
         "V súbore „%@“ sa nenašli žiadne súčty.": "No se han encontrado sumas de comprobación en “%@”.",
         "V súboroch sa nenašiel žiadny text: %@": "No se encontró texto en los archivos: %@",
         "V tomto priečinku už existuje položka „%@“.": "Ya existe un ítem llamado “%@” en esta carpeta.",
@@ -3801,7 +3787,6 @@ enum Translations {
         "Vytiahni dôležité údaje (dátumy, sumy, mená) do tabuľky.": "Extrae los datos importantes (fechas, importes, nombres) en una tabla.",
         "Vytvoriť": "Crear",
         "Vytvoriť PDF": "Crear PDF",
-        "Vytvoriť PDF z %@ súborov": "Crear PDF a partir de %@ archivos",
         "Vytvorí priečinok v aktívnom paneli (F7 alebo ⇧⌘N)": "Crea una carpeta en el panel activo (F7 o ⇧⌘N)",
         "Vytvorí sa v: %@": "Se creará en: %@",
         "Vzdialené umiestnenie sa dá použiť iba ako cieľ. Prepnite sa do panela s lokálnymi súbormi.": "Una ubicación remota solo se puede usar como destino. Cambia al panel con archivos locales.",
@@ -3851,7 +3836,6 @@ enum Translations {
         "Zmazané natrvalo: %@": "Eliminado permanentemente: %@",
         "Zmazať": "Eliminar",
         "Zmazať  F8": "Eliminar  F8",
-        "Zmazať %@ položiek?": "¿Eliminar %@ ítems?",
         "Zmazať natrvalo": "Eliminar permanentemente",
         "Zmazať „%@“?": "¿Eliminar “%@”?",
         "Zmaže označené položky v aktívnom paneli vrátane obsahu priečinkov (F8 alebo ⌘⌫)": "Elimina los ítems seleccionados en el panel activo, incluido el contenido de las carpetas (F8 o ⌘⌫)",
@@ -3863,7 +3847,6 @@ enum Translations {
         "Zmeny sa nepodarilo nahrať na server": "No se han podido subir los cambios al servidor",
         "Zmeny zisťuje obsahom namiesto veľkosti a času. Pomalšie.": "Detecta los cambios por contenido en lugar de por tamaño y fecha. Más lento.",
         "Zmení názov, priečinok, a pri serveri aj adresu, používateľa, port a kľúč": "Cambia el nombre, la carpeta y, en un servidor, también la dirección, el usuario, el puerto y la clave",
-        "Zmení sa %@ z %@ názvov.": "Cambiarán %@ de %@ nombres.",
         "Zo servera %@:\n\n%@": "Del servidor %@:\n\n%@",
         "Zobraziť alebo skryť výpis rsyncu": "Mostrar u ocultar la salida de rsync",
         "Zobraziť návod": "Mostrar guía",
@@ -3896,7 +3879,6 @@ enum Translations {
         "chýba": "falta",
         "chýba alebo sa nedá prečítať": "falta o no se puede leer",
         "dokumenty (docx, xlsx, pptx, odt…) v rýchlej akcii Vytvoriť PDF": "documentos (docx, xlsx, pptx, odt…) en la acción rápida Crear PDF",
-        "filter: %@ z %@ položiek": "filtro: %@ de %@ ítems",
         "heslo alebo číselný kód": "contraseña o código numérico",
         "iná veľkosť": "tamaño diferente",
         "iný obsah": "contenido diferente",
@@ -3934,7 +3916,6 @@ enum Translations {
         "očakávaný: ": "esperado: ",
         "pokyny pre AI, napr. dátum na začiatok (nepovinné)": "instrucciones para la IA, p. ej. la fecha al principio (opcional)",
         "použiť uložené heslo pre %@": "usar la contraseña guardada para %@",
-        "prenos": "Una transferencia",
         "presunúť": "mover",
         "pripojenie na servery (SSH / SFTP)": "conectarse a servidores (SSH / SFTP)",
         "prvý rozdiel je na bajte %@": "la primera diferencia está en el byte %@",
@@ -4006,7 +3987,6 @@ enum Translations {
         "„%@“ v cieli už je  (%@ z %@)": "“%@” ya existe en el destino  (%@ de %@)",
         "„Ukázať vo Finderi“ otvárať v Rsync Commanderi": "Abrir “Mostrar en Finder” en Rsync Commander",
         "„Ukázať vo Finderi“ v iných aplikáciách (napr. stiahnuté súbory v prehliadači) otvorí priečinok v paneli tejto appky a položku v ňom označí. Vo Finderi samotnom sa priečinky otvárajú ďalej vo Finderi a príkaz open v Termináli ich tiež pošle Finderu – macOS iné nastavenie pre priečinky nedovolí. Vypnutím sa vráti Finder.": "“Mostrar en Finder” en otras apps (como las descargas de un navegador) abre la carpeta en un panel de esta app y selecciona allí el ítem. Dentro del propio Finder las carpetas siguen abriéndose en Finder, y el comando open en Terminal también las envía a Finder: macOS no permite otro ajuste para las carpetas. Al desactivarlo vuelve Finder.",
-        "⚠︎ %@ rozdielov": "⚠︎ %@ diferencias",
         "✓ %@ nahrané na server (%@)": "✓ %@ subido al servidor (%@)",
         "✓ Funguje. Odpoveď: %@": "✓ Funciona. Respuesta: %@",
         "✓ Hotovo": "✓ Hecho",
@@ -4023,6 +4003,26 @@ enum Translations {
         "✓ „%@“ už je medzi obľúbenými": "✓ “%@” ya está en Favoritos",
         "✗ %@ sa nepodarilo nahrať na server": "✗ No se ha podido subir %@ al servidor",
         "✗ nezhoduje sa": "✗ no coincide",
+        "Presunúť označené súbory (%@) do koša?": "¿Mover los archivos marcados (%@) a la Papelera?",
+        "Súbory (%@): %@%@": "Archivos (%@): %@%@",
+        "Spýtať sa AI na označené súbory (%@)…": "Preguntar a la IA sobre los archivos seleccionados (%@)…",
+        "Vytvoriť PDF z označených súborov (%@)": "Crear PDF a partir de los archivos seleccionados (%@)",
+        "Hotovo, súborov: %@.": "Hecho, archivos: %@.",
+        "Prebieha prenos": "Hay una transferencia en curso",
+        "Prebiehajú prenosy (%@)": "Transferencias en curso (%@)",
+        "položiek: %@": "ítems: %@",
+        "filter: %@ z %@": "filtro: %@ de %@",
+        "Položky (%@) z %@": "Elementos (%@) de %@",
+        "Zmazať položky (%@)?": "¿Eliminar los elementos (%@)?",
+        "položky (%@)": "elementos (%@)",
+        "Presunúť položky (%@) do koša?": "¿Mover los elementos (%@) a la Papelera?",
+        "Položiek v súbore: %@. Pridajú sa tie, ktoré ešte nemáte; existujúce položky, porty, kľúče ani heslá sa neprepíšu.": "Elementos en el archivo: %@. Se añadirán los que aún no tengas; los elementos, puertos, claves y contraseñas existentes no se sobrescriben.",
+        "Zmenených názvov: %@ z %@.": "Nombres que cambiarán: %@ de %@.",
+        "Odoslať obsah položiek (%@) do %@?": "¿Enviar el contenido de los elementos (%@) a %@?",
+        "AI navrhla názvy (%@) – skontrolujte ich v tabuľke a potom Premenovať.": "La IA propuso nombres (%@): revísalos en la tabla y luego Renombrar.",
+        "⚠︎ Rozdielov: %@": "⚠︎ Diferencias: %@",
+        "\nOverenie – rozdielov: %@.\n": "\nVerificación – diferencias: %@.\n",
+        "Overenie našlo rozdiely (%@)%@": "La verificación ha encontrado diferencias (%@)%@",
     ]
     static let cs: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nNěkteré disky Koš nemají – zkuste Smazat natrvalo.",
@@ -4031,7 +4031,6 @@ enum Translations {
         "\n\nZ Koša sa dajú položky obnoviť, zmazanie natrvalo sa vrátiť nedá.": "\n\nZ Koše lze položky obnovit, trvalé smazání vrátit nelze.",
         "\n\nZdroj sa zmaže hneď po úspešnom prenose.": "\n\nZdroj se smaže ihned po úspěšném přenosu.",
         "\n=== Prenos cez SSH (bez rsyncu) ===\n": "\n=== Přenos přes SSH (bez rsyncu) ===\n",
-        "\nOverenie: %@ rozdielov.\n": "\nOvěření: %@ rozdílů.\n",
         "\nOverenie: zdroj a cieľ sa zhodujú.\n": "\nOvěření: zdroj a cíl se shodují.\n",
         "\nPrenesené: %@\n": "\nPřeneseno: %@\n",
         "\n[pokračujem]\n": "\n[pokračuji]\n",
@@ -4050,11 +4049,7 @@ enum Translations {
         "%@ min %@ s": "%@ min %@ s",
         "%@ nevie prevziať otázku z odkazu.": "%@ neumí převzít dotaz z odkazu.",
         "%@ nie je nainštalovaný. Návod: %@": "%@ není nainstalovaný. Návod: %@",
-        "%@ položiek": "%@ položek",
-        "%@ položiek z %@": "%@ položek z %@",
-        "%@ prenosov": "%@ přenosů",
         "%@ sa na serveri počítať nedá – zvoľte SHA-256, SHA-1, MD5 alebo SHA-512.": "%@ nelze na serveru spočítat – zvolte SHA-256, SHA-1, MD5 nebo SHA-512.",
-        "%@ súborov: %@%@": "%@ souborů: %@%@",
         "%@ × %@": "%@ × %@",
         "%@ – rsync vie len SSH/SFTP": "%@ – rsync umí jen SSH/SFTP",
         "%@: kľúč je vo formáte PuTTY (.ppk), ktorý ssh nevie čítať – treba ho previesť": "%@: klíč je ve formátu PuTTY (.ppk), který ssh neumí číst – je třeba ho převést",
@@ -4073,7 +4068,6 @@ enum Translations {
         "AI agent sa spúšťa v priečinku na tomto počítači": "AI agent se spouští ve složce na tomto počítači",
         "AI agent v Termináli": "AI agent v Terminálu",
         "AI funguje so súbormi na tomto počítači": "AI funguje se soubory na tomto počítači",
-        "AI navrhla %@ názvov – skontrolujte ich v tabuľke a potom Premenovať.": "AI navrhla %@ názvů – zkontrolujte je v tabulce a pak Přejmenovat.",
         "AI odmietla na túto otázku odpovedať.": "AI odmítla na tuto otázku odpovědět.",
         "AI prečíta textové súbory (do 200 kB), obrázky (zmenšené) a PDF a navrhne názvy. Priečinky, odkazy a iné súbory sa neodošlú. Nič sa nepremenuje, kým to nepotvrdíte.": "AI přečte textové soubory (do 200 kB), obrázky (zmenšené) a PDF a navrhne názvy. Složky, odkazy a jiné soubory se neodešlou. Nic se nepřejmenuje, dokud to nepotvrdíte.",
         "AI s kľúčom": "AI s klíčem",
@@ -4165,7 +4159,6 @@ enum Translations {
         "Hotovo": "Hotovo",
         "Hotovo. Na porovnanie vložte očakávaný súčet.": "Hotovo. Pro porovnání vložte očekávaný součet.",
         "Hotovo. Vráťte sa do Rsync Commandera – nový rsync si nájde sám.": "Hotovo. Vraťte se do Rsync Commanderu – nový rsync si najde sám.",
-        "Hotovo: %@ súborov.": "Hotovo: %@ souborů.",
         "Hotová otázka…": "Hotový dotaz…",
         "Hromadne premenovať…": "Hromadně přejmenovat…",
         "Hromadné premenovanie (%@)": "Hromadné přejmenování (%@)",
@@ -4204,7 +4197,7 @@ enum Translations {
         "Kontrolný súčet": "Kontrolní součet",
         "Kontrolujem, čo už v cieli je…": "Kontroluji, co už v cíli je…",
         "Konvertovať": "Převést",
-        "Konvertovať %@ obrázkov": "Převést %@ obrázků",
+        "Konvertovať obrázky (%@)": "Převést obrázky (%@)",
         "Konvertovať obrázky (%@)…": "Převést obrázky (%@)…",
         "Konvertovať obrázok": "Převést obrázek",
         "Konvertovať obrázok…": "Převést obrázek…",
@@ -4361,7 +4354,6 @@ enum Translations {
         "Odoslané:": "Odesláno:",
         "Odoslať": "Odeslat",
         "Odoslať na server": "Odeslat na server",
-        "Odoslať obsah %@ položiek do %@?": "Odeslat obsah %@ položek do %@?",
         "Odoslať súbor do zariadenia": "Odeslat soubor do zařízení",
         "Odošle sa len otázka do %@.": "Odešle se jen otázka do %@.",
         "Odošle sa len text chyby do %@.": "Odešle se jen text chyby do %@.",
@@ -4407,7 +4399,6 @@ enum Translations {
         "Otázka bude v schránke – vložte ju (⌘V) a súbory tam pretiahnite z panela.": "Dotaz bude ve schránce – vložte ho (⌘V) a soubory tam přetáhněte z panelu.",
         "Otázka je na odkaz pridlhá.": "Dotaz je pro odkaz příliš dlouhý.",
         "Overenie je vypnuté – zdrojové súbory sa mažú hneď po prenesení.": "Ověření je vypnuté – zdrojové soubory se mažou hned po přenesení.",
-        "Overenie našlo %@ rozdielov%@": "Ověření našlo %@ rozdílů%@",
         "Overiť": "Ověřit",
         "Overiť kontrolné súčty…": "Ověřit kontrolní součty…",
         "Overiť obsah": "Ověřit obsah",
@@ -4494,7 +4485,6 @@ enum Translations {
         "Počítam…": "Počítám…",
         "Počítač (/)": "Počítač (/)",
         "Pracujem…": "Pracuji…",
-        "Prebieha %@": "Probíhá %@",
         "Prechádzam súbory: %@": "Procházím soubory: %@",
         "Pred kopírovaním a presunom appka zistí, ktoré súbory v cieli už sú a líšia sa, a spýta sa, čo s nimi. Pri veľkých priečinkoch na serveri to chvíľu trvá.": "Před kopírováním a přesunem aplikace zjistí, které soubory v cíli už jsou a liší se, a zeptá se, co s nimi. U velkých složek na serveru to chvíli trvá.",
         "Pred použitím uloženého hesla žiadať Touch ID alebo heslo k Macu": "Před použitím uloženého hesla vyžadovat Touch ID nebo heslo k Macu",
@@ -4531,8 +4521,6 @@ enum Translations {
         "Preskočiť túto verziu": "Přeskočit tuto verzi",
         "Presunuté do Koša: %@": "Přesunuto do Koše: %@",
         "Presunúť": "Přesunout",
-        "Presunúť %@ položiek do koša?": "Přesunout %@ položek do koše?",
-        "Presunúť %@ súborov do koša?": "Přesunout %@ souborů do koše?",
         "Presunúť %@?": "Přesunout %@?",
         "Presunúť cez SSH": "Přesunout přes SSH",
         "Presunúť do Koša": "Přesunout do Koše",
@@ -4643,7 +4631,6 @@ enum Translations {
         "Spustiť úlohu „%@“?": "Spustit úlohu „%@“?",
         "Späť": "Zpět",
         "Spýtať sa AI": "Zeptat se AI",
-        "Spýtať sa AI na %@ súborov…": "Zeptat se AI na %@ souborů…",
         "Spýtať sa AI…": "Zeptat se AI…",
         "Stav": "Stav",
         "Stiahnuté": "Stažené",
@@ -4748,7 +4735,6 @@ enum Translations {
         "V schránke: %@ – ⌘V vloží kópiu, ⌥⌘V presunie": "Ve schránce: %@ – ⌘V vloží kopii, ⌥⌘V přesune",
         "V sieti sa nič nenašlo (SSH, SMB)": "V síti se nic nenašlo (SSH, SMB)",
         "V sieti…": "V síti…",
-        "V súbore je %@ položiek. Pridajú sa tie, ktoré ešte nemáte; existujúce položky, porty, kľúče ani heslá sa neprepíšu.": "V souboru je %@ položek. Přidají se ty, které ještě nemáte; existující položky, porty, klíče ani hesla se nepřepíšou.",
         "V súbore „%@“ sa nenašli žiadne súčty.": "V souboru „%@“ nebyly nalezeny žádné součty.",
         "V súboroch sa nenašiel žiadny text: %@": "V souborech nebyl nalezen žádný text: %@",
         "V tomto priečinku už existuje položka „%@“.": "V této složce už existuje položka „%@“.",
@@ -4807,7 +4793,6 @@ enum Translations {
         "Vytiahni dôležité údaje (dátumy, sumy, mená) do tabuľky.": "Vytáhni důležité údaje (data, částky, jména) do tabulky.",
         "Vytvoriť": "Vytvořit",
         "Vytvoriť PDF": "Vytvořit PDF",
-        "Vytvoriť PDF z %@ súborov": "Vytvořit PDF z %@ souborů",
         "Vytvorí priečinok v aktívnom paneli (F7 alebo ⇧⌘N)": "Vytvoří složku v aktivním panelu (F7 nebo ⇧⌘N)",
         "Vytvorí sa v: %@": "Vytvoří se v: %@",
         "Vzdialené umiestnenie sa dá použiť iba ako cieľ. Prepnite sa do panela s lokálnymi súbormi.": "Vzdálené umístění lze použít jen jako cíl. Přepněte se do panelu s místními soubory.",
@@ -4857,7 +4842,6 @@ enum Translations {
         "Zmazané natrvalo: %@": "Smazáno natrvalo: %@",
         "Zmazať": "Smazat",
         "Zmazať  F8": "Smazat  F8",
-        "Zmazať %@ položiek?": "Smazat %@ položek?",
         "Zmazať natrvalo": "Smazat natrvalo",
         "Zmazať „%@“?": "Smazat „%@“?",
         "Zmaže označené položky v aktívnom paneli vrátane obsahu priečinkov (F8 alebo ⌘⌫)": "Smaže označené položky v aktivním panelu včetně obsahu složek (F8 nebo ⌘⌫)",
@@ -4869,7 +4853,6 @@ enum Translations {
         "Zmeny sa nepodarilo nahrať na server": "Změny se nepodařilo nahrát na server",
         "Zmeny zisťuje obsahom namiesto veľkosti a času. Pomalšie.": "Změny zjišťuje podle obsahu místo velikosti a času. Pomalejší.",
         "Zmení názov, priečinok, a pri serveri aj adresu, používateľa, port a kľúč": "Změní název, složku a u serveru i adresu, uživatele, port a klíč",
-        "Zmení sa %@ z %@ názvov.": "Změní se %@ z %@ názvů.",
         "Zo servera %@:\n\n%@": "Ze serveru %@:\n\n%@",
         "Zobraziť alebo skryť výpis rsyncu": "Zobrazit nebo skrýt výpis rsyncu",
         "Zobraziť návod": "Zobrazit návod",
@@ -4902,7 +4885,6 @@ enum Translations {
         "chýba": "chybí",
         "chýba alebo sa nedá prečítať": "chybí nebo nelze přečíst",
         "dokumenty (docx, xlsx, pptx, odt…) v rýchlej akcii Vytvoriť PDF": "dokumenty (docx, xlsx, pptx, odt…) v rychlé akci Vytvořit PDF",
-        "filter: %@ z %@ položiek": "filtr: %@ z %@ položek",
         "heslo alebo číselný kód": "heslo nebo číselný kód",
         "iná veľkosť": "jiná velikost",
         "iný obsah": "jiný obsah",
@@ -4940,7 +4922,6 @@ enum Translations {
         "očakávaný: ": "očekávaný: ",
         "pokyny pre AI, napr. dátum na začiatok (nepovinné)": "pokyny pro AI, např. datum na začátek (nepovinné)",
         "použiť uložené heslo pre %@": "použít uložené heslo pro %@",
-        "prenos": "přenos",
         "presunúť": "přesunout",
         "pripojenie na servery (SSH / SFTP)": "připojení k serverům (SSH / SFTP)",
         "prvý rozdiel je na bajte %@": "první rozdíl je na bajtu %@",
@@ -5012,7 +4993,6 @@ enum Translations {
         "„%@“ v cieli už je  (%@ z %@)": "„%@“ v cíli už je  (%@ z %@)",
         "„Ukázať vo Finderi“ otvárať v Rsync Commanderi": "„Zobrazit ve Finderu“ otevírat v Rsync Commanderu",
         "„Ukázať vo Finderi“ v iných aplikáciách (napr. stiahnuté súbory v prehliadači) otvorí priečinok v paneli tejto appky a položku v ňom označí. Vo Finderi samotnom sa priečinky otvárajú ďalej vo Finderi a príkaz open v Termináli ich tiež pošle Finderu – macOS iné nastavenie pre priečinky nedovolí. Vypnutím sa vráti Finder.": "„Zobrazit ve Finderu“ v jiných aplikacích (např. stažené soubory v prohlížeči) otevře složku v panelu této aplikace a položku v ní označí. Ve Finderu samotném se složky otevírají dál ve Finderu a příkaz open v Terminálu je také pošle Finderu – macOS jiné nastavení pro složky nedovolí. Vypnutím se vrátí Finder.",
-        "⚠︎ %@ rozdielov": "⚠︎ %@ rozdílů",
         "✓ %@ nahrané na server (%@)": "✓ %@ nahráno na server (%@)",
         "✓ Funguje. Odpoveď: %@": "✓ Funguje. Odpověď: %@",
         "✓ Hotovo": "✓ Hotovo",
@@ -5029,6 +5009,26 @@ enum Translations {
         "✓ „%@“ už je medzi obľúbenými": "✓ „%@“ už je mezi oblíbenými",
         "✗ %@ sa nepodarilo nahrať na server": "✗ %@ se nepodařilo nahrát na server",
         "✗ nezhoduje sa": "✗ neshoduje se",
+        "Presunúť označené súbory (%@) do koša?": "Přesunout označené soubory (%@) do koše?",
+        "Súbory (%@): %@%@": "Soubory (%@): %@%@",
+        "Spýtať sa AI na označené súbory (%@)…": "Zeptat se AI na vybrané soubory (%@)…",
+        "Vytvoriť PDF z označených súborov (%@)": "Vytvořit PDF z vybraných souborů (%@)",
+        "Hotovo, súborov: %@.": "Hotovo, souborů: %@.",
+        "Prebieha prenos": "Probíhá přenos",
+        "Prebiehajú prenosy (%@)": "Probíhají přenosy (%@)",
+        "položiek: %@": "položek: %@",
+        "filter: %@ z %@": "filtr: %@ z %@",
+        "Položky (%@) z %@": "Položky (%@) z %@",
+        "Zmazať položky (%@)?": "Smazat položky (%@)?",
+        "položky (%@)": "položky (%@)",
+        "Presunúť položky (%@) do koša?": "Přesunout položky (%@) do koše?",
+        "Položiek v súbore: %@. Pridajú sa tie, ktoré ešte nemáte; existujúce položky, porty, kľúče ani heslá sa neprepíšu.": "Položek v souboru: %@. Přidají se ty, které ještě nemáte; existující položky, porty, klíče ani hesla se nepřepíšou.",
+        "Zmenených názvov: %@ z %@.": "Změní se názvů: %@ z %@.",
+        "Odoslať obsah položiek (%@) do %@?": "Odeslat obsah položek (%@) do %@?",
+        "AI navrhla názvy (%@) – skontrolujte ich v tabuľke a potom Premenovať.": "AI navrhla názvy (%@) – zkontrolujte je v tabulce a pak Přejmenovat.",
+        "⚠︎ Rozdielov: %@": "⚠︎ Rozdílů: %@",
+        "\nOverenie – rozdielov: %@.\n": "\nOvěření – rozdílů: %@.\n",
+        "Overenie našlo rozdiely (%@)%@": "Ověření našlo rozdíly (%@)%@",
     ]
     static let pl: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nNiektóre woluminy nie mają kosza – spróbuj Usuń trwale.",
@@ -5037,7 +5037,6 @@ enum Translations {
         "\n\nZ Koša sa dajú položky obnoviť, zmazanie natrvalo sa vrátiť nedá.": "\n\nElementy można przywrócić z kosza; trwałego usunięcia nie można cofnąć.",
         "\n\nZdroj sa zmaže hneď po úspešnom prenose.": "\n\nŹródło zostanie usunięte zaraz po udanym transferze.",
         "\n=== Prenos cez SSH (bez rsyncu) ===\n": "\n=== Transfer przez SSH (bez rsync) ===\n",
-        "\nOverenie: %@ rozdielov.\n": "\nWeryfikacja: różnice: %@.\n",
         "\nOverenie: zdroj a cieľ sa zhodujú.\n": "\nWeryfikacja: źródło i cel są zgodne.\n",
         "\nPrenesené: %@\n": "\nPrzesłano: %@\n",
         "\n[pokračujem]\n": "\n[wznowiono]\n",
@@ -5056,11 +5055,7 @@ enum Translations {
         "%@ min %@ s": "%@ min %@ s",
         "%@ nevie prevziať otázku z odkazu.": "%@ nie może przyjąć pytania z linku.",
         "%@ nie je nainštalovaný. Návod: %@": "%@ nie jest zainstalowany. Jak zainstalować: %@",
-        "%@ položiek": "Elementy: %@",
-        "%@ položiek z %@": "Elementy: %@ z %@",
-        "%@ prenosov": "Transfery: %@",
         "%@ sa na serveri počítať nedá – zvoľte SHA-256, SHA-1, MD5 alebo SHA-512.": "%@ nie można obliczyć na serwerze – wybierz SHA-256, SHA-1, MD5 lub SHA-512.",
-        "%@ súborov: %@%@": "Pliki %@: %@%@",
         "%@ × %@": "%@ × %@",
         "%@ – rsync vie len SSH/SFTP": "%@ – rsync działa tylko przez SSH/SFTP",
         "%@: kľúč je vo formáte PuTTY (.ppk), ktorý ssh nevie čítať – treba ho previesť": "%@: klucz jest w formacie PuTTY (.ppk), którego ssh nie potrafi odczytać – trzeba go przekonwertować",
@@ -5079,7 +5074,6 @@ enum Translations {
         "AI agent sa spúšťa v priečinku na tomto počítači": "Agent AI działa w folderze na tym komputerze",
         "AI agent v Termináli": "Agent AI w Terminalu",
         "AI funguje so súbormi na tomto počítači": "AI pracuje z plikami na tym komputerze",
-        "AI navrhla %@ názvov – skontrolujte ich v tabuľke a potom Premenovať.": "AI zaproponowała %@ nazw – sprawdź je w tabeli, a potem Zmień nazwę.",
         "AI odmietla na túto otázku odpovedať.": "AI odmówiła odpowiedzi na to pytanie.",
         "AI prečíta textové súbory (do 200 kB), obrázky (zmenšené) a PDF a navrhne názvy. Priečinky, odkazy a iné súbory sa neodošlú. Nič sa nepremenuje, kým to nepotvrdíte.": "AI przeczyta pliki tekstowe (do 200 kB), obrazy (zmniejszone) i PDF i zaproponuje nazwy. Foldery, dowiązania i inne pliki nie zostaną wysłane. Nic nie zostanie przemianowane, dopóki nie potwierdzisz.",
         "AI s kľúčom": "AI z kluczem",
@@ -5171,7 +5165,6 @@ enum Translations {
         "Hotovo": "Gotowe",
         "Hotovo. Na porovnanie vložte očakávaný súčet.": "Gotowe. Wklej oczekiwaną sumę kontrolną, aby porównać.",
         "Hotovo. Vráťte sa do Rsync Commandera – nový rsync si nájde sám.": "Gotowe. Wróć do Rsync Commander – sam znajdzie nowy rsync.",
-        "Hotovo: %@ súborov.": "Gotowe: plików: %@.",
         "Hotová otázka…": "Gotowe pytanie…",
         "Hromadne premenovať…": "Zmień nazwy grupowo…",
         "Hromadné premenovanie (%@)": "Zmień nazwy grupowo (%@)",
@@ -5210,7 +5203,7 @@ enum Translations {
         "Kontrolný súčet": "Suma kontrolna",
         "Kontrolujem, čo už v cieli je…": "Sprawdzanie, co już jest w celu…",
         "Konvertovať": "Konwertuj",
-        "Konvertovať %@ obrázkov": "Konwertuj obrazy (%@)",
+        "Konvertovať obrázky (%@)": "Konwertuj obrazy (%@)",
         "Konvertovať obrázky (%@)…": "Konwertuj obrazy (%@)…",
         "Konvertovať obrázok": "Konwertuj obraz",
         "Konvertovať obrázok…": "Konwertuj obraz…",
@@ -5367,7 +5360,6 @@ enum Translations {
         "Odoslané:": "Wysłano:",
         "Odoslať": "Wyślij",
         "Odoslať na server": "Wyślij na serwer",
-        "Odoslať obsah %@ položiek do %@?": "Wysłać zawartość %@ elementów do %@?",
         "Odoslať súbor do zariadenia": "Wyślij plik do urządzenia",
         "Odošle sa len otázka do %@.": "Zostanie wysłane tylko pytanie do %@.",
         "Odošle sa len text chyby do %@.": "Zostanie wysłany tylko tekst błędu do %@.",
@@ -5413,7 +5405,6 @@ enum Translations {
         "Otázka bude v schránke – vložte ju (⌘V) a súbory tam pretiahnite z panela.": "Pytanie będzie w schowku – wklej je (⌘V) i przeciągnij tam pliki z panelu.",
         "Otázka je na odkaz pridlhá.": "Pytanie jest za długie na link.",
         "Overenie je vypnuté – zdrojové súbory sa mažú hneď po prenesení.": "Weryfikacja jest wyłączona – pliki źródłowe są usuwane, gdy tylko zostaną przesłane.",
-        "Overenie našlo %@ rozdielov%@": "Weryfikacja wykryła różnice: %@%@",
         "Overiť": "Weryfikuj",
         "Overiť kontrolné súčty…": "Weryfikuj sumy kontrolne…",
         "Overiť obsah": "Weryfikuj zawartość",
@@ -5500,7 +5491,6 @@ enum Translations {
         "Počítam…": "Obliczanie…",
         "Počítač (/)": "Komputer (/)",
         "Pracujem…": "Pracuję…",
-        "Prebieha %@": "Trwa: %@",
         "Prechádzam súbory: %@": "Skanowanie plików: %@",
         "Pred kopírovaním a presunom appka zistí, ktoré súbory v cieli už sú a líšia sa, a spýta sa, čo s nimi. Pri veľkých priečinkoch na serveri to chvíľu trvá.": "Przed kopiowaniem i przenoszeniem aplikacja sprawdza, które pliki już istnieją w celu i się różnią, i pyta, co z nimi zrobić. Przy dużych folderach na serwerze zajmuje to chwilę.",
         "Pred použitím uloženého hesla žiadať Touch ID alebo heslo k Macu": "Wymagaj Touch ID lub hasła do Maca przed użyciem zapisanego hasła",
@@ -5537,8 +5527,6 @@ enum Translations {
         "Preskočiť túto verziu": "Pomiń tę wersję",
         "Presunuté do Koša: %@": "Przeniesiono do kosza: %@",
         "Presunúť": "Przenieś",
-        "Presunúť %@ položiek do koša?": "Przenieść %@ elementów do kosza?",
-        "Presunúť %@ súborov do koša?": "Przenieść pliki (%@) do kosza?",
         "Presunúť %@?": "Przenieść %@?",
         "Presunúť cez SSH": "Przenieś przez SSH",
         "Presunúť do Koša": "Przenieś do kosza",
@@ -5649,7 +5637,6 @@ enum Translations {
         "Spustiť úlohu „%@“?": "Uruchomić zadanie „%@”?",
         "Späť": "Cofnij",
         "Spýtať sa AI": "Zapytaj AI",
-        "Spýtať sa AI na %@ súborov…": "Zapytaj AI o pliki (%@)…",
         "Spýtať sa AI…": "Zapytaj AI…",
         "Stav": "Stan",
         "Stiahnuté": "Pobrane",
@@ -5754,7 +5741,6 @@ enum Translations {
         "V schránke: %@ – ⌘V vloží kópiu, ⌥⌘V presunie": "W schowku: %@ – ⌘V wkleja kopię, ⌥⌘V przenosi",
         "V sieti sa nič nenašlo (SSH, SMB)": "Nic nie znaleziono w sieci (SSH, SMB)",
         "V sieti…": "W pobliżu…",
-        "V súbore je %@ položiek. Pridajú sa tie, ktoré ešte nemáte; existujúce položky, porty, kľúče ani heslá sa neprepíšu.": "Plik zawiera elementy: %@. Te, których jeszcze nie masz, zostaną dodane; istniejące elementy, porty, klucze i hasła nie są nadpisywane.",
         "V súbore „%@“ sa nenašli žiadne súčty.": "W „%@” nie znaleziono sum kontrolnych.",
         "V súboroch sa nenašiel žiadny text: %@": "W plikach nie znaleziono tekstu: %@",
         "V tomto priečinku už existuje položka „%@“.": "Element o nazwie „%@” już istnieje w tym folderze.",
@@ -5813,7 +5799,6 @@ enum Translations {
         "Vytiahni dôležité údaje (dátumy, sumy, mená) do tabuľky.": "Wyodrębnij ważne dane (daty, kwoty, nazwy) do tabeli.",
         "Vytvoriť": "Utwórz",
         "Vytvoriť PDF": "Utwórz PDF",
-        "Vytvoriť PDF z %@ súborov": "Utwórz PDF z plików (%@)",
         "Vytvorí priečinok v aktívnom paneli (F7 alebo ⇧⌘N)": "Tworzy folder w aktywnym panelu (F7 lub ⇧⌘N)",
         "Vytvorí sa v: %@": "Zostanie utworzony w: %@",
         "Vzdialené umiestnenie sa dá použiť iba ako cieľ. Prepnite sa do panela s lokálnymi súbormi.": "Lokalizacji zdalnej można używać tylko jako celu. Przełącz się na panel z plikami lokalnymi.",
@@ -5863,7 +5848,6 @@ enum Translations {
         "Zmazané natrvalo: %@": "Trwale usunięto: %@",
         "Zmazať": "Usuń",
         "Zmazať  F8": "Usuń  F8",
-        "Zmazať %@ položiek?": "Usunąć elementy (%@)?",
         "Zmazať natrvalo": "Usuń trwale",
         "Zmazať „%@“?": "Usunąć „%@”?",
         "Zmaže označené položky v aktívnom paneli vrátane obsahu priečinkov (F8 alebo ⌘⌫)": "Usuwa zaznaczone elementy w aktywnym panelu wraz z zawartością folderów (F8 lub ⌘⌫)",
@@ -5875,7 +5859,6 @@ enum Translations {
         "Zmeny sa nepodarilo nahrať na server": "Nie można wysłać zmian na serwer",
         "Zmeny zisťuje obsahom namiesto veľkosti a času. Pomalšie.": "Wykrywa zmiany według zawartości zamiast rozmiaru i czasu. Wolniejsze.",
         "Zmení názov, priečinok, a pri serveri aj adresu, používateľa, port a kľúč": "Zmienia nazwę, folder, a dla serwera także adres, użytkownika, port i klucz",
-        "Zmení sa %@ z %@ názvov.": "Zmieni się nazw: %@ z %@.",
         "Zo servera %@:\n\n%@": "Z serwera %@:\n\n%@",
         "Zobraziť alebo skryť výpis rsyncu": "Pokaż lub ukryj wyjście rsync",
         "Zobraziť návod": "Pokaż instrukcję",
@@ -5908,7 +5891,6 @@ enum Translations {
         "chýba": "brak",
         "chýba alebo sa nedá prečítať": "brak lub nie można odczytać",
         "dokumenty (docx, xlsx, pptx, odt…) v rýchlej akcii Vytvoriť PDF": "dokumenty (docx, xlsx, pptx, odt…) w szybkiej czynności Utwórz PDF",
-        "filter: %@ z %@ položiek": "filtr: %@ z %@ elementów",
         "heslo alebo číselný kód": "hasło lub kod liczbowy",
         "iná veľkosť": "inny rozmiar",
         "iný obsah": "inna zawartość",
@@ -5946,7 +5928,6 @@ enum Translations {
         "očakávaný: ": "oczekiwano: ",
         "pokyny pre AI, napr. dátum na začiatok (nepovinné)": "instrukcje dla AI, np. data na początku (opcjonalnie)",
         "použiť uložené heslo pre %@": "użyj zapisanego hasła dla %@",
-        "prenos": "transfer",
         "presunúť": "przenieść",
         "pripojenie na servery (SSH / SFTP)": "łączenie z serwerami (SSH / SFTP)",
         "prvý rozdiel je na bajte %@": "pierwsza różnica jest w bajcie %@",
@@ -6018,7 +5999,6 @@ enum Translations {
         "„%@“ v cieli už je  (%@ z %@)": "„%@” już istnieje w celu  (%@ z %@)",
         "„Ukázať vo Finderi“ otvárať v Rsync Commanderi": "Otwieraj „Pokaż w Finderze” w Rsync Commander",
         "„Ukázať vo Finderi“ v iných aplikáciách (napr. stiahnuté súbory v prehliadači) otvorí priečinok v paneli tejto appky a položku v ňom označí. Vo Finderi samotnom sa priečinky otvárajú ďalej vo Finderi a príkaz open v Termináli ich tiež pošle Finderu – macOS iné nastavenie pre priečinky nedovolí. Vypnutím sa vráti Finder.": "„Pokaż w Finderze” w innych aplikacjach (np. pobrane pliki w przeglądarce) otwiera folder w panelu tej aplikacji i zaznacza w nim element. W samym Finderze foldery nadal otwierają się w Finderze, a polecenie open w Terminalu również wysyła je do Findera – macOS nie pozwala na inne ustawienie dla folderów. Wyłączenie przywraca Findera.",
-        "⚠︎ %@ rozdielov": "⚠︎ różnice: %@",
         "✓ %@ nahrané na server (%@)": "✓ %@ wysłano na serwer (%@)",
         "✓ Funguje. Odpoveď: %@": "✓ Działa. Odpowiedź: %@",
         "✓ Hotovo": "✓ Gotowe",
@@ -6035,6 +6015,26 @@ enum Translations {
         "✓ „%@“ už je medzi obľúbenými": "✓ „%@” jest już w Ulubionych",
         "✗ %@ sa nepodarilo nahrať na server": "✗ Nie można wysłać %@ na serwer",
         "✗ nezhoduje sa": "✗ niezgodne",
+        "Presunúť označené súbory (%@) do koša?": "Przenieść zaznaczone pliki (%@) do kosza?",
+        "Súbory (%@): %@%@": "Pliki (%@): %@%@",
+        "Spýtať sa AI na označené súbory (%@)…": "Zapytaj AI o zaznaczone pliki (%@)…",
+        "Vytvoriť PDF z označených súborov (%@)": "Utwórz PDF z zaznaczonych plików (%@)",
+        "Hotovo, súborov: %@.": "Gotowe, plików: %@.",
+        "Prebieha prenos": "Trwa transfer",
+        "Prebiehajú prenosy (%@)": "Trwają transfery (%@)",
+        "položiek: %@": "elementów: %@",
+        "filter: %@ z %@": "filtr: %@ z %@",
+        "Položky (%@) z %@": "Elementy (%@) z %@",
+        "Zmazať položky (%@)?": "Usunąć elementy (%@)?",
+        "položky (%@)": "elementy (%@)",
+        "Presunúť položky (%@) do koša?": "Przenieść elementy (%@) do kosza?",
+        "Položiek v súbore: %@. Pridajú sa tie, ktoré ešte nemáte; existujúce položky, porty, kľúče ani heslá sa neprepíšu.": "Elementów w pliku: %@. Te, których jeszcze nie masz, zostaną dodane; istniejące elementy, porty, klucze i hasła nie są nadpisywane.",
+        "Zmenených názvov: %@ z %@.": "Zmieni się nazw: %@ z %@.",
+        "Odoslať obsah položiek (%@) do %@?": "Wysłać zawartość elementów (%@) do %@?",
+        "AI navrhla názvy (%@) – skontrolujte ich v tabuľke a potom Premenovať.": "AI zaproponowała nazwy (%@) – sprawdź je w tabeli, a potem Zmień nazwę.",
+        "⚠︎ Rozdielov: %@": "⚠︎ Różnice: %@",
+        "\nOverenie – rozdielov: %@.\n": "\nWeryfikacja – różnice: %@.\n",
+        "Overenie našlo rozdiely (%@)%@": "Weryfikacja wykryła różnice (%@)%@",
     ]
 
     static func table(_ language: String) -> [String: String] {

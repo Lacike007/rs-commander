@@ -271,7 +271,7 @@ final class AskAIController: NSObject, NSTextViewDelegate {
         title.font = NSFont.boldSystemFont(ofSize: NSFont.systemFontSize)
         let names = paths.map { ($0 as NSString).lastPathComponent }
         let summary = NSTextField(labelWithString: names.count == 1 ? names[0]
-            : L("\(names.count) súborov: \(names.prefix(4).joined(separator: ", "))\(names.count > 4 ? " …" : "")"))
+            : L("Súbory (\(names.count)): \(names.prefix(4).joined(separator: ", "))\(names.count > 4 ? " …" : "")"))
         summary.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
         summary.textColor = .secondaryLabelColor
         summary.lineBreakMode = .byTruncatingMiddle
