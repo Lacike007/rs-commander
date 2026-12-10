@@ -8375,6 +8375,12 @@ class AIAPI:
     # Prílohy: (cesta, druh, obsah) – druh text / image / pdf / skipped (obsah = dôvod)
 
     @staticmethod
+    def readable_images() -> set[str]:
+        """Ďalšie formáty, ktoré vie prečítať Qt (ICO, SVG, RAW cez doplnky…) – ako na macOS, kde AI dostane
+        každý súbor, ktorý systém považuje za obrázok. PDF ostáva PDF, SVG, XPM a XBM text (AI ich tak prečíta lepšie)."""
+        return {bytes(f).decode("ascii", "ignore").lower() for f in QImageReader.supportedImageFormats()} - {"pdf", "svg", "svgz", "xpm", "xbm"}
+
+    @staticmethod
     def image_data(path: str) -> bytes | None:
         """Obrázok zmenšený na najviac 1568 px ako JPEG (aj HEIC, ak ho systém vie prečítať)."""
         from PySide6.QtCore import QBuffer, QByteArray, QIODevice
@@ -8402,7 +8408,7 @@ class AIAPI:
                 item = (path, "skipped", T("odkaz na iný súbor"))
             elif not os.path.isfile(path):
                 item = (path, "skipped", T("nie je súbor"))
-            elif is_image(path):
+            elif is_image(path) or ext[1:] in AIAPI.readable_images():
                 data = AIAPI.image_data(path)
                 item = (path, "image", data) if data else (path, "skipped", T("obrázok sa nedá prečítať"))
             elif ext == ".pdf":

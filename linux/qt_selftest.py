@@ -1725,6 +1725,14 @@ settings_dialog.done(0)
 # AI cez API: telo požiadaviek, odpovede, návrhy názvov; celé okná proti malému serveru ako Ollama na 127.0.0.1
 api_items = rc.AIAPI.attachments([note_path, bin_path], "anthropic")
 check([i[1] for i in api_items] == ["text", "skipped"], f"AI API: čo sa odošle {[i[1] for i in api_items]}")
+# Aj obrázky mimo bežných prípon, ktoré Qt vie prečítať (ako na macOS); SVG ostáva text.
+icon_path, svg_path = str(ai_dir / "ikona.ico"), str(ai_dir / "kresba.svg")
+icon_image = QImage(16, 16, QImage.Format.Format_RGB32)
+icon_image.fill(0x3366CC)
+saved_icon = icon_image.save(icon_path, "ICO")
+Path(svg_path).write_text('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>', encoding="utf-8")
+kinds = [i[1] for i in rc.AIAPI.attachments([icon_path, svg_path], "anthropic")]
+check(kinds == (["image", "text"] if saved_icon else kinds) and kinds[1] == "text", f"AI API: ICO ako obrázok, SVG ako text {kinds} {saved_icon}")
 url, headers, body = rc.AIAPI.request("anthropic", "claude-opus-5-5", "k", "S", "Q", api_items, rc.AIAPI.RENAME_SCHEMA)
 content = body["messages"][0]["content"]
 check(url == "https://api.anthropic.com/v1/messages" and headers["x-api-key"] == "k" and headers["anthropic-beta"] == "server-side-fallback-2026-07-01"
