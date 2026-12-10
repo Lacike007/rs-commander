@@ -1,5 +1,6 @@
-"NSDesktopFolderUsageDescription" = "Rsync Commander copia los archivos que usted elige.";
-"NSDocumentsFolderUsageDescription" = "Rsync Commander copia los archivos que usted elige.";
-"NSDownloadsFolderUsageDescription" = "Rsync Commander copia los archivos que usted elige.";
-"NSRemovableVolumesUsageDescription" = "Rsync Commander copia archivos a los discos externos que usted elige.";
-"NSNetworkVolumesUsageDescription" = "Rsync Commander copia archivos a los volúmenes de red que usted elige.";
+"NSDesktopFolderUsageDescription" = "Rsync Commander copia los archivos que elijas.";
+"NSDocumentsFolderUsageDescription" = "Rsync Commander copia los archivos que elijas.";
+"NSDownloadsFolderUsageDescription" = "Rsync Commander copia los archivos que elijas.";
+"NSRemovableVolumesUsageDescription" = "Rsync Commander copia archivos a los discos externos que elijas.";
+"NSNetworkVolumesUsageDescription" = "Rsync Commander copia archivos a los volúmenes de red que elijas.";
+"NSLocalNetworkUsageDescription" = "Rsync Commander busca en tu red ordenadores con SSH o uso compartido de archivos, para que puedas elegir uno al conectarte.";

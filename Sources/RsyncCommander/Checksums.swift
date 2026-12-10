@@ -44,8 +44,9 @@ enum Checksum {
         /// Celý príkaz pre súbory `quotedNames` (už obalené v úvodzovkách) v priečinku `directory`.
         func remoteCommand(directory: String, quotedNames: String) -> String? {
             guard let tools = remoteTools else { return nil }
-            return "cd -- \(SSH.quote(directory)) || exit 1; if command -v \(tools.gnu) >/dev/null 2>&1; then "
-                + "\(tools.gnu) -- \(quotedNames); else \(tools.bsd) -- \(quotedNames); fi"
+            // Cez „sh -c“: prihlasovací shell na serveri nemusí byť sh (fish, csh).
+            return "sh -c " + SSH.quote("cd -- \(SSH.quote(directory)) || exit 1; if command -v \(tools.gnu) >/dev/null 2>&1; then "
+                + "\(tools.gnu) -- \(quotedNames); else \(tools.bsd) -- \(quotedNames); fi")
         }
 
         /// VirusTotal pozná súbory podľa SHA-256, SHA-1 aj MD5.
@@ -511,7 +512,7 @@ final class ChecksumController: NSObject, NSTableViewDataSource, NSTableViewDele
 
     private func prefillFromClipboard() {
         guard let text = NSPasteboard.general.string(forType: .string), text.count <= 200,
-              let hash = Checksum.normalize(text), let guessed = Checksum.Algorithm.guess(hash) else { return }
+              let hash = Checksum.normalize(text), hash.count >= 32, let guessed = Checksum.Algorithm.guess(hash) else { return }
         expectedField.stringValue = hash
         select(guessed)
     }
@@ -558,9 +559,14 @@ final class ChecksumController: NSObject, NSTableViewDataSource, NSTableViewDele
                 apply(output)
             }
         } else {
-            let url = URL(fileURLWithPath: localPath(name))
-            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-            apply(size <= 1 << 20 ? (try? String(contentsOf: url, encoding: .utf8)) ?? (try? String(contentsOf: url, encoding: .isoLatin1)) : nil)
+            // Len obyčajný súbor (rúra by čítanie zastavila, odkaz na zariadenie by nemal koniec) a najviac 1 MB.
+            let path = localPath(name)
+            var data: Data?
+            if Checksum.isRegular(path), let handle = FileHandle(forReadingAtPath: path) {
+                data = try? handle.read(upToCount: (1 << 20) + 1)
+                try? handle.close()
+            }
+            apply(data.flatMap { $0.count <= 1 << 20 ? String(data: $0, encoding: .utf8) ?? String(data: $0, encoding: .isoLatin1) : nil })
         }
     }
 

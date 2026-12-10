@@ -184,8 +184,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = L("Prebieha \(active.count == 1 ? L("prenos") : L("\(active.count) prenosov"))")
-        alert.informativeText = L("Ukončením sa prebiehajúce úlohy zrušia. Neskôr sa dajú spustiť znova a rsync naviaže tam, kde skončil.")
-        alert.addButton(withTitle: L("Ukončiť a zrušiť úlohy"))
+        alert.informativeText = L("Ukončením sa prebiehajúce prenosy zrušia. Neskôr sa dajú spustiť znova a rsync naviaže tam, kde skončil.")
+        alert.addButton(withTitle: L("Ukončiť a zrušiť prenosy"))
         alert.addButton(withTitle: L("Nechať bežať"))
         guard alert.runKeyed() == .alertFirstButtonReturn else { return .terminateCancel }
         active.forEach { $0.cancel() }
@@ -323,7 +323,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                     return
                 }
                 // Preskočené súbory sa z prenosu (aj z overenia) vynechajú.
-                if !skipped.isEmpty { final.skipListPath = OverwriteCheck.writeExcludes(skipped) }
+                if !skipped.isEmpty {
+                    // Bez zoznamu by sa preskočené súbory prepísali – vtedy radšej prenos nespustiť.
+                    guard OverwriteCheck.canExclude(skipped), let list = OverwriteCheck.writeExcludes(skipped) else {
+                        self.commander?.showStatus(L("Preskočené súbory sa nedajú z prenosu vynechať – prenos sa nespustil."))
+                        NSSound.beep()
+                        return
+                    }
+                    final.skipListPath = list
+                }
                 self.start(final)
             }
         }
@@ -388,6 +396,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         transfers?.update(job)
         updateStatus()
         commander?.jobChanged(job)
+        // Ďalší prenos z fronty sa spustí skôr, než sa ukáže okno s výsledkom: inak by fronta stála,
+        // kým okno niekto nezavrie (napr. celú noc).
+        startNextQueued()
         switch job.state {
         case .succeeded:
             if job.options.mode == .verify {
@@ -406,12 +417,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                 _ = SSHFallback.offer(job.options, host: host) { [weak self] ssh in self?.start(ssh) }
                 break
             }
-            notify(title: L("Rsync zlyhal"), body: message)
+            notify(title: L("rsync zlyhal"), body: message)
             showFailure(job, message: message)
         default:
             break
         }
-        startNextQueued()
     }
 
     private func updateStatus() {
@@ -694,10 +704,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         #!/bin/zsh
         rm -f -- "$0"
         clear
-        printf '\\033]0;%s\\007' \(RsyncCommand.shellQuote(job.options.shortTitle))
-        echo \(RsyncCommand.shellQuote(L("Náhľad priebehu – Ctrl-C alebo zatvorenie okna prenos NEPRERUŠÍ (úlohu zrušíte z ikony v menu lište).")))
+        printf '\\033]0;%s\\007' \(RsyncCommand.shellQuote(String(job.options.shortTitle.unicodeScalars.filter { $0.value >= 0x20 && $0.value != 0x7f })))
+        echo \(RsyncCommand.shellQuote(L("Náhľad priebehu – Ctrl+C alebo zatvorenie okna prenos NEPRERUŠÍ (prenos zrušíte z ikony v menu lište).")))
         echo
-        tail -n +1 -f \(log) &
+        # Riadiace znaky zo servera či z názvov súborov sa do Terminálu nepúšťajú (okrem nového riadka a tabulátora).
+        tail -n +1 -f \(log) > >(LC_ALL=C tr -d '\\000-\\010\\013\\014\\016-\\037\\177') &
         TAIL=$!
         trap 'kill $TAIL 2>/dev/null; exit 0' INT TERM HUP
         while [ ! -e \(done) ]; do sleep 0.5; done
@@ -714,8 +725,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             NSWorkspace.shared.open(job.logURL)
             return
         }
-        let terminal = URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app")
-        NSWorkspace.shared.open([url], withApplicationAt: terminal, configuration: NSWorkspace.OpenConfiguration())
+        if (try? TerminalApp.chosen.open(folder: NSHomeDirectory(), script: url)) == nil {
+            NSWorkspace.shared.open(job.logURL)
+        }
     }
 
     // MARK: - Výsledky
@@ -746,7 +758,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.alertStyle = .critical
-        alert.messageText = L("Úloha zlyhala")
+        alert.messageText = L("Prenos zlyhal")
         var text = "\(job.options.shortTitle)\n\n\(message)"
         let errors = job.errorLines.suffix(5)
         if !errors.isEmpty { text += "\n\n" + errors.joined(separator: "\n") }
@@ -762,7 +774,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             NSWorkspace.shared.open(job.logURL)
         case .alertThirdButtonReturn:
             let lines = job.errorLines.suffix(30)
-            AIAnswerController.explain(title: L("Úloha zlyhala"),
+            AIAnswerController.explain(title: L("Prenos zlyhal"),
                                        details: message + (lines.isEmpty ? "" : "\n\n" + lines.joined(separator: "\n")))
         default:
             break

@@ -142,7 +142,10 @@ enum TFTP {
         var number: UInt16 = 0
         var sent: Int64 = 0
         while true {
-            let chunk = (try? handle.read(upToCount: blockSize)) ?? Data()
+            // Chyba čítania nie je koniec súboru: inak by sa odoslal skrátený súbor ako úspech.
+            let chunk: Data
+            do { chunk = try handle.read(upToCount: blockSize) ?? Data() }
+            catch { throw Failure(message: error.localizedDescription) }
             number &+= 1
             let expected = number
             _ = try exchange(socket, packet(3, number, chunk), accept: { $0.count >= 4 && $0[1] == 4 && block($0) == expected },

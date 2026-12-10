@@ -74,7 +74,11 @@ enum AIAPI {
 
     /// Adresa vlastného servera s rozhraním ako OpenAI, napr. http://localhost:11434/v1 (Ollama).
     static var customBase: String {
-        get { UserDefaults.standard.string(forKey: "aiApiBaseURL") ?? "http://localhost:11434/v1" }
+        get {
+            // Vymazané pole znamená predvolenú adresu (tú ukazuje aj nápoveď v poli).
+            let stored = UserDefaults.standard.string(forKey: "aiApiBaseURL") ?? ""
+            return stored.isEmpty ? "http://localhost:11434/v1" : stored
+        }
         set { UserDefaults.standard.set(newValue.trimmingCharacters(in: .whitespaces), forKey: "aiApiBaseURL") }
     }
 
@@ -169,7 +173,8 @@ enum AIAPI {
             // Odkaz sa nenasleduje: v cudzom priečinku by „poznámka.txt“ mohla mieriť na kľúč či heslá.
             if (try? FileManager.default.attributesOfItem(atPath: path)[.type] as? FileAttributeType) == .typeSymbolicLink {
                 content = .skipped(L("odkaz na iný súbor"))
-            } else if !FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) || isDirectory.boolValue {
+            } else if !FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) || isDirectory.boolValue
+                        || !Checksum.isRegular(path) {
                 content = .skipped(L("nie je súbor"))
             } else if let type, type.conforms(to: .image) {
                 content = imageData(path).map { .image($0) } ?? .skipped(L("obrázok sa nedá prečítať"))

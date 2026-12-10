@@ -23,7 +23,9 @@ fail() { printf 'Chyba / Error: %s\n' "$*" >&2; exit 1; }
 have() { command -v "$1" > /dev/null 2>&1; }
 
 WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT INT TERM
+# Prerušenie (Ctrl+C) skript naozaj ukončí; inak by pokračoval ďalším krokom (napr. zmazal appku bez náhrady).
+trap 'rm -rf "$WORK"' EXIT
+trap 'exit 130' INT TERM
 
 SUDO=""
 if [ "$(id -u)" -ne 0 ]; then
@@ -33,12 +35,11 @@ fi
 
 latest_version() {
     # Číslo posledného vydania z presmerovania …/releases/latest → …/tag/vX.Y.Z (bez API a limitov).
-    url="$(curl -fsSIL -o /dev/null -w '%{url_effective}' "$RELEASES/latest")"
+    url="$(curl -fsSIL --proto '=https' -o /dev/null -w '%{url_effective}' "$RELEASES/latest")"
     version="${url##*/tag/v}"
-    case "$version" in
-        [0-9]*.[0-9]*) printf '%s' "$version" ;;
-        *) fail "posledné vydanie sa nenašlo / latest release not found ($url)" ;;
-    esac
+    # Len číslo verzie (napr. 2.7.6) – ide do adries a ciest.
+    printf '%s' "$version" | grep -Eq '^[0-9]+(\.[0-9]+){1,3}$' || fail "posledné vydanie sa nenašlo / latest release not found ($url)"
+    printf '%s' "$version"
 }
 
 download() {
@@ -69,9 +70,11 @@ install_mac() {
     target="${RSC_APP_DIR:-/Applications}"
     [ -w "$target" ] || { target="$HOME/Applications"; mkdir -p "$target"; }
     # Bežiaca appka sa najprv slušne ukončí, potom sa nahradí.
+    # Nová appka sa najprv celá skopíruje vedľa a až potom vymení: pri chybe (plný disk) ostane stará.
+    ditto "$WORK/app/Rsync Commander.app" "$target/.Rsync Commander.app.new" || { rm -rf "$target/.Rsync Commander.app.new"; fail "kopírovanie zlyhalo / copy failed"; }
     [ -n "${RSC_APP_DIR:-}" ] || osascript -e 'tell application id "local.rsynccommander" to quit' > /dev/null 2>&1 || true
     rm -rf "$target/Rsync Commander.app"
-    ditto "$WORK/app/Rsync Commander.app" "$target/Rsync Commander.app"
+    mv "$target/.Rsync Commander.app.new" "$target/Rsync Commander.app"
     say "Nainštalované / Installed: $target/Rsync Commander.app"
     if have brew; then
         if ! brew list rsync > /dev/null 2>&1; then
@@ -87,15 +90,20 @@ install_mac() {
 
 install_apt() {
     [ "$(dpkg --print-architecture)" = "amd64" ] || return 1
+    [ -z "${SUDO_MISSING:-}" ] || fail "treba sudo / sudo is needed"
     say "Repozitár apt / apt repository: $PAGES"
     download "$PAGES/rsync-commander.gpg" "$WORK/rsync-commander.gpg"
     download "$PAGES/rsync-commander.sources" "$WORK/rsync-commander.sources"
     grep -q "^Signed-By: /usr/share/keyrings/rsync-commander.gpg" "$WORK/rsync-commander.sources" \
         || fail "neočakávaný súbor repozitára / unexpected repository file"
-    $SUDO install -m 644 "$WORK/rsync-commander.gpg" /usr/share/keyrings/rsync-commander.gpg
-    $SUDO install -m 644 "$WORK/rsync-commander.sources" /etc/apt/sources.list.d/rsync-commander.sources
-    $SUDO apt-get update
-    $SUDO apt-get install -y rsync-commander
+    # Každý krok sa kontroluje (funkcia beží v „install_apt && …“, kde set -e neplatí). Keď balík nejde
+    # nainštalovať (napr. starší systém), repozitár sa zase odstráni a skript to povie.
+    $SUDO install -m 644 "$WORK/rsync-commander.gpg" /usr/share/keyrings/rsync-commander.gpg || fail "sudo zlyhalo / sudo failed"
+    $SUDO install -m 644 "$WORK/rsync-commander.sources" /etc/apt/sources.list.d/rsync-commander.sources || fail "sudo zlyhalo / sudo failed"
+    if ! $SUDO apt-get update || ! $SUDO apt-get install -y rsync-commander; then
+        $SUDO rm -f /etc/apt/sources.list.d/rsync-commander.sources /usr/share/keyrings/rsync-commander.gpg
+        fail "balík sa nepodarilo nainštalovať / the package could not be installed (skúste / try: RSC_METHOD=tarball)"
+    fi
     say "Nainštalované / Installed: rsync-commander (aktualizácie s aktualizáciami systému / updates come with system updates)"
 }
 
@@ -140,13 +148,13 @@ install_linux() {
     if have dnf || have yum; then
         manager="$(have dnf && echo dnf || echo yum) install -y"
         install_packages "python3 python3-pyside6 python3-cryptography rsync openssh-clients" \
-            "bsdtar libsecret p7zip-plugins libheif-tools poppler-utils gvfs-fuse" "$manager"
+            "bsdtar libsecret p7zip-plugins libheif-tools poppler-utils gvfs-fuse tesseract" "$manager"
     elif have zypper; then
         install_packages "python3 python3-pyside6 python3-cryptography rsync openssh-clients" \
-            "bsdtar libsecret-tools 7zip libheif1 poppler-tools gvfs-fuse" "zypper --non-interactive install"
+            "bsdtar libsecret-tools 7zip libheif1 poppler-tools gvfs-fuse tesseract-ocr" "zypper --non-interactive install"
     elif have pacman; then
         install_packages "python pyside6 python-cryptography rsync openssh" \
-            "libarchive libsecret 7zip libheif poppler gvfs" "pacman -S --needed --noconfirm"
+            "libarchive libsecret 7zip libheif poppler gvfs tesseract" "pacman -S --needed --noconfirm"
     else
         say "Správca balíkov sa nenašiel – závislosti (python3, PySide6, rsync, ssh) nainštalujte sami."
         say "No supported package manager – install python3, PySide6, rsync and ssh yourself."

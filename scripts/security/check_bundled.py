@@ -127,7 +127,7 @@ def cves(package: str, start: datetime, end: datetime) -> list[dict]:
         metrics = cve.get("metrics", {})
         score = next((m[0]["cvssData"].get("baseScore") for k in ("cvssMetricV40", "cvssMetricV31", "cvssMetricV30")
                       if (m := metrics.get(k))), "")
-        found.append({"id": cve["id"], "summary": text[:220].replace("|", "/").replace("\n", " "), "score": score, "cve": cve})
+        found.append({"id": cve["id"], "summary": text[:220].replace("|", "/").replace("\n", " ").replace("@", "@\u200b"), "score": score, "cve": cve})
     return found
 
 

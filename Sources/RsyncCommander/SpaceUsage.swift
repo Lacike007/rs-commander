@@ -25,7 +25,9 @@ enum SpaceUsage {
     static func parse(_ output: String) -> (total: Int64, items: [Item]) {
         var items: [Item] = []
         var seen = Set<String>()
-        for line in output.split(separator: "\n", omittingEmptySubsequences: true) {
+        // Delí sa presne na znaku nového riadka: „\r\n“ je pre Swift jeden znak a riadky by sa zliali.
+        for scalars in output.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: true) {
+            let line = String(String.UnicodeScalarView(scalars))
             let fields = line.split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false)
             guard fields.count == 3, let kilobytes = Int64(fields[0]), fields[1] == "D" || fields[1] == "F" else { continue }
             let itemName = String(fields[2])
@@ -123,7 +125,7 @@ final class SpaceUsageController: NSObject, NSTableViewDataSource, NSTableViewDe
             button.target = self
             button.action = action
         }
-        setup(upButton, L("Hore"), #selector(upTapped))
+        setup(upButton, L("O úroveň vyššie"), #selector(upTapped))
         setup(showButton, L("Ukázať v paneli"), #selector(showTapped))
         setup(trashButton, L("Presunúť do koša…"), #selector(trashTapped))
         trashButton.isHidden = remote != nil
@@ -160,10 +162,18 @@ final class SpaceUsageController: NSObject, NSTableViewDataSource, NSTableViewDe
         window.beginSheet(panel, completionHandler: nil)
     }
 
+    /// Správa, ktorá sa má ukázať po najbližšom načítaní namiesto súčtu.
+    private var notice: String?
+
+    private func stop() {
+        if let process, process.isRunning { process.terminate() }
+        process = nil
+    }
+
     private func load() {
         generation += 1
         let current = generation
-        process?.terminate()
+        stop()
         items = []
         total = 0
         table.reloadData()
@@ -178,8 +188,9 @@ final class SpaceUsageController: NSObject, NSTableViewDataSource, NSTableViewDe
             self.items = parsed.items
             self.total = parsed.total
             self.table.reloadData()
-            self.status.stringValue = parsed.items.isEmpty ? L("Priečinok je prázdny alebo sa nedá prečítať.")
-                : L("Spolu \(Self.sizeFormatter.string(fromByteCount: parsed.total)) · položiek: \(parsed.items.count)")
+            self.status.stringValue = self.notice ?? (parsed.items.isEmpty ? L("Priečinok je prázdny alebo sa nedá prečítať.")
+                : L("Spolu \(Self.sizeFormatter.string(fromByteCount: parsed.total)) · položiek: \(parsed.items.count)"))
+            self.notice = nil
             self.updateButtons()
         }
         if let remote {
@@ -243,7 +254,7 @@ final class SpaceUsageController: NSObject, NSTableViewDataSource, NSTableViewDe
 
     @objc private func showTapped() {
         guard let item = selectedItems.first else { return }
-        process?.terminate()
+        stop()
         parent?.endSheet(panel)
         onShow?(folder, item.name)
     }
@@ -266,15 +277,14 @@ final class SpaceUsageController: NSObject, NSTableViewDataSource, NSTableViewDe
                 catch { failed.append(item.name) }
             }
             self.onChange?()
+            // Správa o neúspechu sa ukáže po načítaní, inak by ju hneď prepísal súčet.
+            self.notice = failed.isEmpty ? nil : L("Do koša sa nepodarilo presunúť: \(failed.joined(separator: ", "))")
             self.load()
-            if !failed.isEmpty {
-                self.status.stringValue = L("Do koša sa nepodarilo presunúť: \(failed.joined(separator: ", "))")
-            }
         }
     }
 
     @objc private func closeTapped() {
-        process?.terminate()
+        stop()
         generation += 1
         parent?.endSheet(panel)
     }

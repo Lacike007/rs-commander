@@ -546,7 +546,7 @@ changes all selected items at once:
 
 **Tools → What Takes Up Space…** (`⌥⌘U`, `Ctrl+Alt+U` on Linux and Windows, or right-click in the pane)
 lists the items of the pane's folder from the largest, with size and share. It also works on a server
-(over SSH, like `du`). Double-click a folder to go in, **Up** to go back, **Show in Pane** selects the item in
+(over SSH, like `du`). Double-click a folder to go in, **Up One Level** to go back, **Show in Pane** selects the item in
 the pane. On this computer items can be **moved to the Trash** right away (after asking). It counts space on
 disk and stays on one disk – disks mounted inside the folder are not included.
 
@@ -594,8 +594,9 @@ in your browser and you decide what gets sent. The app itself sends nothing anyw
    paste them in the AI window (`⌘V` / `Ctrl+V`) or drag them there from the pane. Short text
    files (up to 6,000 characters together) can go right into the question.
 
-Gemini cannot take a question from a link, so the app puts it on the clipboard and you drag the
-files. On the Mac (and Windows) Claude can open in the Claude app instead of the browser.
+Gemini gets the question in the link too; Google does not document that link, so when the files
+are part of the question, the whole question is also on the clipboard – if Gemini does not fill it
+in, just paste it (`⌘V` / `Ctrl+V`). On the Mac (and Windows) Claude can open in the Claude app instead of the browser.
 
 An **AI agent** (Claude Code, Gemini CLI or Codex) works with the files in the folder directly –
 it can read, edit, rename or sort them and asks before doing anything. Right-click → **AI → Open
@@ -603,8 +604,10 @@ AI Agent in This Folder** starts it in Terminal in the pane's folder. Install it
 [Claude Code](https://code.claude.com/docs/en/quickstart).
 
 Everything is set in **Settings → AI**: the default service, a custom address (e.g. a company
-ChatGPT), which agent to start (the tab shows whether it is installed and links to its guide) and
-whether AI appears in the right-click menu. Whatever you put into an AI is processed by that
+ChatGPT), which agent to start (the tab shows whether it is installed and links to its guide), which
+**terminal** opens it – on the Mac Terminal, iTerm, Ghostty, WezTerm, kitty or Alacritty, on Linux
+Konsole, GNOME Terminal, Ghostty, kitty and others, on Windows Windows Terminal, PowerShell or cmd;
+the same terminal is used for Open Terminal in This Folder – and whether AI appears in the right-click menu. Whatever you put into an AI is processed by that
 service under its terms – send sensitive and company files only where you are allowed to.
 
 ### AI with your own key (answers right in the app)

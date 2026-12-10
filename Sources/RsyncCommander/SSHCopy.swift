@@ -351,11 +351,19 @@ struct Staging {
         defer { try? fm.removeItem(atPath: folder) }
         guard ok else { return nil }
         do {
-            for name in try fm.contentsOfDirectory(atPath: folder) where names.contains(name) && name != "." && name != ".." {
+            // Porovnáva sa bez ohľadu na zloženie znakov s dĺžňami (tar aj disk ich môžu zapísať rozložené).
+            func key(_ name: String) -> String { name.precomposedStringWithCanonicalMapping }
+            let wanted = Set(names.map(key))
+            var arrived = Set<String>()
+            for name in try fm.contentsOfDirectory(atPath: folder) where wanted.contains(key(name)) && name != "." && name != ".." {
                 try Staging.merge((folder as NSString).appendingPathComponent(name),
                                   into: (destination as NSString).appendingPathComponent(name))
+                arrived.insert(key(name))
             }
-            return nil
+            // Čo neprišlo pod pýtaným názvom (napr. názov, ktorý tento systém nevie zapísať), sa nepovažuje
+            // za prenesené – inak by presun zmazal na serveri položku, ktorá v cieli nie je.
+            let missing = names.filter { !arrived.contains(key($0)) }.sorted()
+            return missing.isEmpty ? nil : L("Tieto položky sa nepodarilo uložiť pod ich názvom: \(missing.prefix(5).joined(separator: ", "))")
         } catch {
             return error.localizedDescription
         }

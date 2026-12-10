@@ -190,6 +190,12 @@ enum OverwriteCheck {
         return pattern
     }
 
+    /// Názov so znakom nového riadka (rsync ho vypíše ako \#012) alebo s neplatným UTF-8 sa v zozname
+    /// pre --exclude-from zapísať nedá; taký súbor by sa napriek „Preskočiť“ prepísal.
+    static func canExclude(_ paths: [String]) -> Bool {
+        !paths.contains { $0.contains("\\#012") || $0.contains("\\#015") || $0.contains("\u{FFFD}") || $0.contains("\n") || $0.contains("\r") }
+    }
+
     /// Zapíše vzory vynechaných súborov do dočasného súboru pre --exclude-from.
     static func writeExcludes(_ paths: [String]) -> String? {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("rsc-skip-\(UUID().uuidString).txt")

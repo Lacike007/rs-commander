@@ -48,9 +48,11 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; Aktualizácia: staré programové súbory preč, aby po nej neostali knižnice, ktoré nová verzia už nemá
 ; (napr. kodek HEVC z verzií do 2.7.4) ani staršie verzie rsyncu, ssh a ich knižníc. Nastavenia a logy
 ; používateľa sú inde (%LOCALAPPDATA%\Rsync Commander), tých sa to netýka.
-Type: filesandordirs; Name: "{app}\_internal"
-Type: filesandordirs; Name: "{app}\engine"
-Type: filesandordirs; Name: "{app}\licenses"
+; Len pri aktualizácii (v priečinku už je Rsync Commander): pri prvej inštalácii do existujúceho priečinka
+; (napr. D:\Tools) by sa inak zmazali cudzie podpriečinky s rovnakým názvom.
+Type: filesandordirs; Name: "{app}\_internal"; Check: IsUpgrade
+Type: filesandordirs; Name: "{app}\engine"; Check: IsUpgrade
+Type: filesandordirs; Name: "{app}\licenses"; Check: IsUpgrade
 
 [Files]
 Source: "..\..\build\windows\app\Rsync Commander\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
@@ -93,12 +95,18 @@ en.AppStillRunning=Rsync Commander is still running. Close it and try again.
 sk.AppStillRunning=Rsync Commander stále beží. Zavrite ho a skúste to znova.
 cs.AppStillRunning=Rsync Commander stále běží. Zavřete ho a zkuste to znovu.
 fr.AppStillRunning=Rsync Commander est toujours en cours d’exécution. Fermez-le et réessayez.
-es.AppStillRunning=Rsync Commander sigue en ejecución. Ciérrelo y vuelva a intentarlo.
+es.AppStillRunning=Rsync Commander sigue en ejecución. Ciérralo y vuelve a intentarlo.
 pl.AppStillRunning=Rsync Commander nadal działa. Zamknij go i spróbuj ponownie.
 
 [Code]
 const
   AppMutex = 'RsyncCommanderApp';
+
+{ V cieľovom priečinku už je Rsync Commander (aktualizácia, nie prvá inštalácia). }
+function IsUpgrade: Boolean;
+begin
+  Result := FileExists(ExpandConstant('{app}\Rsync Commander.exe'));
+end;
 
 { Zavrie bežiaci Rsync Commander (aj s jadrom a rsyncom, ktoré spustil). Vráti prázdny text, ak už nebeží. }
 function CloseRunningApp(Silent: Boolean): String;

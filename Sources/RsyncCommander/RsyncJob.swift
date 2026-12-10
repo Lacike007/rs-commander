@@ -60,7 +60,8 @@ final class RsyncJob {
         self.tool = tool
 
         let dir = AppPaths.logs
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        // Záznamy obsahujú názvy súborov a serverov: len pre používateľa.
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let fmt = DateFormatter()
         fmt.dateFormat = "yyyyMMdd-HHmmss"
         logURL = dir.appendingPathComponent("\(fmt.string(from: Date()))-\(id.uuidString.prefix(6)).log")
@@ -95,7 +96,7 @@ final class RsyncJob {
     func start() {
         state = .running
         started = Date()
-        FileManager.default.createFile(atPath: logURL.path, contents: nil)
+        FileManager.default.createFile(atPath: logURL.path, contents: nil, attributes: [.posixPermissions: 0o600])
         logHandle = try? FileHandle(forWritingTo: logURL)
         log("Rsync Commander – \(options.shortTitle)\nrsync \(tool.version) (\(tool.path))\n")
 
@@ -440,41 +441,56 @@ final class RsyncJob {
         }
     }
 
-    /// Po presune zmaže prázdne priečinky, ktoré po --remove-source-files ostali v zdroji.
+    /// Zmaže prázdne priečinky pod `path` (odkazy sa nenasledujú); s `dropJunk` aj súbory .DS_Store, ktoré sa neprenášali
+    /// a kvôli ktorým by v zdroji ostali „prázdne“ priečinky. Vráti true, keď zmizol aj samotný priečinok.
+    /// Bez nástroja find, aby to isté fungovalo aj na Windowse.
+    @discardableResult
+    static func pruneEmpty(_ path: String, removeSelf: Bool, dropJunk: Bool) -> Bool {
+        let fm = FileManager.default
+        guard let type = (try? fm.attributesOfItem(atPath: path))?[.type] as? FileAttributeType, type == .typeDirectory,
+              let names = try? fm.contentsOfDirectory(atPath: path) else { return false }
+        var left = 0
+        for name in names {
+            let child = (path as NSString).appendingPathComponent(name)
+            let childType = (try? fm.attributesOfItem(atPath: child))?[.type] as? FileAttributeType
+            if childType == .typeDirectory {
+                if !pruneEmpty(child, removeSelf: true, dropJunk: dropJunk) { left += 1 }
+            } else if dropJunk, name == ".DS_Store", childType == .typeRegular, (try? fm.removeItem(atPath: child)) != nil {
+                continue
+            } else {
+                left += 1
+            }
+        }
+        guard left == 0, removeSelf else { return false }
+        return rmdir(path) == 0
+    }
+
+    /// Po presune zmaže prázdne priečinky, ktoré po --remove-source-files ostali v zdroji (aj na serveri).
     private func runCleanup() {
         log("\n=== \(phase.title) ===\n")
         let contentsOnly = options.contentsOnly
         let dropDSStore = options.excludeDSStore
         let dirs = options.sources.filter { RsyncCommand.isDirectory($0) }
+        let remotes = options.viaSSH == true ? [] : options.sources.compactMap { RemoteLocation($0) }
         DispatchQueue.global(qos: .utility).async { [weak self] in
-            for dir in dirs {
-                if dropDSStore {
-                    // .DS_Store sa neprenášal, inak by kvôli nemu ostali v zdroji "prázdne" priečinky.
-                    let junk = Process()
-                    junk.executableURL = URL(fileURLWithPath: "/usr/bin/find")
-                    junk.arguments = [dir, "-name", ".DS_Store", "-type", "f", "-delete"]
-                    junk.standardOutput = FileHandle.nullDevice
-                    junk.standardError = FileHandle.nullDevice
-                    try? junk.run()
-                    junk.waitUntilExit()
+            for dir in dirs { RsyncJob.pruneEmpty(dir, removeSelf: !contentsOnly, dropJunk: dropDSStore) }
+            // Na serveri to isté jedným príkazom find; čo nie je priečinok alebo už neexistuje, find len preskočí.
+            let group = DispatchGroup()
+            for remote in remotes where !remote.path.isEmpty && remote.path != "/" {
+                let root = remote.path.hasPrefix("/") ? remote.path : "./" + remote.path
+                group.enter()
+                SSH.run(host: remote.host, command: "find \(SSH.quote(root)) -depth\(contentsOnly ? " -mindepth 1" : "") -type d -empty -delete 2>/dev/null") { _, _ in
+                    group.leave()
                 }
-                let p = Process()
-                p.executableURL = URL(fileURLWithPath: "/usr/bin/find")
-                var args = [dir, "-depth"]
-                if contentsOnly { args += ["-mindepth", "1"] }
-                args += ["-type", "d", "-empty", "-delete"]
-                p.arguments = args
-                p.standardOutput = FileHandle.nullDevice
-                p.standardError = FileHandle.nullDevice
-                try? p.run()
-                p.waitUntilExit()
             }
             DispatchQueue.main.async {
-                guard let self else { return }
-                for dir in dirs where FileManager.default.fileExists(atPath: dir) && !contentsOnly {
-                    self.log(L("Priečinok nie je prázdny, ostáva v zdroji: \(dir)\n"))
+                group.notify(queue: .main) {
+                    guard let self else { return }
+                    for dir in dirs where FileManager.default.fileExists(atPath: dir) && !contentsOnly {
+                        self.log(L("Priečinok nie je prázdny, ostáva v zdroji: \(dir)\n"))
+                    }
+                    self.phaseEnded(status: 0)
                 }
-                self.phaseEnded(status: 0)
             }
         }
     }

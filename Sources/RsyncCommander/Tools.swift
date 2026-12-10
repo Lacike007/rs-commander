@@ -80,7 +80,9 @@ final class MultiRenameController: NSObject, NSTableViewDataSource, NSTableViewD
     init(folder: String, names: [String], existing: [String]) {
         self.folder = folder
         self.names = names
-        others = Set(existing.map { $0.lowercased() }).subtracting(names.map { $0.lowercased() })
+        // Presné názvy: položka, ktorá sa od vybranej líši len veľkosťou písmen, je iná položka a nesmie sa prepísať.
+        let chosen = Set(names)
+        others = Set(existing.filter { !chosen.contains($0) }.map { $0.lowercased() })
         panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 520),
                          styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         super.init()
@@ -375,8 +377,9 @@ final class MultiRenameController: NSObject, NSTableViewDataSource, NSTableViewD
         let base = names.indices.map { aiNames[$0] ?? names[$0] }
         results = RenameRule.apply(base, mask: mask.stringValue, find: find.stringValue, replace: replace.stringValue,
                                    regex: regex.state == .on,
-                                   counterStart: Int(counterStart.stringValue.trimmingCharacters(in: .whitespaces)) ?? 1,
-                                   digits: Int(digits.stringValue.trimmingCharacters(in: .whitespaces)) ?? 1,
+                                   // V medziach ako v okne na Linuxe: obrovské číslo by pri sčítaní spadlo, milióny číslic by zabrali pamäť.
+                                   counterStart: min(1_000_000_000, max(-1_000_000_000, Int(counterStart.stringValue.trimmingCharacters(in: .whitespaces)) ?? 1)),
+                                   digits: min(12, max(1, Int(digits.stringValue.trimmingCharacters(in: .whitespaces)) ?? 1)),
                                    letterCase: letterCase.indexOfSelectedItem)
         var counts: [String: Int] = [:]
         results.forEach { counts[$0.lowercased(), default: 0] += 1 }
@@ -466,7 +469,8 @@ final class MultiRenameController: NSObject, NSTableViewDataSource, NSTableViewD
                 let attachments = AIAPI.attachments(paths, provider: provider)
                 DispatchQueue.main.async {
                     guard let self else { return }
-                    guard attachments.contains(where: \.sent) else { return run(next + 1) }
+                    // Zastavené počas čítania súborov: táto dávka sa už neodošle.
+                    guard !self.aiCancelled, attachments.contains(where: \.sent) else { return run(next + 1) }
                     self.aiTask = AIAPI.send(system: "You name files by their content for a file manager.",
                                              prompt: AIAPI.renamePrompt(names: batchNames, hint: hint),
                                              attachments: attachments, schema: AIAPI.renameSchema) { [weak self] result in
@@ -493,6 +497,9 @@ final class MultiRenameController: NSObject, NSTableViewDataSource, NSTableViewD
     @objc private func renameTapped() {
         let pairs = zip(names, results).filter { $0 != $1 }.map { (old: $0, new: $1) }
         guard !pairs.isEmpty else { return }
+        // Návrhy od AI sa už ďalej neposielajú ani nečakajú.
+        aiCancelled = true
+        aiTask?.cancel()
         // Keď nový názov jednej položky patrí inej (napr. výmena názvov), ide sa cez dočasné názvy.
         let olds = Set(pairs.map { $0.old.lowercased() })
         let viaTemp = pairs.contains { pair in olds.contains(pair.new.lowercased()) && pair.new.lowercased() != pair.old.lowercased() }
@@ -518,11 +525,17 @@ final class MultiRenameController: NSObject, NSTableViewDataSource, NSTableViewD
             // mv by existujúcu položku prepísal (aj skrytú, ktorá v zozname nie je) alebo by premenúvanú
             // presunul do priečinka s tým názvom – preto pred každým krokom kontrola. Zmena len veľkosti
             // písmen sa nekontroluje: na serveri, ktorý veľkosť písmen nerozlišuje, by „existovala“.
-            let command = steps.map { step -> String in
-                let from = SSH.quote(path(step.from)), to = SSH.quote(path(step.to))
-                let check = step.from.lowercased() == step.to.lowercased() ? "" : "if [ -e \(to) ] || [ -L \(to) ]; then exit 17; fi; "
-                return check + "mv -- \(from) \(to) || exit 1;"
+            // Keď krok cez dočasné názvy zlyhá, vrátia sa položky, ktoré ostali pod dočasným názvom, späť.
+            let undo = !viaTemp ? "" : pairs.enumerated().map { i, pair -> String in
+                let temp = SSH.quote(path(".rsc-rename-\(token)-\(i)")), old = SSH.quote(path(pair.old))
+                return "if [ -e \(temp) ] || [ -L \(temp) ]; then [ -e \(old) ] || [ -L \(old) ] || mv -- \(temp) \(old); fi;"
             }.joined(separator: " ")
+            let script = "undo() { \(undo.isEmpty ? ":;" : undo) }; " + steps.map { step -> String in
+                let from = SSH.quote(path(step.from)), to = SSH.quote(path(step.to))
+                let check = step.from.lowercased() == step.to.lowercased() ? "" : "if [ -e \(to) ] || [ -L \(to) ]; then undo; exit 17; fi; "
+                return check + "mv -- \(from) \(to) || { undo; exit 1; };"
+            }.joined(separator: " ")
+            let command = "sh -c " + SSH.quote(script)
             SSH.run(host: remote.host, command: command) { status, output in
                 finish(status == 0 ? nil : status == 17 ? L("Niektorý z nových názvov už v priečinku existuje.") : output)
             }
@@ -538,6 +551,15 @@ final class MultiRenameController: NSObject, NSTableViewDataSource, NSTableViewD
                 } catch {
                     failure = "\(step.from): \(error.localizedDescription)"
                     break
+                }
+            }
+            if failure != nil, viaTemp {
+                // Čo ostalo pod dočasným (skrytým) názvom, dostane späť pôvodný názov.
+                for (i, pair) in pairs.enumerated() {
+                    let temp = base.appendingPathComponent(".rsc-rename-\(token)-\(i)"), old = base.appendingPathComponent(pair.old)
+                    if (try? temp.checkResourceIsReachable()) == true || (try? FileManager.default.destinationOfSymbolicLink(atPath: temp.path)) != nil {
+                        try? FileManager.default.moveItem(at: temp, to: old)
+                    }
                 }
             }
             DispatchQueue.main.async { finish(failure) }
@@ -750,14 +772,16 @@ final class SearchController: NSObject, NSTableViewDataSource, NSTableViewDelega
             let pattern = query.contains("*") || query.contains("?") ? query : "*\(query)*"
             // Relatívna cesta (domovský priečinok) dostane „./“, aby ju find nikdy nevzal ako prepínač.
             let root = remote.path.isEmpty ? "." : (remote.path.hasPrefix("/") ? remote.path : "./" + remote.path)
-            var command = "find \(SSH.quote(root)) -mindepth 1"
+            // Hľadá sa z priečinka („find .“), aby sa pravidlo o skrytých položkách netýkalo cesty k nemu
+            // (priečinok pod „.config“ by inak nenašiel nič).
+            var command = "cd -- \(SSH.quote(root)) && find . -mindepth 1"
             if !showHidden { command += " -not -path '*/.*'" }
             command += " -iname \(SSH.quote(pattern))"
             // Obsah hľadá grep na serveri: -I preskočí binárne súbory, -F berie text doslova.
             if !content.isEmpty { command += " -type f -exec grep -IliF -e \(SSH.quote(content)) -- {} +" }
             command += " 2>/dev/null | head -n \(Self.limit)"
             SSH.run(host: remote.host, command: command) { _, output in
-                let prefix = root.hasSuffix("/") ? root : root + "/"
+                let prefix = "./"
                 let found = output.split(separator: "\n").map(String.init)
                     .filter { $0.hasPrefix(prefix) }
                     .map { String($0.dropFirst(prefix.count)) }

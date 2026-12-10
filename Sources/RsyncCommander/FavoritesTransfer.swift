@@ -179,7 +179,16 @@ enum FavoritesTransfer {
         // Export môže byť z iného počítača aj systému: priečinky a kľúče v tamojšom domovskom priečinku
         // sa prekladajú na ten tu.
         var item = original
-        if !RsyncCommand.isRemote(item.path) { item.path = localHomePath(item.path) }
+        // Cesta z Windowsu („C:\Users\meno\Desktop“) má dvojbodku pred lomkou, takže by inde vyzerala ako
+        // server „C“. Preto sa najprv preloží; čo na tomto systéme nemá obdobu (iný disk, sieťová cesta), sa nepridá.
+        let windowsLocal = item.path.hasPrefix("\\\\")
+            || item.path.range(of: #"^[A-Za-z]:\\"#, options: .regularExpression) != nil
+            || localHomePath(item.path) != item.path && Platform.looksLikeWindowsLocal(item.path)
+        if windowsLocal && !Platform.isWindows {
+            let translated = localHomePath(item.path)
+            guard translated != item.path else { return nil }
+            item.path = translated
+        } else if !RsyncCommand.isRemote(item.path) { item.path = localHomePath(item.path) }
         item.key = item.key.map { localHomePath($0) }
         func plain(_ text: String?, limit: Int) -> String? {
             guard let text, !text.isEmpty, text.count <= limit,

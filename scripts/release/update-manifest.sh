@@ -5,7 +5,7 @@
 #   → rsync-commander-update.json a rsync-commander-update.json.sig (Ed25519, base64)
 # Appka manifest stiahne z posledného vydania, overí podpis verejným kľúčom, ktorý nesie v sebe, a inštalátor
 # nainštaluje len vtedy, keď jeho SHA-256 sedí s manifestom. Súkromný kľúč je len u vydavateľa:
-# ~/.config/rsync-commander-release/update-signing/private.pem (záloha na mini). Bez neho nové vydanie
+# ~/.config/rsync-commander-release/update-signing/private.pem (a zaheslovaná záloha). Bez neho nové vydanie
 # aktualizáciu jedným klikom neponúkne – len stránku vydania. Kľúč je zaheslovaný (protect-key.sh):
 # openssl sa na heslo spýta pri podpise, preto sa skript spúšťa v Termináli.
 set -eu

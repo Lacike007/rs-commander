@@ -271,7 +271,7 @@ Dobré vedieť:
   znova.
 - **Kľúče z PuTTY (.ppk)** ssh v macOS nevie čítať. Preveďte ich:
   `brew install putty` a `puttygen kluc.ppk -O private-openssh -o ~/.ssh/kluc`.
-- **Prenos z FileZilly:** v dialógu na pripojenie kliknite **Importovať z FileZilly…**. Miesta
+- **Import z FileZilly:** v dialógu na pripojenie kliknite **Importovať z FileZilly…**. Miesta
   typu SFTP sa pridajú do obľúbených aj s portom, používateľom, kľúčovým súborom a priečinkom,
   voliteľne aj s heslami (do Kľúčenky). Miesta typu FTP sa preskočia. Vo FileZille sa nič
   nezmení.
@@ -534,7 +534,7 @@ zmení naraz všetkým označeným položkám:
 
 **Nástroje → Čo zaberá miesto…** (`⌥⌘U`, na Linuxe a Windowse `Ctrl+Alt+U`, alebo pravý klik v paneli)
 ukáže položky priečinka panela od najväčšej, s veľkosťou a podielom. Funguje aj na serveri (cez SSH, ako
-`du`). Dvojklik na priečinok ide dovnútra, **Hore** späť, **Ukázať v paneli** prejde v paneli na označenú
+`du`). Dvojklik na priečinok ide dovnútra, **O úroveň vyššie** späť, **Ukázať v paneli** prejde v paneli na označenú
 položku. Na tomto počítači sa dajú položky rovno **presunúť do koša** (najprv sa opýta). Počíta sa miesto
 na disku a len na tom istom disku – pripojené disky vnútri priečinka sa nezarátajú.
 
@@ -581,7 +581,8 @@ okno služby v prehliadači a o odoslaní rozhodnete vy. Sama nikam nič neposie
    (`⌘V` / `Ctrl+V`) alebo ich tam pretiahnite z panela. Krátke textové súbory (spolu do 6 000 znakov)
    môžu ísť rovno do otázky.
 
-Gemini otázku z odkazu prevziať nevie, preto ju appka dá do schránky a súbory treba pretiahnuť.
+Gemini dostane otázku tiež v odkaze; keďže ho Google oficiálne nepopisuje, keď sú v otázke aj súbory, je celá
+otázka pre istotu aj v schránke – ak by ju Gemini nevložil, stačí `⌘V` / `Ctrl+V`.
 Na Macu (a na Windowse) sa Claude môže otvoriť v appke Claude namiesto prehliadača.
 
 **AI agent** (Claude Code, Gemini CLI alebo Codex) pracuje priamo so súbormi v priečinku – vie ich
@@ -590,7 +591,10 @@ agenta v tomto priečinku** ho spustí v Termináli v priečinku panela. Treba h
 napr. [Claude Code](https://code.claude.com/docs/en/quickstart).
 
 Všetko sa nastavuje v **Nastavenia → AI**: predvolená služba, vlastná adresa (napr. firemný ChatGPT),
-ktorý agent sa má spúšťať (karta ukáže, či je nainštalovaný, a dá odkaz na návod) a či sa má AI
+ktorý agent sa má spúšťať (karta ukáže, či je nainštalovaný, a dá odkaz na návod), v ktorom
+**termináli** sa otvorí – na Macu Terminál, iTerm, Ghostty, WezTerm, kitty alebo Alacritty, na Linuxe
+Konsole, GNOME Terminal, Ghostty, kitty a ďalšie, na Windowse Windows Terminal, PowerShell alebo cmd;
+ten istý terminál sa použije aj pre Otvoriť Terminál v tomto priečinku – a či sa má AI
 zobrazovať v menu po pravom kliku. Čo do AI vložíte, spracuje daná služba podľa svojich podmienok –
 citlivé a firemné súbory posielajte len tam, kde to smiete.
 

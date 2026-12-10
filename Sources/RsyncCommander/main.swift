@@ -370,7 +370,14 @@ if CommandLine.arguments.contains("--tools-selftest") {
            AI.url(.gemini, prompt: "x", desktopApp: false)?.absoluteString ?? "-",
            AI.url(.claude, prompt: String(repeating: "č", count: AI.promptLimit + 1), desktopApp: false)?.absoluteString ?? "pridlhé"],
           ["https://claude.ai/new?q=Zhr%C5%88%20%26%20prelo%C5%BE%3F", "claude://claude.ai/new?q=a",
-           "https://chatgpt.com/?prompt=x%20y", "https://gemini.google.com/app", "pridlhé"], "AI: odkazy s otázkou")
+           "https://chatgpt.com/?prompt=x%20y", "https://gemini.google.com/app?q=x", "pridlhé"], "AI: odkazy s otázkou")
+    #if canImport(AppKit)
+    check([TerminalApp.ghostty.arguments(folder: "/a b", script: "/t/s.command"), TerminalApp.wezterm.arguments(folder: "/a", script: nil),
+           TerminalApp.kitty.arguments(folder: "/a", script: "/s"), TerminalApp.alacritty.arguments(folder: "/a", script: "/s")]
+            .map { $0.joined(separator: "|") },
+          ["--working-directory=/a b|-e|/bin/zsh|/t/s.command", "start|--cwd|/a",
+           "--directory|/a|/bin/zsh|/s", "--working-directory|/a|-e|/bin/zsh|/s"], "terminál: argumenty")
+    #endif
     let textFile = FileManager.default.temporaryDirectory.appendingPathComponent("rsc-selftest-\(Platform.pid)-ai.txt")
     try? Data("obsah súboru".utf8).write(to: textFile)
     let binFile = textFile.appendingPathExtension("bin")
@@ -1033,17 +1040,31 @@ if let flag = CommandLine.arguments.firstIndex(of: "--exclude-patterns") {
     exit(0)
 }
 
-// Test kontroly pred prepísaním: --overwrite-check <cieľ> <zdroj>...
+// Kontrola pred prepísaním (okno na Linuxe a Windowse): --overwrite-check [voľby prenosu] <cieľ> <zdroj>...
+// Voľby musia byť tie isté ako pri prenose (--contents, --excludes …) – inak by kontrola porovnávala iné
+// cesty než prenos a ten by prepisoval bez opýtania.
 if let flag = CommandLine.arguments.firstIndex(of: "--overwrite-check"), flag + 2 < CommandLine.arguments.count {
     var options = JobOptions()
-    options.destination = CommandLine.arguments[flag + 1]
-    options.sources = Array(CommandLine.arguments[(flag + 2)...])
+    var rest = Array(CommandLine.arguments[(flag + 1)...])
+    // Prepínače s voľným textom idú prvé: ich hodnota môže vyzerať ako iný prepínač.
+    if let i = rest.firstIndex(of: "--excludes"), i + 1 < rest.count { options.excludes = rest[i + 1]; rest.removeSubrange(i...(i + 1)) }
+    if let i = rest.firstIndex(of: "--extra-args"), i + 1 < rest.count { options.extraArgs = rest[i + 1]; rest.removeSubrange(i...(i + 1)) }
+    if let i = rest.firstIndex(of: "--files-from"), i + 1 < rest.count { options.filesFromPath = rest[i + 1]; rest.removeSubrange(i...(i + 1)) }
+    if let i = rest.firstIndex(of: "--contents") { options.contentsOnly = true; rest.remove(at: i) }
+    if let i = rest.firstIndex(of: "--no-archive") { options.archive = false; rest.remove(at: i) }
+    if let i = rest.firstIndex(of: "--checksum-compare") { options.checksumCompare = true; rest.remove(at: i) }
+    if let i = rest.firstIndex(of: "--keep-ds-store") { options.excludeDSStore = false; rest.remove(at: i) }
+    guard rest.count >= 2 else { print("chyba"); exit(1) }
+    options.destination = rest[0]
+    options.sources = Array(rest[1...])
     OverwriteCheck.run(options) { result in
         guard let result else { print("chyba"); exit(1) }
         print("new=\(result.newFiles) conflicts=\(result.conflicts.count)")
         OverwriteCheck.details(result, options: options) { target, source in
             for (index, conflict) in result.conflicts.enumerated() {
-                print(" ", conflict.path, "|", conflict.reason, "|", target[index]?.text ?? "?", "->", source[index]?.text ?? "?")
+                // Podrobnosti sú len k prvým `OverwriteCheck.listed` súborom.
+                print(" ", conflict.path, "|", conflict.reason, "|", (index < target.count ? target[index]?.text : nil) ?? "?",
+                      "->", (index < source.count ? source[index]?.text : nil) ?? "?")
             }
             exit(0)
         }
@@ -1090,6 +1111,13 @@ if let flag = CommandLine.arguments.firstIndex(of: "--compare"), flag + 2 < Comm
 //   RsyncCommander --headless <copy|move|mirror|verify> <cieľ> <zdroj>... [--bw MB] [--no-verify] [--dry-run] [--contents]
 //       [--no-archive] [--no-partial] [--compress] [--checksum-compare] [--keep-ds-store] [--excludes vzory] [--extra-args parametre]
 if let flag = CommandLine.arguments.firstIndex(of: "--headless") {
+    // Hneď na začiatku: signál od okna (pozastavenie, zrušenie), ktorý príde skôr, než sa nižšie nastaví
+    // jeho spracovanie, nesmie jadro ukončiť.
+    #if !os(Windows)
+    signal(SIGTERM, SIG_IGN)
+    signal(SIGINT, SIG_IGN)
+    signal(SIGUSR1, SIG_IGN)
+    #endif
     var rest = Array(CommandLine.arguments[(flag + 1)...])
     var options = JobOptions()
     // Prepínače s voľným textom idú prvé: ich hodnota môže vyzerať ako iný prepínač.

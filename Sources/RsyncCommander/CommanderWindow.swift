@@ -351,7 +351,12 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
             let parent = (first as NSString).deletingLastPathComponent
             let names = Set(sources.filter { ($0 as NSString).deletingLastPathComponent == parent }
                 .map { ($0 as NSString).lastPathComponent })
-            left.showHidden = left.showHidden || names.contains { $0.hasPrefix(".") }
+            if names.contains(where: { $0.hasPrefix(".") }), hiddenToggle.state != .on {
+                // Skrytá položka má byť vidno: prepne sa prepínač aj oba panely (nastavenie sa neukladá).
+                hiddenToggle.state = .on
+                left.showHidden = true
+                right.showHidden = true
+            }
             left.navigate(to: parent, select: names)
             setActive(left: true)
         } else {
@@ -863,6 +868,10 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
             warn(L("Nie sú označené žiadne súbory"), L("Označte súbory, ktorým chcete spočítať kontrolný súčet, alebo súbor so súčtami (napr. SHA256SUMS)."))
             return
         }
+        if pane.isRemote, RemoteLocation(pane.path) == nil {
+            warn(L("Na tomto serveri sa súčty počítať nedajú"), L("Server je pripojený priamo cez rsync, bez ssh, takže na ňom nejde spustiť príkaz."))
+            return
+        }
         if pane.isRemote, chosen.allSatisfy(\.isDirectory) {
             warn(L("Na serveri sa počítajú len súbory"), L("Označte súbory – priečinky na serveri sa neprechádzajú."))
             return
@@ -997,10 +1006,10 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
     private func openTerminalHere() {
         if refusesArchive(active) { return }
         let pane = active
-        let terminal = URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app")
+        let terminal = TerminalApp.chosen
         guard pane.isRemote else {
-            NSWorkspace.shared.open([URL(fileURLWithPath: pane.path, isDirectory: true)], withApplicationAt: terminal,
-                                    configuration: NSWorkspace.OpenConfiguration())
+            do { try terminal.open(folder: pane.path, script: nil) }
+            catch { warn(L("Terminál sa nepodarilo otvoriť"), error.localizedDescription) }
             return
         }
         guard let remote = RemoteLocation(pane.path), RsyncCommand.isSafeExternalPath(remote.full) else {
@@ -1017,7 +1026,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         do {
             try script.write(to: url, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
-            NSWorkspace.shared.open([url], withApplicationAt: terminal, configuration: NSWorkspace.OpenConfiguration())
+            try terminal.open(folder: NSHomeDirectory(), script: url)
         } catch {
             warn(L("Terminál sa nepodarilo otvoriť"), error.localizedDescription)
         }
@@ -1492,7 +1501,8 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
                 }
                 let label = name.stringValue.trimmingCharacters(in: .whitespaces)
                 var names = Preferences.favoriteNames
-                names[location] = label.isEmpty ? nil : label
+                // Prázdne pole nechá názov, ktorý už obľúbená položka má.
+                if !label.isEmpty { names[location] = label }
                 Preferences.favoriteNames = names
                 pane.navigate(to: location)
                 pane.focus()
@@ -1587,12 +1597,12 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
 
     private func importFromFileZilla() {
         let ask = NSAlert()
-        ask.messageText = L("Preniesť miesta z FileZilly?")
+        ask.messageText = L("Importovať miesta z FileZilly?")
         ask.informativeText = L("Miesta typu SFTP sa pridajú do obľúbených aj s portom, používateľom, kľúčovým súborom a priečinkom. Miesta typu FTP rsync nepodporuje, tie sa preskočia. Vo FileZille sa nič nezmení.")
-        let passwords = NSButton(checkboxWithTitle: L("Preniesť aj uložené heslá do Kľúčenky macOS"), target: nil, action: nil)
+        let passwords = NSButton(checkboxWithTitle: L("Importovať aj uložené heslá do Kľúčenky macOS"), target: nil, action: nil)
         passwords.state = .on
         ask.accessoryView = passwords
-        ask.addButton(withTitle: L("Preniesť"))
+        ask.addButton(withTitle: L("Importovať"))
         ask.addButton(withTitle: L("Zrušiť"))
         ask.beginKeyedSheet(for: window) { [weak self] response in
             guard let self, response == .alertFirstButtonReturn else { return }
@@ -1612,7 +1622,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
             }
             lines += outcome.warnings
             DispatchQueue.main.async {
-                self.warn(L("Prenos z FileZilly dokončený"),
+                self.warn(L("Import z FileZilly dokončený"),
                           lines.isEmpty ? L("Vo FileZille sa nenašli žiadne miesta.") : lines.joined(separator: "\n\n"))
             }
         }

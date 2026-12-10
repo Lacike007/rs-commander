@@ -3,3 +3,4 @@
 "NSDownloadsFolderUsageDescription" = "Rsync Commander kopiuje wybrane przez Ciebie pliki.";
 "NSRemovableVolumesUsageDescription" = "Rsync Commander kopiuje pliki na wybrane dyski zewnętrzne.";
 "NSNetworkVolumesUsageDescription" = "Rsync Commander kopiuje pliki na wybrane woluminy sieciowe.";
+"NSLocalNetworkUsageDescription" = "Rsync Commander wyszukuje w sieci komputery z SSH lub udostępnianiem plików, aby można było wybrać jeden podczas łączenia.";

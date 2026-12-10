@@ -160,7 +160,7 @@ cat > "$BIN" <<LAUNCHER
 RSYNCCOMMANDER_ENGINE="$LIB/rsynccommander" exec "$PYTHON" "$LIB/rsync_commander.py" "\$@"
 LAUNCHER
 chmod 755 "$BIN"
-sed "s|^Exec=.*|Exec=$BIN|" "$HERE/rsync-commander.desktop" > "$DESKTOP"
+sed "s|^Exec=.*|Exec=\"$BIN\"|" "$HERE/rsync-commander.desktop" > "$DESKTOP"
 command -v update-desktop-database > /dev/null && update-desktop-database -q "$HOME/.local/share/applications" || true
 command -v gtk-update-icon-cache > /dev/null && gtk-update-icon-cache -q -t "$HOME/.local/share/icons/hicolor" 2> /dev/null || true
 echo "Nainštalované / Installed: $BIN (v menu aplikácií ako Rsync Commander)"

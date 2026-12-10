@@ -403,7 +403,8 @@ enum ArchiveReader {
             queue.async {
                 let failure = unpack(archive, items: items, handler: tree.handler, to: destination)
                 let results = located.map { destination.appendingPathComponent($0.inner).path }
-                let missing = results.first { !FileManager.default.fileExists(atPath: $0) }
+                // attributesOfItem odkaz nenasleduje: správne rozbalený odkaz, ktorého cieľ tu nie je, nechýba.
+                let missing = results.first { (try? FileManager.default.attributesOfItem(atPath: $0)) == nil }
                 DispatchQueue.main.async {
                     if failure == nil, missing == nil {
                         completion(results, nil)

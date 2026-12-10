@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 import fnmatch
 import hashlib
+import http.client
 import math
 import html
 import json
@@ -57,6 +58,41 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QBoxLayout, QChe
 
 VERSION = "2.7.6"
 ON_WINDOWS = sys.platform == "win32"
+
+
+def plain(text: str) -> str:
+    """Text, ktorý Qt nikdy nevezme ako HTML (názvy súborov, hlásenia servera, text zo siete): za „<“ ide neviditeľná
+    medzera nulovej šírky. Qt inak v bublinách a oknách so správou samo rozpozná značky a načítalo by napr. obrázok
+    zo sieťovej cesty."""
+    return str(text).replace("<", "<\u200b").replace("&lt;", "&\u200blt;")
+
+
+_QtLabel, _QtMessageBox = QLabel, QMessageBox
+
+
+class QLabel(_QtLabel):  # noqa: F811 – zámerne nahrádza triedu z Qt v celom súbore
+    """Popis, ktorý text berie doslova. Kde má byť odkaz či tučné písmo, nastaví sa RichText výslovne."""
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.setTextFormat(Qt.TextFormat.PlainText)
+
+
+class QMessageBox(_QtMessageBox):  # noqa: F811 – zámerne nahrádza triedu z Qt v celom súbore
+    """Okno so správou, ktoré text aj doplňujúci text berie doslova."""
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.setTextFormat(Qt.TextFormat.PlainText)
+
+    def setInformativeText(self, text: str) -> None:
+        super().setInformativeText(text if self.textFormat() == Qt.TextFormat.RichText else plain(text))
+
+    # Hotové okná (warning, question…) si formát nastaviť nedajú: text sa im zneškodní vopred.
+    warning = staticmethod(lambda parent, title, text="", *a, **k: _QtMessageBox.warning(parent, title, plain(text), *a, **k))
+    information = staticmethod(lambda parent, title, text="", *a, **k: _QtMessageBox.information(parent, title, plain(text), *a, **k))
+    question = staticmethod(lambda parent, title, text="", *a, **k: _QtMessageBox.question(parent, title, plain(text), *a, **k))
+    critical = staticmethod(lambda parent, title, text="", *a, **k: _QtMessageBox.critical(parent, title, plain(text), *a, **k))
 
 
 def data_dir() -> Path:
@@ -189,8 +225,8 @@ EN = {
         "SSH / SFTP: browsing and transfers over rsync. Use the same details as for SFTP; the server must have rsync installed.",
     "nepovinné": "optional",
     "Limit rýchlosti": "Speed Limit", "Bez limitu": "No Limit", "Otvoriť okno s panelmi…": "Open Commander Window…",
-    "Žiadne úlohy": "No transfers", "Zobrazovať ikonu v paneli úloh": "Show the icon in the system tray",
-    "Zapnuté: po zatvorení okna ostane appka v paneli úloh, kde vidno aj priebeh prenosov. Vypnuté: zatvorením okna sa appka ukončí.":
+    "Žiadne úlohy": "No transfers", "Zobrazovať ikonu v oznamovacej oblasti": "Show the icon in the system tray",
+    "Zapnuté: po zatvorení okna ostane appka v oznamovacej oblasti, kde vidno aj priebeh prenosov. Vypnuté: zatvorením okna sa appka ukončí.":
         "On: after closing the window the app stays in the system tray, which also shows transfer progress. Off: closing the window quits the app.",
     "Červená": "Red", "Oranžová": "Orange", "Žltá": "Yellow", "Zelená": "Green", "Modrá": "Blue", "Fialová": "Purple",
     "Sivá": "Gray", "Bez farby": "No Color", "Farba:": "Color:", "Ikona:": "Icon:", "pôvodná": "default",
@@ -274,15 +310,15 @@ EN = {
     "Máte verziu %s. Appka nič nesťahuje sama – otvorí stránku vydania v prehliadači.":
         "You have version %s. The app downloads nothing itself – it opens the release page in the browser.",
     "Otvoriť stránku vydania": "Open Release Page", "Neskôr": "Later", "Preskočiť túto verziu": "Skip This Version",
-    "Preniesť miesta z FileZilly?": "Import sites from FileZilla?",
+    "Importovať miesta z FileZilly?": "Import sites from FileZilla?",
     "Miesta typu SFTP sa pridajú do obľúbených aj s portom, používateľom, kľúčovým súborom a priečinkom. Miesta typu FTP rsync nepodporuje, tie sa preskočia. Vo FileZille sa nič nezmení.":
         "SFTP sites are added to Favorites together with their port, user, key file and folder. rsync does not support FTP sites, so those are skipped. Nothing changes in FileZilla.",
-    "Preniesť aj uložené heslá do peňaženky systému": "Also import stored passwords into the system wallet",
-    "Preniesť": "Import", "Pridané do obľúbených (%d): ": "Added to Favorites (%d): ",
+    "Importovať aj uložené heslá do peňaženky systému": "Also import stored passwords into the system wallet",
+    "Importovať": "Import", "Pridané do obľúbených (%d): ": "Added to Favorites (%d): ",
     "Už v obľúbených, nastavenia aktualizované (%d): ": "Already in Favorites, settings updated (%d): ",
     "Heslá uložené do peňaženky: %d": "Passwords stored in the wallet: %d", "Preskočené (%d): ": "Skipped (%d): ",
     "Vo FileZille sa nenašli žiadne miesta.": "No sites were found in FileZilla.",
-    "Prenos z FileZilly dokončený": "FileZilla import finished", "Importovať z FileZilly…": "Import from FileZilla…",
+    "Import z FileZilly dokončený": "FileZilla import finished", "Importovať z FileZilly…": "Import from FileZilla…",
     "%s – rsync vie len SSH/SFTP": "%s – rsync only works over SSH/SFTP",
     "neplatný názov servera alebo používateľa": "invalid server or user name",
     "%s: kľúčový súbor sa nenašiel (%s)": "%s: key file not found (%s)",
@@ -500,7 +536,7 @@ EN = {
     "Pridané: %d, už ste mali: %d, preskočené: %d": "Added: %d, already present: %d, skipped: %d",
     "Heslá k serverom zo súboru sa na Linuxe neukladajú – ssh sa na ne opýta.":
         "Server passwords from the file are not stored on Linux – ssh will ask for them.",
-    "Odobrať": "Remove", "Hore": "Up", "Dole": "Down", "Zavrieť": "Close",
+    "Odobrať": "Remove", "Zavrieť": "Close",
     "Pomoc": "Help", "O úroveň vyššie": "Up One Level", "Obnoviť": "Refresh", "Vymeniť panely": "Swap panes",
     "Rýchle akcie": "Quick Actions", "Cloudové úložiská": "Cloud Storage", "Odoslať na server": "Send to Server", "Pripájam sa k %s…": "Connecting to %s…", "Konvertovať obrázky (%d)…": "Convert Images (%d)…",
     "Zbaliť do %s": "Compress to %s", "Zbaliť do %s (%d)": "Compress to %s (%d)", "Archív": "Archive",
@@ -940,6 +976,36 @@ EN = {
     "odkaz na iný súbor": "a link to another file",
     "Odoslať obsah %s položiek do %s?": "Send the content of %s items to %s?",
     "AI prečíta textové súbory (do 200 kB), obrázky (zmenšené) a PDF a navrhne názvy. Priečinky, odkazy a iné súbory sa neodošlú. Nič sa nepremenuje, kým to nepotvrdíte.": "The AI reads text files (up to 200 kB), images (scaled down) and PDFs and suggests names. Folders, links and other files are not sent. Nothing is renamed until you confirm.",
+    "AI agent sa spúšťa v priečinku na tomto počítači": "The AI Agent Runs in a Folder on This Computer",
+    "AI funguje so súbormi na tomto počítači": "AI Works with Files on This Computer",
+    "AI s kľúčom": "AI with Key",
+    "Ak sa súbor dostane do cudzích rúk, také heslo sa dá uhádnuť skúšaním. Bezpečnejšie je aspoň 12 znakov s malými aj veľkými písmenami, číslicami a inými znakmi, alebo niekoľko náhodných slov za sebou.": "If the file gets into the wrong hands, such a password can be guessed by trying. Safer is at least 12 characters with lower and upper case letters, digits and other characters, or several random words in a row.",
+    "Heslo je slabé": "The password is weak",
+    "Je to program alebo skript. Ak mu dôverujete, najprv ho z archívu skopírujte do priečinka.": "It is a program or a script. If you trust it, copy it out of the archive into a folder first.",
+    "Na serveri ho spustíte sami v Termináli (Nástroje → Otvoriť Terminál v tomto priečinku), ak je tam nainštalovaný.": "On a server start it yourself in Terminal (Tools → Open Terminal in This Folder) if it is installed there.",
+    "Na serveri je to odkaz alebo zvláštny súbor, nie obyčajný súbor.": "On the server this is a link or a special file, not a regular file.",
+    "Na tomto serveri sa súčty počítať nedajú": "Checksums cannot be computed on this server",
+    "Nenašiel sa textový editor. Vyberte ho v Nastaveniach: %s": "No text editor was found. Choose one in Settings: %s",
+    "Niektorý z nových názvov už v priečinku existuje.": "One of the new names already exists in the folder.",
+    "Odstrániť a spustiť novú": "Remove and Start the New One",
+    "Označte súbory, s ktorými má AI pracovať. Priečinky sa do AI vložiť nedajú – na prácu s celým priečinkom je AI agent (Nástroje → Otvoriť AI agenta v tomto priečinku).": "Select the files the AI should work with. Folders cannot be put into an AI – for a whole folder use the AI agent (Tools → Open AI Agent in This Folder).",
+    "Použiť aj tak": "Use Anyway",
+    "Presunúť %d položiek do koša?": "Move %d items to the Trash?",
+    "Príkazový riadok (cmd)": "Command Prompt (cmd)",
+    "Rozpoznať text (%d)": "Recognize Text (%d)",
+    "Server je pripojený priamo cez rsync, bez ssh, takže na ňom nejde spustiť príkaz.": "The server is connected directly over rsync, without ssh, so no command can run on it.",
+    "Server neodpovedal včas.": "The server did not answer in time.",
+    "Spustená je staršia ručná inštalácia (verzia %s)": "An older manual installation is running (version %s)",
+    "Súbor sa nepodarilo otvoriť": "The file could not be opened",
+    "Teraz nie": "Not Now",
+    "Terminál:": "Terminal:",
+    "V editore je otvorený súbor zo servera, okno sa preto teraz nepostaví nanovo.": "A file from a server is open in the editor, so the window is not rebuilt now.",
+    "V ňom sa otvorí AI agent aj „Otvoriť Terminál v tomto priečinku“.": "The AI agent and “Open Terminal in This Folder” open in it.",
+    "Z balíka (apt) je nainštalovaná verzia %s, menu aplikácií však spúšťa ručnú kópiu z ~/.local, ktorú apt neaktualizuje. Odstrániť ručnú kópiu a spustiť verziu z balíka? Nastavenia a obľúbené ostanú.": "Version %s is installed from the package (apt), but the application menu starts a manual copy from ~/.local that apt does not update. Remove the manual copy and start the packaged version? Settings and favorites stay.",
+    "Zmeniť heslo": "Change Password",
+    "znak, ktorý Windows v názve nedovolí": "a character Windows does not allow in names",
+    "Prenos zlyhal": "Transfer Failed",
+    "„%s“ sa z archívu nespúšťa": "“%s” is not run from an archive",
 }
 
 
@@ -1145,6 +1211,11 @@ def clean_stale_scripts() -> None:
                 os.unlink(entry.path)
             elif entry.name.startswith(SelfUpdate.PREFIX) and entry.is_dir() and entry.stat().st_mtime < limit:
                 # Stiahnutý inštalátor z minulej aktualizácie (inštalátor sám seba zmazať nemôže).
+                shutil.rmtree(entry.path, ignore_errors=True)
+            elif entry.name.startswith("rsc-archive-") and entry.is_dir(follow_symlinks=False) \
+                    and entry.stat(follow_symlinks=False).st_mtime < limit \
+                    and (ON_WINDOWS or entry.stat(follow_symlinks=False).st_uid == os.getuid()):
+                # Súbory, ktoré jadro rozbalilo z archívu na otvorenie či kopírovanie (jadro po sebe neupratuje).
                 shutil.rmtree(entry.path, ignore_errors=True)
     except OSError:
         pass
@@ -1856,9 +1927,13 @@ def images_to_pdf(images: list, target: str) -> None:
             painter = QPainter(writer)
         else:
             writer.newPage()
+        if not painter.isActive():
+            raise RuntimeError(T("Súbor sa nepodarilo uložiť do „%s“.") % os.path.dirname(target))
         painter.drawImage(QRectF(0, 0, image.width(), image.height()), image)
     if painter is not None:
         painter.end()
+        if not os.path.exists(target) or not os.path.getsize(target):
+            raise RuntimeError(T("Súbor sa nepodarilo uložiť do „%s“.") % os.path.dirname(target))
 
 
 def convert_images(paths: list[str], key: str, quality: int, max_side: int) -> list[str]:
@@ -2032,11 +2107,25 @@ def ocr_pdf_pages(path: str, folder: str) -> list[tuple[str | None, str | None]]
         raise RuntimeError(T("Na čítanie PDF treba poppler-utils: sudo apt install poppler-utils"))
     text = subprocess.run(["pdftotext", "-layout", "--", path, "-"], capture_output=True, timeout=300).stdout.decode("utf-8", "replace") \
         if shutil.which("pdftotext") else ""
-    if len(text.strip()) > 20:
-        return [(text, None)]
-    subprocess.run(["pdftoppm", "-r", "200", "-png", "--", path, os.path.join(folder, "page")], capture_output=True, timeout=600, check=False)
-    return [(None, os.path.join(folder, name)) for name in sorted(os.listdir(folder), key=lambda n: (len(n), n))
-            if name.startswith("page") and name.endswith(".png")]
+    # Po stranách (pdftotext ich delí znakom \f), ako na macOS a Windowse: v zmiešanom PDF sa naskenované
+    # strany rozpoznajú a strany s textom sa len prevezmú.
+    texts = text.split("\f")
+    if texts and not texts[-1].strip():
+        texts.pop()
+    if texts and all(len(t.strip()) > 20 for t in texts):
+        return [(t, None) for t in texts]
+    done = subprocess.run(["pdftoppm", "-r", "200", "-png", "--", path, os.path.join(folder, "page")], capture_output=True, timeout=600, check=False)
+    rendered = {int(m.group(1)): os.path.join(folder, name) for name in os.listdir(folder) if (m := re.fullmatch(r"page-0*(\d+)\.png", name))}
+    if done.returncode != 0 and not rendered:
+        raise RuntimeError(T("„%s“ sa nedá otvoriť.") % os.path.basename(path))
+    pages: list[tuple[str | None, str | None]] = []
+    for number in range(1, max(len(texts), max(rendered, default=0)) + 1):
+        page_text = texts[number - 1] if number <= len(texts) else ""
+        if len(page_text.strip()) > 20 or number not in rendered:
+            pages.append((page_text, None))
+        else:
+            pages.append((None, rendered[number]))
+    return pages
 
 
 def recognize_text(paths: list[str]) -> list[str]:
@@ -2073,18 +2162,23 @@ def rotate_images(paths: list[str], degrees: int) -> list[str]:
         ext = os.path.splitext(path)[1][1:].lower()
         key = {"jpg": "jpeg", "jpeg": "jpeg", "jpe": "jpeg", "png": "png", "heic": "heic", "heif": "heic",
                "tif": "tiff", "tiff": "tiff"}.get(ext)
-        if key:
-            # Zápis cez dočasný súbor, aby pri chybe ostal originál celý.
-            temp = path + ".rsc-tmp"
-            try:
+        # Zápis do vlastného dočasného priečinka vedľa súboru a až potom výmena: pri chybe (aj pri formáte, ktorý
+        # sa nedá zapísať) ostane originál celý a podstrčený súbor či odkaz s predvídateľným menom nič nezmení.
+        real = os.path.realpath(path)
+        work = tempfile.mkdtemp(prefix=".rsc-rotate-", dir=os.path.dirname(real))
+        temp = os.path.join(work, "image." + (ext or "png"))
+        try:
+            if key:
                 write_image(image, temp, key, 95)
-            except RuntimeError:
-                if os.path.exists(temp):
-                    os.remove(temp)
-                raise
-            os.replace(temp, path)
-        elif not image.save(path):
-            raise RuntimeError(T("„%s“ sa nepodarilo previesť.") % os.path.basename(path))
+            elif not image.save(temp) or not os.path.getsize(temp):
+                raise RuntimeError(T("„%s“ sa nepodarilo previesť.") % os.path.basename(path))
+            try:
+                shutil.copymode(real, temp)
+            except OSError:
+                pass
+            os.replace(temp, real)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
     return paths
 
 
@@ -2230,12 +2324,12 @@ def make_pdf(paths: list[str]) -> str:
             # Výsledok sa skladá pod pôvodným menom (prvého súboru), dočasné PDF len vstupujú.
             merged = make_pdf(converted)
             if merged != target:
-                os.replace(merged, target)
+                shutil.move(merged, target)  # nie os.replace: cieľ môže byť na inom disku než pracovný priečinok
             return target
         finally:
             shutil.rmtree(folder, ignore_errors=True)
     if not any(is_pdf(p) for p in paths):
-        images_to_pdf([read_image(p) for p in paths], target)
+        images_to_pdf((read_image(p) for p in paths), target)  # po jednom: sto fotiek naraz by zabralo gigabajty
         return target
     tool = shutil.which("pdfunite") or shutil.which("qpdf")
     if not tool and not pdf_library():
@@ -3142,7 +3236,8 @@ PATHS_MIME = "application/x-rsynccommander-paths"
 def dragged_paths(mime: QMimeData) -> list[str]:
     if mime.hasFormat(PATHS_MIME):
         return [line for line in bytes(mime.data(PATHS_MIME)).decode("utf-8", "replace").split("\n") if line]
-    return [url.toLocalFile() for url in mime.urls() if url.isLocalFile()]
+    # Cesty v tvare systému („C:\\a“, nie „C:/a“), aby sa dali porovnávať s cestami panelov.
+    return [os.path.normpath(url.toLocalFile()) for url in mime.urls() if url.isLocalFile()]
 
 @dataclass
 class Entry:
@@ -3293,7 +3388,7 @@ class FileModel(QAbstractTableModel):
         elif role == Qt.ItemDataRole.TextAlignmentRole and column == 1:
             return int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         elif role == Qt.ItemDataRole.ToolTipRole and column == 0 and not entry.is_parent:
-            return entry.path
+            return plain(entry.path)
         elif role == Qt.ItemDataRole.ForegroundRole and self.theme:
             if column == 0:
                 return QColor("#" + self.theme["folder" if entry.is_dir or entry.is_parent else "text"])
@@ -3304,8 +3399,15 @@ class FileModel(QAbstractTableModel):
 
     def sort(self, column, order=Qt.SortOrder.AscendingOrder) -> None:
         self.layoutAboutToBeChanged.emit()
+        # Označenie a kurzor sa držia položiek, nie čísel riadkov: inak by po kliknutí na hlavičku
+        # ostalo označené to, čo sa na ten riadok práve presunulo, a F8 či F5 by mierili inam.
+        old = self.persistentIndexList()
+        held = [self.entries[i.row()] if 0 <= i.row() < len(self.entries) else None for i in old]
         self.sort_column, self.sort_order = column, order
         self._sort()
+        rows = {id(entry): row for row, entry in enumerate(self.entries)}
+        self.changePersistentIndexList(old, [self.index(rows[id(e)], i.column()) if e is not None and id(e) in rows else QModelIndex()
+                                             for i, e in zip(old, held)])
         self.layoutChanged.emit()
 
     def _sort(self) -> None:
@@ -3585,7 +3687,8 @@ class Pane(QWidget):
         return self.tabs[self.tab_index]["back"]
 
     def navigate(self, raw: str, select: set[str] | None = None, remember: bool = True) -> None:
-        target = raw.strip()
+        # Priečinok, ktorého názov sa končí medzerou, sa musí dať otvoriť: orezáva sa len to, čo ako priečinok neexistuje.
+        target = raw.lstrip() if is_remote(raw.lstrip()) or os.path.isdir(os.path.expanduser(raw)) else raw.strip()
         if not is_remote(target):
             target = os.path.normpath(os.path.expanduser(target)) if target else str(Path.home())
         tab = self.tabs[self.tab_index]
@@ -3662,6 +3765,7 @@ class Pane(QWidget):
         process.setProcessEnvironment(engine_environment())
         arguments = ["--list-json", self.path] + (["--hidden"] if self.show_hidden else [])
         process.finished.connect(lambda *_: self._loaded(process))
+        process.finished.connect(process.deleteLater)  # inak by sa procesy zbierali, kým okno žije
         self.process = process
         process.start(ENGINE, ENGINE_LANGUAGE + arguments)
 
@@ -3672,7 +3776,7 @@ class Pane(QWidget):
         self.loading = False
         raw = bytes(process.readAllStandardOutput()).decode("utf-8", "replace").strip()
         try:
-            answer = json.loads(raw.splitlines()[-1]) if raw else {"error": bytes(process.readAllStandardError()).decode()}
+            answer = json.loads(raw.split("\n")[-1]) if raw else {"error": bytes(process.readAllStandardError()).decode()}
         except (json.JSONDecodeError, IndexError):
             answer = {"error": raw[:300] or "?"}
         keep = self.pending_select or {e.name for e in self.selected_entries()}
@@ -3791,7 +3895,7 @@ class Pane(QWidget):
             bar.addTab("")
         for index, tab in enumerate(self.tabs):
             bar.setTabText(index, self.tab_title(tab["path"]))
-            bar.setTabToolTip(index, tab["path"])
+            bar.setTabToolTip(index, plain(tab["path"]))
         bar.setCurrentIndex(self.tab_index)
         bar.blockSignals(False)
         # Jediná karta lištu nepotrebuje.
@@ -3846,7 +3950,7 @@ class Pane(QWidget):
             self.table.setFocus()
 
     def _path_entered(self) -> None:
-        self.navigate(self.path_field.text())
+        self.navigate(self.path_field.text().strip())
         self.table.setFocus()
 
     def choose_folder(self) -> None:
@@ -4035,7 +4139,7 @@ class Pane(QWidget):
             command = "du -sk -- " + " ".join(MainWindow._remote_arg(r) for r in by_remote)
 
             def work() -> None:
-                code, output = self.window_ref._ssh(host, command, want_output=True)
+                code, output = self.window_ref._ssh(host, command, want_output=True, timeout=3600)
                 sizes, other = {}, []
                 for line in output.splitlines():
                     kb, _, name = line.partition("\t")
@@ -4191,13 +4295,13 @@ class Pane(QWidget):
         for item in folders:
             base = themed("user-home" if item["path"] == home else "folder")
             action = menu.addAction(favorite_icon(item, base), Favorites.title(item), lambda p=item["path"]: self.navigate(p))
-            action.setToolTip(item["path"])
+            action.setToolTip(plain(item["path"]))
         if servers:
             menu.addSection(T("Servery"))
             for item in servers:
                 action = menu.addAction(favorite_icon(item, themed("network-server")), Favorites.title(item),
                                         lambda p=item["path"]: self.navigate(p))
-                action.setToolTip(item["path"])
+                action.setToolTip(plain(item["path"]))
         disks = []
         for volume in QStorageInfo.mountedVolumes():
             root = volume.rootPath()
@@ -4220,20 +4324,20 @@ class Pane(QWidget):
             menu.addSection(T("Disky"))
             for title, root in disks:
                 action = menu.addAction(themed("drive-harddisk"), title, lambda p=root: self.navigate(p))
-                action.setToolTip(root)
+                action.setToolTip(plain(root))
         clouds = cloud_places()
         if clouds:
             menu.addSection(T("Cloudové úložiská"))
             for title, root in clouds:
                 action = menu.addAction(themed("folder-cloud", themed("folder")), title, lambda p=root: self.navigate(p))
-                action.setToolTip(root)
+                action.setToolTip(plain(root))
         recents = Recents.items()
         if recents:
             menu.addSection(T("Naposledy použité ciele"))
             for recent in recents:
                 icon = themed("network-server" if is_remote(recent) else "folder")
                 action = menu.addAction(icon, recent, lambda p=recent: self.navigate(p))  # celá cesta ako na macOS
-                action.setToolTip(recent)
+                action.setToolTip(plain(recent))
         menu.addSeparator()
         # Ako na macOS: priečinok s menom; keď už medzi obľúbenými je, namiesto pridania sa dá odobrať.
         current = self.tab_title(self.path)
@@ -4353,7 +4457,7 @@ class Pane(QWidget):
             every_path = [e.path for e in rows]
             for item in servers:
                 action = send.addAction(Favorites.title(item))
-                action.setToolTip(item["path"])
+                action.setToolTip(plain(item["path"]))
                 action.triggered.connect(lambda _=False, target=item["path"]: self.sendRequested.emit(every_path, target))
         menu.addSeparator()
         folders = [e.path for e in rows if e.is_dir]
@@ -4380,19 +4484,55 @@ class Pane(QWidget):
         menu.exec(self.table.viewport().mapToGlobal(position))
 
 
-def open_in_editor(paths: list[str]) -> None:
-    """Textový editor pre „Upraviť“ (F4): $VISUAL / $EDITOR, inak Kate a spol., nakoniec predvolená aplikácia."""
+TERMINAL_EDITORS = {"vi", "vim", "nvim", "nano", "pico", "micro", "hx", "helix", "joe", "ne", "ed", "ex", "mcedit", "kak", "emacs-nox"}
+# Čo by Windows po „otvoriť“ spustil, nie zobrazil.
+WINDOWS_RUNNABLE = {"exe", "com", "bat", "cmd", "scr", "pif", "cpl", "msi", "msp", "msc", "lnk", "url", "hta", "js", "jse", "vbs", "vbe",
+                    "wsf", "wsh", "ps1", "psm1", "reg", "jar", "appref-ms", "application", "gadget", "inf", "scf", "chm", "hlp",
+                    "appx", "msix", "appinstaller", "library-ms", "search-ms", "settingcontent-ms", "website", "py", "pyw"}
+
+
+def risky_to_open(path: str) -> bool:
+    """Súbor, ktorý by predvolená aplikácia systému spustila: taký sa zo servera ani z archívu sám neotvára."""
+    ext = os.path.splitext(path)[1][1:].lower()
+    if ON_WINDOWS:
+        return ext in WINDOWS_RUNNABLE
+    if ext in ("desktop", "appimage", "run", "jar"):
+        return True
+    return QMimeDatabase().mimeTypeForFile(path).name() in ("application/x-desktop", "application/x-executable",
+                                                             "application/x-sharedlib", "application/x-pie-executable",
+                                                             "application/vnd.appimage")
+
+
+def open_in_editor(paths: list[str]) -> str | None:
+    """Textový editor pre „Upraviť“ (F4): zvolený editor, $VISUAL / $EDITOR (okrem editorov do terminálu), Kate a spol.
+    Súbor sa nikdy nespúšťa: na Windowse je poslednou možnosťou Poznámkový blok, inde predvolená aplikácia len pre text.
+    Vráti správu, keď sa niečo otvoriť nedalo."""
     chosen = editor_command(Prefs.text("editor", ""))
     if chosen:
         subprocess.Popen([*chosen, *paths], start_new_session=True)
-        return
+        return None
     editor = os.environ.get("VISUAL") or os.environ.get("EDITOR")
     for candidate in ([editor] if editor else []) + ["kate", "kwrite", "gedit", "gnome-text-editor"]:
-        if candidate and shutil.which(candidate.split()[0]) and candidate.split()[0] not in ("vi", "vim", "nano"):
-            subprocess.Popen([*shlex.split(candidate), *paths], start_new_session=True)
-            return
+        try:
+            words = shlex.split(candidate)
+        except ValueError:
+            continue
+        name = os.path.basename(words[0]).lower() if words else ""
+        if not words or name in TERMINAL_EDITORS or (name == "emacs" and ("-nw" in words or "--no-window-system" in words)):
+            continue
+        if shutil.which(words[0]):
+            subprocess.Popen([*words, *paths], start_new_session=True)
+            return None
+    if ON_WINDOWS:
+        notepad = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "notepad.exe")
+        for path in paths:
+            subprocess.Popen([notepad, path])
+        return None
+    refused = [os.path.basename(path) for path in paths if risky_to_open(path)]
     for path in paths:
-        open_external(path)
+        if not risky_to_open(path):
+            open_external(path)
+    return T("Nenašiel sa textový editor. Vyberte ho v Nastaveniach: %s") % ", ".join(refused[:5]) if refused else None
 
 
 def windows_user_sid() -> str:
@@ -4989,7 +5129,14 @@ class Favorites:
             if not isinstance(raw, str) or not raw or any(ord(c) < 32 for c in raw):
                 skipped += 1
                 continue
-            if is_remote(raw):
+            # Sieťová cesta Windowsu (\\\\server\\share) sa z cudzieho súboru nepridáva: už len overenie, či existuje,
+            # by sa hlásilo cudziemu serveru. Cesta z Windowsu („C:\\…“) inde nie je server „C“.
+            foreign = is_windows_local(raw) and not ON_WINDOWS and local_home_path(raw, home) == raw
+            if raw.startswith(("\\\\", "//")) or foreign:
+                skipped += 1
+                continue
+            windows_path = is_windows_local(raw) and not ON_WINDOWS
+            if is_remote(raw) and not windows_path:
                 if not valid_host(split_remote(raw)[0]):
                     skipped += 1
                     continue
@@ -5001,9 +5148,11 @@ class Favorites:
                     skipped += 1
                     continue
             name = item.get("name") if isinstance(item.get("name"), str) else ""
-            if is_remote(raw):
+            if is_remote(raw) and not windows_path:
                 # Port a kľúč patria k serveru; čo už je nastavené tu, sa neprepíše.
                 port, key = item.get("port"), item.get("key")
+                if isinstance(key, str) and key.startswith(("\\\\", "//")):
+                    key = None
                 if isinstance(key, str):
                     # Kľúč z iného počítača (…/.ssh/…) platí len vtedy, ak je ten istý súbor aj tu.
                     key = local_home_path(key, home)
@@ -5297,7 +5446,7 @@ class FavoritesDialog(QDialog):
             header.setFont(font)
             for item in items:
                 row = QListWidgetItem(favorite_icon(item, themed(base)), Favorites.title(item), self.list)
-                row.setToolTip(item["path"])
+                row.setToolTip(plain(item["path"]))
                 row.setData(Qt.ItemDataRole.UserRole, item["path"])
                 if item["path"] == select:
                     self.list.setCurrentItem(row)
@@ -5524,6 +5673,9 @@ class Transfers(QWidget):
         process.readyReadStandardError.connect(lambda: self.note(
             bytes(process.readAllStandardError()).decode("utf-8", "replace").rstrip()))
         process.finished.connect(lambda code, _status: self._done(job, code))
+        # Jadro, ktoré sa nespustí, „finished“ nepošle: prenos by ostal navždy bežať a blokoval frontu.
+        process.errorOccurred.connect(
+            lambda error: self._done(job, 127) if error == QProcess.ProcessError.FailedToStart else None)
         job.process = process
         self.active.append(job)
         self.shown = job
@@ -5638,9 +5790,11 @@ class Transfers(QWidget):
             self.progress.hide()
             self.label.setText(f"{job.title}  ·  {result.get('text', '')}")
         self.update_buttons()
-        self.finishedJob.emit(job, result)
+        # Ďalší prenos z fronty sa spustí skôr, než sa ukáže okno s výsledkom: inak by fronta stála,
+        # kým okno niekto nezavrie.
         if self.queue and not self.active:
             self.start(self.queue[0])
+        self.finishedJob.emit(job, result)
         self.changed.emit()
 
     def toggle_pause(self, job: Job | None = None) -> None:
@@ -5783,7 +5937,7 @@ class TransfersWindow(QDialog):
     def _row(self, job: Job) -> tuple[QWidget, dict]:
         widget = QWidget()
         title = QLabel(job.title)
-        title.setToolTip(job.title)
+        title.setToolTip(plain(job.title))
         font = title.font()
         font.setWeight(font.Weight.Medium)
         title.setFont(font)
@@ -5884,6 +6038,70 @@ def fill_job_menu(menu: QMenu, transfers: "Transfers", job: "Job") -> None:
         menu.addAction(T("Odstrániť zo zoznamu"), lambda: transfers.remove(job))
 
 
+class DuplicateInstall:
+    """Ručná inštalácia z tar.gz (~/.local) vedľa balíka z apt (/usr): apt aktualizuje len balík, no menu aplikácií
+    spúšťa ručnú kópiu (jej položka má prednosť), takže by appka ostala navždy na starej verzii."""
+
+    MANUAL = Path.home() / ".local" / "lib" / "rsync-commander"
+    PACKAGE = Path("/usr/lib/rsync-commander/rsync_commander.py")
+    FILES = (Path.home() / ".local/bin/rsync-commander", Path.home() / ".local/share/applications/rsync-commander.desktop",
+             Path.home() / ".local/share/icons/hicolor/512x512/apps/rsync-commander.png",
+             Path.home() / ".local/share/metainfo/io.github.lacike007.rsynccommander.metainfo.xml")
+
+    @staticmethod
+    def package_version(path: Path | None = None) -> str | None:
+        try:
+            text = (path or DuplicateInstall.PACKAGE).read_text(encoding="utf-8", errors="replace")[:20000]
+        except OSError:
+            return None
+        match = re.search(r'^VERSION = "([0-9.]+)"', text, re.MULTILINE)
+        return match.group(1) if match else None
+
+    @staticmethod
+    def found() -> str | None:
+        """Verzia balíka, keď beží ručná kópia a balík je rovnaký alebo novší; inak None."""
+        if ON_WINDOWS or sys.platform == "darwin":
+            return None
+        try:
+            running = Path(__file__).resolve()
+        except OSError:
+            return None
+        if DuplicateInstall.MANUAL not in running.parents:
+            return None
+        version = DuplicateInstall.package_version()
+        return version if version and not UpdateCheck.is_newer(VERSION, version) else None
+
+    @staticmethod
+    def remove_manual() -> None:
+        shutil.rmtree(DuplicateInstall.MANUAL, ignore_errors=True)
+        for path in DuplicateInstall.FILES:
+            try:
+                path.unlink()
+            except OSError:
+                pass
+        if shutil.which("update-desktop-database"):
+            subprocess.run(["update-desktop-database", "-q", str(Path.home() / ".local/share/applications")], check=False)
+
+    @staticmethod
+    def offer(window: QWidget) -> None:
+        version = DuplicateInstall.found()
+        if not version:
+            return
+        box = QMessageBox(QMessageBox.Icon.Question, "Rsync Commander",
+                          T("Spustená je staršia ručná inštalácia (verzia %s)") % VERSION, parent=window)
+        box.setInformativeText(T("Z balíka (apt) je nainštalovaná verzia %s, menu aplikácií však spúšťa ručnú kópiu z ~/.local, "
+                                 "ktorú apt neaktualizuje. Odstrániť ručnú kópiu a spustiť verziu z balíka? "
+                                 "Nastavenia a obľúbené ostanú.") % version)
+        go = box.addButton(T("Odstrániť a spustiť novú"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(T("Teraz nie"), QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() is not go:
+            return
+        DuplicateInstall.remove_manual()
+        subprocess.Popen(["/usr/bin/rsync-commander"], start_new_session=True, stdin=subprocess.DEVNULL)
+        QTimer.singleShot(0, window.quit_app)
+
+
 class Tray(QObject):
     """Ikona v paneli úloh: po zatvorení okna ostane appka bežať, ikona ukazuje priebeh prenosov a má ponuku úloh."""
 
@@ -5893,10 +6111,19 @@ class Tray(QObject):
         self.base = window.windowIcon()
         self.icon = QSystemTrayIcon(self.base, self)
         self.menu = QMenu()
-        self.menu.aboutToShow.connect(self.fill)
+        # Menu sa skladá vopred, nie až pri otvorení: na Linuxe (KDE, GNOME) ho panel preberá cez D-Bus skôr,
+        # než by sa stihlo doplniť, a ukázal by len časť položiek. Pri zmene prenosov sa obnoví (najviac raz za sekundu).
+        self.refill = QTimer(self)
+        self.refill.setSingleShot(True)
+        self.refill.setInterval(1000)
+        self.refill.timeout.connect(self.fill)
+        if ON_WINDOWS:
+            self.menu.aboutToShow.connect(self.fill)
+        self.fill()
         self.icon.setContextMenu(self.menu)
         self.icon.activated.connect(self._activated)
         window.transfers.changed.connect(self.update)
+        window.transfers.changed.connect(lambda: self.refill.isActive() or self.refill.start())
         self.shown_percent: int | None = -1
         self.update()
         self.icon.show()
@@ -5928,7 +6155,7 @@ class Tray(QObject):
         active = [j for j in jobs if j.state in ("running", "paused")]
         text = self.status_text(jobs)
         first = active[0] if active else None
-        self.icon.setToolTip(f"Rsync Commander – {text}\n{first.title}\n{first.text}" if first else "Rsync Commander")
+        self.icon.setToolTip(plain(f"Rsync Commander – {text}\n{first.title}\n{first.text}") if first else "Rsync Commander")
         known = [j.percent for j in active if j.percent is not None]
         percent = (sum(known) // len(known) if known else 0) if active else None
         if percent == self.shown_percent:
@@ -6004,6 +6231,9 @@ class SavedJobs:
     @staticmethod
     def save(items: list[dict]) -> None:
         Favorites.settings().setValue("savedJobs", json.dumps(items, ensure_ascii=False))
+        for window in WINDOWS:  # uložené úlohy sú aj v menu ikony
+            if getattr(window, "tray", None) is not None:
+                window.tray.fill()
 
     @staticmethod
     def summary(job: dict) -> str:
@@ -6051,7 +6281,7 @@ class JobsDialog(QDialog):
         self.list.clear()
         for job in self.jobs:
             item = QListWidgetItem(f"{job.get('name', '')}\n{SavedJobs.summary(job)}", self.list)
-            item.setToolTip(SavedJobs.summary(job))
+            item.setToolTip(plain(SavedJobs.summary(job)))
         if self.jobs:
             self.list.setCurrentRow(max(0, min(row, len(self.jobs) - 1)))
         self.update_buttons()
@@ -6106,7 +6336,7 @@ def rename_rule(names: list[str], mask: str, find: str, replace: str, regex: boo
         stem_part, dot, ext = name.rpartition(".")
         # Skrytý súbor ako ".zshrc" nemá príponu, celý je názov.
         hidden = dot == "." and stem_part == ""
-        if not dot or hidden:
+        if not dot or hidden or not ext:  # „Poznámky v2.“: bodka na konci nie je prípona
             base, ext = name, ""
         else:
             base = stem_part
@@ -6139,6 +6369,32 @@ def rename_steps(pairs: list[tuple[str, str]]) -> list[tuple[str, str]]:
     return list(pairs)
 
 
+def same_item(first: str, second: str) -> bool:
+    """Dve cesty k tej istej položke (napr. názvy líšiace sa len veľkosťou písmen na disku, ktorý ju nerozlišuje).
+    Odkazy sa nenasledujú."""
+    try:
+        a, b = os.lstat(first), os.lstat(second)
+    except OSError:
+        return False
+    return (a.st_dev, a.st_ino) == (b.st_dev, b.st_ino) and a.st_ino != 0
+
+
+def rename_undo(pairs: list[tuple[str, str]], steps: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """Dočasný názov → pôvodný názov: čím sa po zlyhaní vráti to, čo ostalo pod dočasným (skrytým) názvom."""
+    if len(steps) != 2 * len(pairs):
+        return []
+    return [(steps[i][1], old) for i, (old, _) in enumerate(pairs)]
+
+
+def rename_script(steps: list[tuple[str, str]], undo: list[tuple[str, str]], quote) -> str:
+    """Premenovanie na serveri: nič neprepíše (existujúci nový názov = koniec s kódom 17) a po zlyhaní vráti dočasné názvy."""
+    back = " ".join(f"if [ -e {quote(t)} ] || [ -L {quote(t)} ]; then [ -e {quote(o)} ] || [ -L {quote(o)} ] || mv -- {quote(t)} {quote(o)}; fi;"
+                    for t, o in undo) or ":;"
+    body = " ".join(("" if a.lower() == b.lower() else f"if [ -e {quote(b)} ] || [ -L {quote(b)} ]; then undo; exit 17; fi; ")
+                    + f"mv -- {quote(a)} {quote(b)} || {{ undo; exit 1; }};" for a, b in steps)
+    return f"undo() {{ {back} }}; {body}"
+
+
 class MultiRenameDialog(QDialog):
     """Hromadné premenovanie označených položiek: maska, nahradenie, počítadlo a náhľad výsledku.
     Voliteľne názvy podľa obsahu od AI (vlastný API kľúč); pravidlá okna sa potom použijú na ne."""
@@ -6158,7 +6414,8 @@ class MultiRenameDialog(QDialog):
     def __init__(self, parent: QWidget, folder: str, names: list[str], existing: list[str]) -> None:
         super().__init__(parent)
         self.folder, self.names = folder, names
-        self.others = {n.lower() for n in existing} - {n.lower() for n in names}
+        # Presné názvy: položka, ktorá sa od vybranej líši len veľkosťou písmen, je iná položka a nesmie sa prepísať.
+        self.others = {n.lower() for n in existing if n not in set(names)}
         self.results: list[str] = list(names)
         self.problems: list[str | None] = [None] * len(names)
         self.ai_names: dict[int, str] = {}
@@ -6329,7 +6586,10 @@ class MultiRenameDialog(QDialog):
     def preview(self) -> None:
         def number(field: QLineEdit, default: int, low: int, high: int) -> int:
             text = field.text().strip()
-            return min(high, max(low, int(text))) if text.lstrip("-").isdigit() else default
+            try:
+                return min(high, max(low, int(text)))
+            except ValueError:
+                return default
         base = [self.ai_names.get(i, name) for i, name in enumerate(self.names)]
         results = rename_rule(base, self.mask.text(), self.find.text(), self.replace.text(), self.regex.isChecked(),
                               number(self.counter_start, 1, -10**9, 10**9), number(self.digits, 2, 1, 12),
@@ -6345,6 +6605,8 @@ class MultiRenameDialog(QDialog):
                 return T("prázdny názov")
             if "/" in name:
                 return T("lomka v názve")
+            if ON_WINDOWS and not is_remote(self.folder) and (any(c in name for c in '\\:*?"<>|') or name.endswith((" ", "."))):
+                return T("znak, ktorý Windows v názve nedovolí")
             if counts[name.lower()] > 1:
                 return T("rovnaký názov viackrát")
             if name.lower() in self.others:
@@ -6453,6 +6715,7 @@ class MultiRenameDialog(QDialog):
         pairs = [(old, new) for old, new in zip(self.names, self.results) if old != new]
         if not pairs or any(self.problems):
             return
+        self.ai_cancelled = True  # ďalšie dávky sa už do AI neposielajú
         steps = rename_steps(pairs)
         self.rename_button.setEnabled(False)
         self.status.setText(T("Premenúvam…"))
@@ -6460,19 +6723,27 @@ class MultiRenameDialog(QDialog):
         self.failure = None
         if is_remote(self.folder):
             host = split_remote(self.folder)[0]
-            command = " && ".join(
-                f"mv -- {MainWindow._remote_arg(split_remote(child_of(self.folder, a))[1])} "
-                f"{MainWindow._remote_arg(split_remote(child_of(self.folder, b))[1])}" for a, b in steps)
-            code, output = self.parent()._ssh(host, command)
-            self.failure = None if code == 0 else (output or f"ssh {code}")
+            script = rename_script(steps, rename_undo(pairs, steps),
+                                   lambda name: MainWindow._remote_arg(split_remote(child_of(self.folder, name))[1]))
+            code, output = self.parent()._ssh(host, "sh -c " + shlex.quote(script))
+            self.failure = None if code == 0 else T("Niektorý z nových názvov už v priečinku existuje.") if code == 17 \
+                else (output or f"ssh {code}")
         else:
             for old, new in steps:
                 try:
-                    if os.path.lexists(os.path.join(self.folder, new)) and old.lower() != new.lower():
+                    source, target = os.path.join(self.folder, old), os.path.join(self.folder, new)
+                    # Zmena len veľkosti písmen: cieľ „existuje“ len vtedy, keď je to tá istá položka.
+                    if os.path.lexists(target) and not (old.lower() == new.lower() and same_item(source, target)):
                         raise FileExistsError(new)
-                    os.rename(os.path.join(self.folder, old), os.path.join(self.folder, new))
+                    os.rename(source, target)
                 except OSError as error:
                     self.failure = f"{old}: {error}"
+                    for temp, original in rename_undo(pairs, steps):
+                        if os.path.lexists(os.path.join(self.folder, temp)) and not os.path.lexists(os.path.join(self.folder, original)):
+                            try:
+                                os.rename(os.path.join(self.folder, temp), os.path.join(self.folder, original))
+                            except OSError:
+                                pass
                     break
         self.accept()
 
@@ -6588,7 +6859,8 @@ class SearchDialog(QDialog):
             pattern = query if "*" in query or "?" in query else f"*{query}*"
             # Relatívna cesta (domovský priečinok) dostane „./“, aby ju find nikdy nevzal ako prepínač.
             root = "." if not path else (path if path.startswith("/") else "./" + path)
-            command = f"find {shlex.quote(root)} -mindepth 1"
+            # Hľadá sa z priečinka („find .“), aby sa pravidlo o skrytých položkách netýkalo cesty k nemu.
+            command = f"cd -- {shlex.quote(root)} && find . -mindepth 1"
             if not hidden:
                 command += " -not -path '*/.*'"
             command += f" -iname {shlex.quote(pattern)}"
@@ -6599,9 +6871,8 @@ class SearchDialog(QDialog):
             window = self.parent()
 
             def remote() -> None:
-                _code, output = window._ssh(host, command, want_output=True)
-                prefix = root if root.endswith("/") else root + "/"
-                self.found.emit(run, [line[len(prefix):] for line in output.splitlines() if line.startswith(prefix)])
+                _code, output = window._ssh(host, command, want_output=True, timeout=3600)
+                self.found.emit(run, [line[2:] for line in output.split("\n") if line.startswith("./") and len(line) > 2])
             threading.Thread(target=remote, daemon=True).start()
             return
 
@@ -6637,7 +6908,7 @@ class SearchDialog(QDialog):
         self.results = sorted(found, key=lambda p: folded(p))
         self.list.addItems(self.results)
         for row, path in enumerate(self.results):
-            self.list.item(row).setToolTip(path)
+            self.list.item(row).setToolTip(plain(path))
         if not found:
             self.status.setText(T("Nič sa nenašlo."))
         elif len(found) >= self.LIMIT:
@@ -6732,7 +7003,8 @@ class Checksum:
                 result.append((value, default_name))
             elif match := Checksum.SFV.match(line):
                 result.append((match.group(2).lower(), match.group(1)))
-        return [(h, n) for h, n in result if Checksum.guess(h) and n]
+        # „./názov“ (zo „sha256sum ./*“ či „find . …“) je ten istý súbor ako „názov“.
+        return [(h, re.sub(r"^(\./+)+", "", n)) for h, n in result if Checksum.guess(h) and re.sub(r"^(\./+)+", "", n)]
 
     @staticmethod
     def default_name(list_name: str) -> str | None:
@@ -6750,13 +7022,16 @@ class Checksum:
         tools = Checksum.REMOTE.get(algorithm)
         if not tools:
             return None
-        quoted = " ".join(shlex.quote(n) for n in names)
-        return (f"cd -- {shlex.quote(directory)} || exit 1; if command -v {tools[0]} >/dev/null 2>&1; then "
-                f"{tools[0]} -- {quoted}; else {tools[1]} -- {quoted}; fi")
+        # Súbor s názvom „-“ by nástroj čítal zo vstupu: dostane „./“. Cez „sh -c“, lebo prihlasovací shell
+        # na serveri nemusí byť sh (fish, csh).
+        quoted = " ".join(shlex.quote("./-" if n == "-" else n) for n in names)
+        return "sh -c " + shlex.quote(f"cd -- {shlex.quote(directory)} || exit 1; if command -v {tools[0]} >/dev/null 2>&1; then "
+                                      f"{tools[0]} -- {quoted}; else {tools[1]} -- {quoted}; fi")
 
     @staticmethod
     def safe_name(name: str) -> bool:
         """Relatívny názov bez „..“, disku, koreňa či sieťovej cesty v ktorejkoľvek časti (zo súboru so súčtami)."""
+        # „./“ na začiatku odstráni už parse_list; tu sa odmietne všetko, čo by mohlo mieriť mimo priečinka.
         parts = re.split(r"[/\\]", name)
         return bool(name) and not any(p in ("", ".", "..") or ":" in p or "\0" in p for p in parts)
 
@@ -6923,11 +7198,11 @@ class ChecksumDialog(QDialog):
             window = self.parent()
 
             def remote() -> None:
-                _code, output = window._ssh(host, command, want_output=True)
+                code, output = window._ssh(host, command, want_output=True, timeout=6 * 3600)
                 found = {name: value for value, name in Checksum.parse_list(output, None)}
                 for index, row in enumerate(self.rows):
                     self.computed.emit(run, index, found.get(row["name"]))
-                self.finished_run.emit(run, "")
+                self.finished_run.emit(run, T("Server neodpovedal včas.") if code == 124 else "")
             threading.Thread(target=remote, daemon=True).start()
             return
         paths = [self.local_path(r["name"]) for r in self.rows]
@@ -6980,7 +7255,7 @@ class ChecksumDialog(QDialog):
     def fill_row(self, index: int) -> None:
         row = self.rows[index]
         name = QTableWidgetItem(row["name"])
-        name.setToolTip(row["name"])
+        name.setToolTip(plain(row["name"]))
         value = QTableWidgetItem(row["actual"] or ("" if row["failed"] else "…"))
         value.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
         wanted = row["expected"] or self.typed_expected()
@@ -7057,7 +7332,8 @@ class ChecksumDialog(QDialog):
     def _prefill_from_clipboard(self) -> None:
         text = QApplication.clipboard().text()
         value = Checksum.normalize(text) if text and len(text) <= 200 else None
-        if value:
+        # Len dlhé súčty (MD5 a dlhšie): osemmiestne číslo v schránke nie je CRC32, ktoré by niekto chcel overiť.
+        if value and len(value) >= 32:
             self.expected.blockSignals(True)
             self.expected.setText(value)
             self.expected.blockSignals(False)
@@ -7081,6 +7357,8 @@ class ChecksumDialog(QDialog):
                              daemon=True).start()
             return
         try:
+            if not Checksum.regular(self.local_path(name)):  # rúra či zariadenie by okno zasekli
+                raise OSError
             with open(self.local_path(name), "rb") as handle:
                 data = handle.read((1 << 20) + 1)
         except OSError:
@@ -7206,7 +7484,8 @@ class AI:
 
     @staticmethod
     def prefills(service: str) -> bool:
-        return service in ("claude", "chatgpt") or (service == "custom" and "{prompt}" in AI.custom_url())
+        # Gemini: ?q= Google nepopisuje, otázka preto ide pri Gemini pre istotu aj do schránky.
+        return service in ("claude", "chatgpt", "gemini") or (service == "custom" and "{prompt}" in AI.custom_url())
 
     @staticmethod
     def claude_app_installed() -> bool:
@@ -7231,18 +7510,19 @@ class AI:
         if service == "chatgpt":
             return "https://chatgpt.com/" + (f"?prompt={encoded}" if prompt else "")
         if service == "gemini":
-            return "https://gemini.google.com/app"
+            return "https://gemini.google.com/app" + (f"?q={encoded}" if prompt else "")
         custom = AI.custom_url()
         return custom.replace("{prompt}", encoded) if custom.lower().startswith("https://") else None
 
     @staticmethod
     def text_of(path: str) -> str | None:
         try:
-            info = os.stat(path)
+            # lstat: odkaz sa nenasleduje (v cudzom priečinku by „poznámka.txt“ mohla mieriť na kľúč či heslá).
+            info = os.lstat(path)
             if not stat.S_ISREG(info.st_mode) or info.st_size > AI.TEXT_FILE_LIMIT:
                 return None
             with open(path, "rb") as handle:
-                data = handle.read()
+                data = handle.read(AI.TEXT_FILE_LIMIT + 1)
             if b"\0" in data[:8192]:
                 return None
             return data.decode("utf-8")
@@ -7291,11 +7571,20 @@ class AI:
             # Celá cesta nájdená mimo otvoreného priečinka: cmd by inak spustil podstrčený claude.exe z neho.
             found = AI.windows_agent(agent)
             # Premenná aj priamo v príkaze: Windows Terminal nemusí zdediť prostredie appky (npm shim spúšťa „node“).
-            return ["cmd.exe", "/k", "set NoDefaultCurrentDirectoryInExePath=1&& " + (subprocess.list2cmdline([found]) if found
+            return ["cmd.exe", "/k", "set NoDefaultCurrentDirectoryInExePath=1&& " + (f'"{found}"' if found and not re.search(r'["%]', found)
                                      else "echo " + re.sub(r'[&|<>^%"]', "", missing))]
         inner = (f"cd -- {shlex.quote(folder)} || exit 1; if command -v {agent} >/dev/null 2>&1; then {agent}; "
                  f"else printf '%s\\n' {shlex.quote(missing)}; fi; exec \"${{SHELL:-sh}}\" -l")
         return [os.environ.get("SHELL") or "/bin/sh", "-l", "-c", inner]
+
+    @staticmethod
+    def agent_command_powershell(agent: str) -> list[str]:
+        """Agent v PowerShelli (Windows): celá nájdená cesta, nikdy text od používateľa."""
+        found = AI.windows_agent(agent)
+        if found:
+            return [POWERSHELL, "-NoExit", "-Command", "& '" + found.replace("'", "''") + "'"]
+        missing = T("%s nie je nainštalovaný. Návod: %s") % (AI.AGENT_TITLES[agent], AI.AGENT_GUIDES[agent])
+        return [POWERSHELL, "-NoExit", "-Command", "Write-Host '" + missing.replace("'", "''") + "'"]
 
     @staticmethod
     def windows_agent(agent: str) -> str | None:
@@ -7355,6 +7644,8 @@ class AskAIDialog(QDialog):
         current = "api" if ready and Prefs.flag("aiAnswerHere") else AI.service()
         self.service.setCurrentIndex(max(0, self.service.findData(current)))
         self.service.currentIndexChanged.connect(self.update_hint)
+        # Do Nastavení len po vedomom výbere položky, nie keď cez ňu prejde koliesko myši či šípka.
+        self.service.activated.connect(lambda _i: self.open_api_setup() if self.service.currentData() == "api-setup" else None)
         self.app_box = QCheckBox(T("Otvoriť v appke Claude"))
         self.app_box.setChecked(AI.use_claude_app())
         self.app_box.toggled.connect(self.update_hint)
@@ -7436,10 +7727,14 @@ class AskAIDialog(QDialog):
             self.items = AIAPI.attachments(self.paths, AIAPI.provider())
         return self.items
 
+    def open_api_setup(self) -> None:
+        self.wants_api_settings = True
+        self.reject()
+
     def update_hint(self, *_args) -> None:
         if self.service.currentData() == "api-setup":
-            self.wants_api_settings = True
-            self.reject()
+            self.go_button.setText(T("Nastavenia…"))
+            self.hint.setText("")
             return
         if self.is_api():
             self.app_box.setVisible(False)
@@ -7465,6 +7760,9 @@ class AskAIDialog(QDialog):
         self.hint.setText(text.replace("⌘V", "Ctrl+V") if sys.platform != "darwin" else text)
 
     def go(self) -> None:
+        if self.service.currentData() == "api-setup":
+            self.open_api_setup()
+            return
         Prefs.set("aiAnswerHere", self.is_api())
         if self.is_api():
             question = self.prompt.toPlainText().strip()
@@ -7483,6 +7781,8 @@ class AskAIDialog(QDialog):
             target = AI.url(service, text, self.uses_app())
             if not inlined:
                 AI.copy_files(self.paths)
+            elif service == "gemini":
+                QApplication.clipboard().setText(text)
         else:
             if service == "custom":
                 target = AI.custom_url().replace("{prompt}", "") if AI.custom_url().lower().startswith("https://") else None
@@ -7558,6 +7858,13 @@ class AISettingsTab(QWidget):
         form.addRow(T("Vlastná adresa:"), self.custom)
         agent_form = QFormLayout()
         agent_form.addRow(T("Agent:"), self.agent)
+        self.terminal = QComboBox()
+        for terminal_id, title in Terminals.installed():
+            self.terminal.addItem(T(title), terminal_id)
+        self.terminal.setCurrentIndex(max(0, self.terminal.findData(Terminals.chosen())))
+        self.terminal.setToolTip(T("V ňom sa otvorí AI agent aj „Otvoriť Terminál v tomto priečinku“."))
+        self.terminal.activated.connect(lambda _i: Prefs.set("terminalApp", self.terminal.currentData() or ""))
+        agent_form.addRow(T("Terminál:"), self.terminal)
         status_row = QHBoxLayout()
         status_row.addWidget(self.agent_status)
         status_row.addWidget(self.agent_link)
@@ -7603,6 +7910,70 @@ class AISettingsTab(QWidget):
         else:
             self.agent_status.setText(T("Nie je nainštalovaný."))
             self.agent_status.setStyleSheet("color: #c77700")
+
+
+class Terminals:
+    """Terminál pre AI agenta a „Otvoriť Terminál v tomto priečinku“ (Nastavenia → AI). Kľúč terminalApp ako na macOS;
+    prázdny = automaticky (prvý nainštalovaný v poradí nižšie)."""
+    # (id, názov, prepínač priečinka, prepínač pred príkazom). Prepínač končiaci „=“ dostane priečinok v tom istom argumente.
+    LINUX = (("konsole", "Konsole", ["--workdir"], ["-e"]),
+             ("gnome-terminal", "GNOME Terminal", ["--working-directory"], ["--"]),
+             ("kgx", "GNOME Console", ["--working-directory"], ["--"]),
+             ("xfce4-terminal", "Xfce Terminal", ["--working-directory"], ["-x"]),
+             ("terminator", "Terminator", ["--working-directory"], ["-x"]),
+             ("ghostty", "Ghostty", ["--working-directory="], ["-e"]),
+             ("wezterm", "WezTerm", ["start", "--cwd"], ["--"]),
+             ("kitty", "kitty", ["--directory"], []),
+             ("alacritty", "Alacritty", ["--working-directory"], ["-e"]),
+             ("foot", "foot", ["--working-directory="], []),
+             ("x-terminal-emulator", "x-terminal-emulator", [], ["-e"]),
+             ("xterm", "XTerm", [], ["-e"]))
+    WINDOWS = (("wt", "Windows Terminal"), ("powershell", "PowerShell"), ("cmd", "Príkazový riadok (cmd)"))
+
+    @staticmethod
+    def installed() -> list[tuple[str, str]]:
+        if ON_WINDOWS:
+            return [(i, t) for i, t in Terminals.WINDOWS if i != "wt" or AI.windows_agent("wt")]
+        return [(i, t) for i, t, _h, _r in Terminals.LINUX if shutil.which(i)]
+
+    @staticmethod
+    def chosen() -> str | None:
+        """Zvolený terminál, ak je nainštalovaný; inak prvý nainštalovaný (None = žiadny)."""
+        available = [i for i, _t in Terminals.installed()]
+        wanted = Prefs.text("terminalApp", "")
+        return wanted if wanted in available else (available[0] if available else None)
+
+    @staticmethod
+    def linux_arguments(terminal: str, folder: str | None, command: list[str] | None) -> list[str]:
+        _id, _title, here, run = next(t for t in Terminals.LINUX if t[0] == terminal)
+        arguments = [terminal]
+        if here and folder:
+            arguments += here[:-1] + [here[-1] + folder] if here[-1].endswith("=") else here + [folder]
+        if command:
+            arguments += run + command
+        return arguments
+
+    @staticmethod
+    def open(folder: str | None, command: list[str] | None = None) -> bool:
+        """Nové okno terminálu v priečinku `folder` (alebo v domovskom), voliteľne s príkazom. False = žiadny terminál."""
+        terminal = Terminals.chosen()
+        if not terminal:
+            return False
+        if ON_WINDOWS:
+            new_console = 0x00000010  # CREATE_NEW_CONSOLE
+            cwd = folder or str(Path.home())
+            if terminal == "wt":
+                subprocess.Popen([AI.windows_agent("wt") or "wt", "-d", "."] + (command or []), cwd=cwd)  # noqa: S603
+            elif command:
+                subprocess.Popen(command, cwd=cwd, creationflags=new_console)  # noqa: S603
+            elif terminal == "powershell":
+                subprocess.Popen([POWERSHELL, "-NoExit"], cwd=cwd, creationflags=new_console)  # noqa: S603
+            else:
+                subprocess.Popen([os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "cmd.exe")], cwd=cwd,
+                                 creationflags=new_console)  # noqa: S603
+            return True
+        subprocess.Popen(Terminals.linux_arguments(terminal, folder, command), cwd=folder or str(Path.home()), start_new_session=True)
+        return True
 
 
 class AIAPI:
@@ -7915,8 +8286,8 @@ class AIAPI:
                 return response.status, response.read(50 * 1024 * 1024)
         except urllib.error.HTTPError as error:
             return error.code, error.read(1024 * 1024)
-        except (OSError, ValueError) as error:
-            raise AIAPI.Failure(T("Spojenie so službou zlyhalo: %s") % (getattr(error, "reason", None) or error))
+        except (OSError, ValueError, http.client.HTTPException) as error:
+            raise AIAPI.Failure(T("Spojenie so službou zlyhalo: %s") % (getattr(error, "reason", None) or error or type(error).__name__))
 
     @staticmethod
     def send(system: str, prompt: str, items: list, schema: dict | None = None, provider: str | None = None) -> str:
@@ -8360,8 +8731,10 @@ class FileDiff:
                 return "failed", T("Súbor „%s“ je na porovnanie priveľký (viac ako 50 MB).") % os.path.basename(path)
         if FileDiff.is_text(left) and FileDiff.is_text(right):
             try:
-                with open(left, encoding="utf-8", errors="replace", newline="") as a, \
-                        open(right, encoding="utf-8", errors="replace", newline="") as b:
+                # Bajty, ktoré nie sú platné UTF-8 (napr. súbor v cp1250), ostanú rozlíšiteľné ako „\xe9“ –
+                # dva súbory líšiace sa len v nich by sa inak javili ako rovnaké.
+                with open(left, encoding="utf-8", errors="backslashreplace", newline="") as a, \
+                        open(right, encoding="utf-8", errors="backslashreplace", newline="") as b:
                     first, second = a.read().splitlines(keepends=True), b.read().splitlines(keepends=True)
             except OSError as error:
                 return "failed", str(error)
@@ -8595,13 +8968,15 @@ class SpaceUsage:
     @staticmethod
     def plain_name(name: str) -> bool:
         """Obyčajný názov položky v priečinku: nie prázdny, „.“, „..“, bez lomky a nového riadku."""
-        return bool(name) and name not in (".", "..") and not any(c in name for c in "/\n\0") and not (ON_WINDOWS and "\\" in name)
+        if any(ord(c) < 0x20 or c in "/\x7f\x85\u2028\u2029" for c in name):
+            return False  # riadiace znaky a oddeľovače riadkov: nimi by sa dal podvrhnúť riadok alebo zmiasť potvrdenie
+        return bool(name) and name not in (".", "..") and not (ON_WINDOWS and "\\" in name)
 
     @staticmethod
     def parse(output: str) -> tuple[int, list[tuple[str, int, bool]]]:
         """(celkom, [(názov, bajty, je priečinok)] od najväčšej) z výstupu príkazu command."""
         items, seen = [], set()
-        for line in output.splitlines():
+        for line in output.split("\n"):  # nie splitlines(): to delí aj na \r, \x85, U+2028… v názve súboru
             fields = line.split("\t", 2)
             if len(fields) != 3 or not fields[0].isdigit() or fields[1] not in ("D", "F"):
                 continue
@@ -8636,8 +9011,22 @@ class SpaceUsage:
     @staticmethod
     def local(folder: str, cancelled=lambda: False) -> tuple[int, list[tuple[str, int, bool]]]:
         if not ON_WINDOWS:
-            done = subprocess.run(["/bin/sh", "-c", SpaceUsage.command(folder)], capture_output=True, timeout=3600)
-            return SpaceUsage.parse(done.stdout.decode("utf-8", "surrogateescape"))
+            # Vlastná skupina procesov: po zatvorení okna či prechode inam sa zastaví sh aj bežiace du.
+            process = subprocess.Popen(["/bin/sh", "-c", SpaceUsage.command(folder)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                       stdin=subprocess.DEVNULL, start_new_session=True)
+            chunks: list[bytes] = []
+            reader = threading.Thread(target=lambda: chunks.append(process.stdout.read()), daemon=True)
+            reader.start()
+            while reader.is_alive():
+                reader.join(0.2)
+                if cancelled():
+                    try:
+                        os.killpg(process.pid, signal.SIGTERM)
+                    except OSError:
+                        pass
+                    break
+            process.wait()
+            return SpaceUsage.parse(b"".join(chunks).decode("utf-8", "surrogateescape")) if not cancelled() else (0, [])
         items = []
         try:
             entries = list(os.scandir(folder))
@@ -8693,7 +9082,7 @@ class SpaceDialog(QDialog):
         self.table.itemDoubleClicked.connect(lambda _item: self.open_item())
         self.status = QLabel()
         self.status.setTextFormat(Qt.TextFormat.PlainText)
-        self.up_button = QPushButton(T("Hore"))
+        self.up_button = QPushButton(T("O úroveň vyššie"))
         self.up_button.clicked.connect(self.go_up)
         self.show_button = QPushButton(T("Ukázať v paneli"))
         self.show_button.clicked.connect(self.show_item)
@@ -8716,6 +9105,8 @@ class SpaceDialog(QDialog):
         self.loaded.connect(self._loaded)
         self.load()
 
+    notice: str | None = None  # správa, ktorá sa po najbližšom načítaní ukáže namiesto súčtu
+
     def load(self) -> None:
         self.run += 1
         run, folder = self.run, self.folder
@@ -8728,8 +9119,10 @@ class SpaceDialog(QDialog):
         def work() -> None:
             if is_remote(folder):
                 host, path = split_remote(folder)
-                _code, output = self.window_._ssh(host, "sh -c " + shlex.quote(SpaceUsage.command(path)), want_output=True)
+                code, output = self.window_._ssh(host, "sh -c " + shlex.quote(SpaceUsage.command(path)), want_output=True, timeout=3600)
                 result = SpaceUsage.parse(output)
+                if code != 0 and not result[1] and run == self.run:
+                    self.notice = T("Server neodpovedal včas.") if code == 124 else (output.strip()[-300:] or f"ssh {code}")
             else:
                 result = SpaceUsage.local(folder, lambda: run != self.run)
             try:
@@ -8755,8 +9148,9 @@ class SpaceDialog(QDialog):
             bar.setMaximumHeight(14)
             bar.setToolTip(f"{size * 100 / total:.1f} %" if total else "")
             self.table.setCellWidget(row, 2, bar)
-        self.status.setText(T("Spolu %s · položiek: %s") % (human_size(total), len(items)) if items
-                            else T("Priečinok je prázdny alebo sa nedá prečítať."))
+        self.status.setText(self.notice or (T("Spolu %s · položiek: %s") % (human_size(total), len(items)) if items
+                                            else T("Priečinok je prázdny alebo sa nedá prečítať.")))
+        self.notice = None
         self.update_buttons()
 
     def selected(self) -> list[tuple[str, int, bool]]:
@@ -8769,6 +9163,8 @@ class SpaceDialog(QDialog):
                 return None
             head = path.rstrip("/").rpartition("/")[0]
             return f"{host}:{head or ('/' if path.startswith('/') else '')}"
+        if ON_WINDOWS and os.path.splitdrive(self.folder)[1] in ("", "\\", "/"):
+            return None  # koreň disku: „C:“ bez lomky by znamenalo pracovný priečinok appky, nie disk
         up = os.path.dirname(self.folder.rstrip("/\\")) or self.folder
         return None if os.path.normcase(up) == os.path.normcase(self.folder) else up
 
@@ -8817,8 +9213,8 @@ class SpaceDialog(QDialog):
         failed = [c[0] for c in chosen if not QFile.moveToTrash(os.path.join(self.folder, c[0]))]
         self.trashed = True
         self.load()
-        if failed:
-            self.status.setText(T("Do koša sa nepodarilo presunúť: %s") % ", ".join(failed))
+        # Ukáže sa po načítaní, inak by správu hneď prepísal súčet.
+        self.notice = T("Do koša sa nepodarilo presunúť: %s") % ", ".join(failed) if failed else None
 
     def done(self, result: int) -> None:
         self.run += 1
@@ -8921,7 +9317,7 @@ class DuplicatesDialog(QDialog):
                 row = self.table.rowCount()
                 self.table.insertRow(row)
                 item = QTableWidgetItem(self.relative(path))
-                item.setToolTip(path)
+                item.setToolTip(plain(path))
                 item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsUserCheckable)
                 item.setCheckState(Qt.CheckState.Checked if path in self.marked else Qt.CheckState.Unchecked)
                 self.table.setItem(row, 0, item)
@@ -9216,6 +9612,8 @@ class TFTPDialog(QDialog):
         self.finished_transfer.connect(self._finished)
         self.mode_changed()
 
+    _upload = False
+
     def uploading(self) -> bool:
         return self.mode.currentIndex() == 0
 
@@ -9242,7 +9640,7 @@ class TFTPDialog(QDialog):
             return
         Prefs.set("tftpHost", host)
         Prefs.set("tftpPort", port)
-        upload = self.uploading()
+        upload = self._upload = self.uploading()  # smer platí pre celý prenos, aj keby sa medzitým prepla voľba
         if not upload:
             local = TFTP.local_name(name)
             if local is None:
@@ -9279,7 +9677,7 @@ class TFTPDialog(QDialog):
     def _progress(self, done, total) -> None:
         if total:
             self.bar.setValue(int(done * 1000 / total))
-        self.status.setText((T("Odosielam…") if self.uploading() else T("Sťahujem…")) + " " + human_size(done))
+        self.status.setText((T("Odosielam…") if self._upload else T("Sťahujem…")) + " " + human_size(done))
 
     def _finished(self, failure) -> None:
         self.running = False
@@ -9288,7 +9686,7 @@ class TFTPDialog(QDialog):
         self.bar.setValue(0 if failure else 1000)
         if failure:
             self.status.setText("✗ " + failure)
-        elif self.uploading():
+        elif self._upload:
             self.status.setText(T("✓ Odoslané."))
         else:
             self.downloaded = self.target
@@ -9308,6 +9706,8 @@ class Attributes:
     def exif_date(path: str) -> float | None:
         """Dátum fotenia (DateTimeOriginal, inak DateTimeDigitized) z EXIF v JPEG alebo TIFF ako čas v sekundách."""
         try:
+            if not Checksum.regular(path):  # rúra či zariadenie by okno zasekli
+                return None
             with open(path, "rb") as handle:
                 data = handle.read(256 * 1024)
         except OSError:
@@ -9857,8 +10257,11 @@ class RemoteEditor(QObject):
     @staticmethod
     def state(path: Path) -> tuple[int, int] | None:
         try:
-            info = path.stat()
+            info = os.lstat(path)
         except OSError:
+            return None
+        # Len obyčajný súbor: odkaz zo servera by editor zaviedol k inému súboru na tomto počítači.
+        if not stat.S_ISREG(info.st_mode):
             return None
         return info.st_mtime_ns, info.st_size
 
@@ -9868,7 +10271,7 @@ class RemoteEditor(QObject):
         process.setProcessEnvironment(engine_environment())
 
         def finished(code, _status) -> None:
-            lines = bytes(process.readAllStandardOutput()).decode("utf-8", "replace").splitlines()
+            lines = bytes(process.readAllStandardOutput()).decode("utf-8", "replace").split("\n")
             process.deleteLater()
             result = {}
             for line in reversed(lines):
@@ -9899,11 +10302,17 @@ class RemoteEditor(QObject):
             local = folder / name
             state = self.state(local)
             if not ok or state is None:
+                if ok and os.path.lexists(local):
+                    message = T("Na serveri je to odkaz alebo zvláštny súbor, nie obyčajný súbor.")
+                shutil.rmtree(folder, ignore_errors=True)
                 self.failure.emit(T("Súbor sa nepodarilo stiahnuť"), message)
                 return
             self.sessions.append({"remote": remote, "local": local, "state": state, "uploading": False})
             self.timer.start()
-            self.open_editor([str(local)])
+            problem = self.open_editor([str(local)])
+            if problem:
+                self.failure.emit(T("Súbor sa nepodarilo otvoriť"), problem)
+                return
             self.status.emit(T("%s: otvorené v editore. Po každom uložení sa nahrá späť na server.") % name)
         self._engine([str(folder), remote], downloaded)
 
@@ -10076,7 +10485,7 @@ class CompareDialog(QDialog):
         self.again.setEnabled(True)
         raw = bytes(process.readAllStandardOutput()).decode("utf-8", "replace").strip()
         try:
-            answer = json.loads(raw.splitlines()[-1]) if raw else {"error": bytes(process.readAllStandardError()).decode("utf-8", "replace").strip() or "?"}
+            answer = json.loads(raw.split("\n")[-1]) if raw else {"error": bytes(process.readAllStandardError()).decode("utf-8", "replace").strip() or "?"}
         except (json.JSONDecodeError, IndexError):
             answer = {"error": raw[:300] or "?"}
         self.items = [i for i in answer.get("items", []) if isinstance(i, dict) and i.get("kind") in self.STATES]
@@ -10113,7 +10522,7 @@ class CompareDialog(QDialog):
         arrow.setText("≠" if item["kind"] == "differs" and not checked else ("→" if item["toRight"] else "←"))
         arrow.setToolTip(T("Kliknutím otočíte smer prenosu") if self.can_flip(item) else "")
         self.table.item(row, 2).setText(item["path"])
-        self.table.item(row, 2).setToolTip(item["path"])
+        self.table.item(row, 2).setToolTip(plain(item["path"]))
         self.table.item(row, 3).setText(T(self.STATES[item["kind"]][0 if item["toRight"] else 1]))
         dim = self.palette().placeholderText() if hasattr(self.palette(), "placeholderText") else self.palette().mid()
         normal = self.palette().text()
@@ -10230,6 +10639,8 @@ class PreviewWindow(QDialog):
             human_size(size) if size is not None else "",
             QLocale().toString(QDateTime.fromSecsSinceEpoch(entry.mtime), QLocale.FormatType.ShortFormat) if entry.mtime else ""])))
         local = pane.plain and not pane.remote and not entry.is_dir
+        if local and not Checksum.regular(entry.path):
+            local = False  # rúra či zariadenie: čítanie by okno zaseklo
         if local:
             reader = QImageReader(entry.path)
             reader.setAutoTransform(True)
@@ -10378,11 +10789,11 @@ class SettingsDialog(QDialog):
         tools.setAutoDefault(False)
         tools.clicked.connect(lambda: DependenciesDialog(self).exec())
 
-        self.tray_box = QCheckBox(T("Zobrazovať ikonu v paneli úloh"))
+        self.tray_box = QCheckBox(T("Zobrazovať ikonu v oznamovacej oblasti"))
         self.tray_box.setChecked(Prefs.flag("showMenuBarIcon"))
         self.tray_box.setEnabled(QSystemTrayIcon.isSystemTrayAvailable())
         self.tray_box.clicked.connect(self._tray_toggled)
-        tray_note = QLabel(T("Zapnuté: po zatvorení okna ostane appka v paneli úloh, kde vidno aj priebeh prenosov. Vypnuté: zatvorením okna sa appka ukončí."))
+        tray_note = QLabel(T("Zapnuté: po zatvorení okna ostane appka v oznamovacej oblasti, kde vidno aj priebeh prenosov. Vypnuté: zatvorením okna sa appka ukončí."))
         tray_note.setWordWrap(True)
         tray_note.setStyleSheet("color: palette(placeholder-text)")
 
@@ -10670,6 +11081,7 @@ class DependenciesDialog(QDialog):
                 state = f"{T('chýba')} – <code>{tool['hint']}</code>"
             label = QLabel(f"<table><tr><td style='color:{color}; font-size:16pt; padding-right:10px'>{mark}</td>"
                            f"<td><b>{tool['name']}</b><br><span style='color:gray'>{tool['purpose']}</span><br>{state}</td></tr></table>")
+            label.setTextFormat(Qt.TextFormat.RichText)
             label.setWordWrap(True)
             label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             self.body.addWidget(label)
@@ -11005,7 +11417,7 @@ class MainWindow(QMainWindow):
             menu.addSeparator()
         for job in saved:
             item = menu.addAction(job.get("name") or SavedJobs.summary(job))
-            item.setToolTip(SavedJobs.summary(job))
+            item.setToolTip(plain(SavedJobs.summary(job)))
             item.triggered.connect(lambda _=False, j=job: self.run_saved(j))
 
     def show_transfers(self) -> None:
@@ -11141,6 +11553,10 @@ class MainWindow(QMainWindow):
             self.warn(T("Nie sú označené žiadne súbory"),
                       T("Označte súbory, ktorým chcete spočítať kontrolný súčet, alebo súbor so súčtami (napr. SHA256SUMS)."))
             return
+        if pane.remote and (pane.path.startswith("rsync://") or "::" in pane.path.split("/")[0]):
+            self.warn(T("Na tomto serveri sa súčty počítať nedajú"),
+                      T("Server je pripojený priamo cez rsync, bez ssh, takže na ňom nejde spustiť príkaz."))
+            return
         if pane.remote and all(e.is_dir for e in chosen):
             self.warn(T("Na serveri sa počítajú len súbory"), T("Označte súbory – priečinky na serveri sa neprechádzajú."))
             return
@@ -11212,7 +11628,7 @@ class MainWindow(QMainWindow):
     def space_usage(self) -> None:
         """Čo zaberá miesto v priečinku aktívneho panela (aj na serveri)."""
         pane = self.active
-        if pane.archive or not pane.path:
+        if pane.archive or not pane.path or (pane.remote and (pane.path.startswith("rsync://") or "::" in pane.path.split("/")[0])):
             self.warn(T("Veľkosti sa v archíve nepočítajú"), T("Otvorte v paneli priečinok na disku alebo na serveri."))
             return
         dialog = SpaceDialog(self, pane.path)
@@ -11294,19 +11710,12 @@ class MainWindow(QMainWindow):
                       T("Na serveri ho spustíte sami v Termináli (Nástroje → Otvoriť Terminál v tomto priečinku), ak je tam nainštalovaný."))
             return
         command = AI.agent_command(AI.agent(), pane.path)
+        if ON_WINDOWS and Terminals.chosen() == "powershell":
+            command = AI.agent_command_powershell(AI.agent())
         if ON_WINDOWS:
-            terminal = AI.windows_agent("wt")
-            arguments = ([terminal, "-d", "."] + command) if terminal else command
-            env = dict(os.environ, NoDefaultCurrentDirectoryInExePath="1")
-            subprocess.Popen(arguments, cwd=pane.path, env=env, creationflags=0 if terminal else 0x00000010)  # noqa: S603
+            os.environ.setdefault("NoDefaultCurrentDirectoryInExePath", "1")
+        if Terminals.open(pane.path, command):
             return
-        for name, here, run in (("konsole", ["--workdir"], ["-e"]), ("gnome-terminal", ["--working-directory"], ["--"]),
-                                ("xfce4-terminal", ["--working-directory"], ["-x"]), ("x-terminal-emulator", [], ["-e"]),
-                                ("xterm", [], ["-e"])):
-            if shutil.which(name):
-                subprocess.Popen([name] + (here + [pane.path] if here else []) + run + command, cwd=pane.path,
-                                 start_new_session=True)
-                return
         self.warn(T("Terminál sa nenašiel"))
 
     def apply_theme(self) -> None:
@@ -11317,6 +11726,10 @@ class MainWindow(QMainWindow):
         """Po zmene jazyka: okno sa postaví nanovo. Kým beží prenos, zmena sa prejaví až pri ďalšom spustení."""
         if self.transfers.busy or self.transfers.queue or self.pending:
             self.warn(T("Jazyk sa zmení pri ďalšom spustení"), T("Práve beží prenos, okno sa preto teraz nepostaví nanovo."))
+            return
+        if self.remote_editor.sessions:
+            # Nové okno by zahodilo súbory otvorené v editore a ich uloženie by sa už na server nenahralo.
+            self.warn(T("Jazyk sa zmení pri ďalšom spustení"), T("V editore je otvorený súbor zo servera, okno sa preto teraz nepostaví nanovo."))
             return
         apply_language()
         self.rebuilding = True
@@ -11443,10 +11856,11 @@ class MainWindow(QMainWindow):
 
     def _update_ready(self, result) -> None:
         dialog, self.update_dialog = self.update_dialog, None
+        cancelled = self.update_cancelled  # zatvorenie okna s priebehom by sa inak počítalo ako zrušenie
         if dialog is not None:
             dialog.close()
         if isinstance(result, str):
-            if not self.update_cancelled:
+            if not cancelled:
                 self.warn(T("Aktualizácia sa nepodarila"), result)
             return
         _version, setup = result
@@ -11456,7 +11870,8 @@ class MainWindow(QMainWindow):
             self.warn(T("Aktualizácia sa nepodarila"), str(error))
             return
         # Inštalátor appku aj tak zavrie; takto sa zavrie hneď a po inštalácii sa spustí nová verzia.
-        QApplication.quit()
+        # Cez quit_app: s ikonou v oznamovacej oblasti by sa okno inak len skrylo a appka by bežala ďalej.
+        self.quit_app()
 
     # Aktualizácia cez apt (Linux z repozitára)
 
@@ -11513,13 +11928,13 @@ class MainWindow(QMainWindow):
     # Import z FileZilly
 
     def import_filezilla(self, path: Path | None = None) -> None:
-        box = QMessageBox(QMessageBox.Icon.Question, "Rsync Commander", T("Preniesť miesta z FileZilly?"), parent=self)
+        box = QMessageBox(QMessageBox.Icon.Question, "Rsync Commander", T("Importovať miesta z FileZilly?"), parent=self)
         box.setInformativeText(T("Miesta typu SFTP sa pridajú do obľúbených aj s portom, používateľom, kľúčovým súborom a priečinkom. Miesta typu FTP rsync nepodporuje, tie sa preskočia. Vo FileZille sa nič nezmení."))
-        passwords = QCheckBox(T("Preniesť aj uložené heslá do peňaženky systému"))
+        passwords = QCheckBox(T("Importovať aj uložené heslá do peňaženky systému"))
         passwords.setChecked(Secrets.available())
         passwords.setEnabled(Secrets.available())
         box.setCheckBox(passwords)
-        go = box.addButton(T("Preniesť"), QMessageBox.ButtonRole.AcceptRole)
+        go = box.addButton(T("Importovať"), QMessageBox.ButtonRole.AcceptRole)
         box.addButton(T("Zrušiť"), QMessageBox.ButtonRole.RejectRole)
         box.exec()
         if box.clickedButton() is not go:
@@ -11536,7 +11951,7 @@ class MainWindow(QMainWindow):
             lines.append(T("Preskočené (%d): ") % len(outcome["skipped"]) + "; ".join(f"{a} – {b}" for a, b in outcome["skipped"]))
         lines += outcome["warnings"]
         self.filezilla_report = "\n\n".join(lines) or T("Vo FileZille sa nenašli žiadne miesta.")
-        QMessageBox.information(self, T("Prenos z FileZilly dokončený"), self.filezilla_report)
+        QMessageBox.information(self, T("Import z FileZilly dokončený"), self.filezilla_report)
 
     # Disky zo siete (SMB, AFP, NFS)
 
@@ -11691,9 +12106,10 @@ class MainWindow(QMainWindow):
                 return
             self.preview_process = None
             text = bytes(process.readAllStandardOutput()).decode("utf-8", "replace").strip()
-            self.options.preview.setText(text.splitlines()[-1] if text else hint)
+            self.options.preview.setText(text.split("\n")[-1] if text else hint)
             self.options.preview.setCursorPosition(0)
         process.finished.connect(finished)
+        process.finished.connect(process.deleteLater)
         self.preview_process = process
         process.start(ENGINE, [*ENGINE_LANGUAGE, "--headless", "copy", target.path, *sources, "--print-command",
                                *[f for f in self.options.flags() if f != "--dry-run"]])
@@ -11897,7 +12313,7 @@ class MainWindow(QMainWindow):
             self.status("")
             raw = bytes(process.readAllStandardOutput()).decode("utf-8", "replace").strip()
             try:
-                answer = json.loads(raw.splitlines()[-1]) if raw else {"error": bytes(process.readAllStandardError()).decode() or "?"}
+                answer = json.loads(raw.split("\n")[-1]) if raw else {"error": bytes(process.readAllStandardError()).decode() or "?"}
             except (json.JSONDecodeError, IndexError):
                 answer = {"error": raw[:300] or "?"}
             process.deleteLater()
@@ -11974,10 +12390,14 @@ class MainWindow(QMainWindow):
             if "--contents" in flags and os.path.realpath(destination) == os.path.realpath(sources[0]):
                 self.warn(T("Zdroj a cieľ sú rovnaké"))
                 return
-            if any(os.path.dirname(s.rstrip("/")) == destination for s in sources) and "--contents" not in flags:
+            # Porovnáva sa v tvare systému (na Windowse „\\“ a bez ohľadu na veľkosť písmen).
+            def canon(path: str) -> str:
+                return os.path.normcase(os.path.normpath(path))
+            target_here = canon(destination)
+            if any(canon(os.path.dirname(os.path.normpath(s))) == target_here for s in sources) and "--contents" not in flags:
                 self.warn(T("Zdroj a cieľ sú rovnaké"))
                 return
-            if any(destination == s or destination.startswith(s.rstrip("/") + "/") for s in sources):
+            if any(target_here == canon(s) or target_here.startswith(canon(s).rstrip(os.sep) + os.sep) for s in sources):
                 self.warn(T("Cieľ je vnútri zdroja"))
                 return
         if mode == "move":
@@ -12084,7 +12504,15 @@ class MainWindow(QMainWindow):
                 self.transfers.add(job)
 
         process.finished.connect(finished)
-        process.start(ENGINE, [*ENGINE_LANGUAGE, "--overwrite-check", job.destination, *job.sources])
+        process.errorOccurred.connect(lambda error: finished() if error == QProcess.ProcessError.FailedToStart else None)
+        # Tie isté voľby ako pri prenose (obsah priečinka, vynechané súbory…): inak by kontrola porovnávala
+        # iné cesty než prenos a ten by prepisoval bez opýtania.
+        options, flags = [], list(job.flags)
+        for index, flag in enumerate(flags):
+            if flag in ("--excludes", "--extra-args", "--files-from") and index + 1 < len(flags):
+                options += [flag, flags[index + 1]]
+        options += [flag for flag in ("--contents", "--no-archive", "--checksum-compare", "--keep-ds-store") if flag in flags]
+        process.start(ENGINE, [*ENGINE_LANGUAGE, "--overwrite-check", *options, job.destination, *job.sources])
 
     def extract(self, paths: list[str], then) -> None:
         self.status(T("Rozbaľujem z archívu…"))
@@ -12110,6 +12538,11 @@ class MainWindow(QMainWindow):
             for path in extracted:
                 if os.path.islink(path):
                     self.status(T("Nepodarilo sa"))
+                    continue
+                if risky_to_open(path):
+                    # Program či skript z archívu sa nespúšťa dvojklikom: najprv ho treba vedome rozbaliť.
+                    self.warn(T("„%s“ sa z archívu nespúšťa") % os.path.basename(path),
+                              T("Je to program alebo skript. Ak mu dôverujete, najprv ho z archívu skopírujte do priečinka."))
                     continue
                 open_external(path)
         self.extract(paths, opened)
@@ -12159,11 +12592,11 @@ class MainWindow(QMainWindow):
             explain = box.addButton(T("Vysvetliť cez AI"), QMessageBox.ButtonRole.HelpRole)
             box.exec()
             if box.clickedButton() is explain:
-                AIAnswerDialog.explain(self, T("Úloha zlyhala"), message)
+                AIAnswerDialog.explain(self, T("Prenos zlyhal"), message)
 
     # Úpravy priečinkov
 
-    def _ssh(self, host: str, command: str, want_output: bool = False) -> tuple[int, str]:
+    def _ssh(self, host: str, command: str, want_output: bool = False, timeout: int = 120) -> tuple[int, str]:
         """Jeden príkaz na serveri; mimo Windowsu zdieľa spojenie, ktoré otvorilo jadro (ControlPath ~/.ssh/rsc-%C)."""
         if not valid_host(host):
             return 1, T("Neplatný názov servera")
@@ -12174,10 +12607,10 @@ class MainWindow(QMainWindow):
         env = environment_dict()
         arguments, folder = exact_command(arguments)
         try:
-            done = subprocess.run(arguments, capture_output=True, text=True, timeout=120, env=env, stdin=subprocess.DEVNULL,
+            done = subprocess.run(arguments, capture_output=True, text=True, timeout=timeout, env=env, stdin=subprocess.DEVNULL,
                                   encoding="utf-8", errors="replace", cwd=folder, **NO_WINDOW)
         except subprocess.TimeoutExpired:
-            return 1, "timeout"
+            return 124, "" if want_output else T("Server neodpovedal včas.")
         if want_output:
             return done.returncode, done.stdout.strip() or done.stderr.strip()
         return done.returncode, (done.stderr or done.stdout).strip()
@@ -12227,12 +12660,14 @@ class MainWindow(QMainWindow):
         if pane.remote:
             host, old = split_remote(entry.path)
             new = split_remote(target)[1]
-            code, message = self._ssh(host, f"[ -e {self._remote_arg(new)} ] && exit 17; mv -- {self._remote_arg(old)} {self._remote_arg(new)}")
+            # Zmena len veľkosti písmen sa nekontroluje: na serveri, ktorý ju nerozlišuje, by názov „existoval“.
+            check = "" if name.lower() == entry.name.lower() else f"if [ -e {self._remote_arg(new)} ] || [ -L {self._remote_arg(new)} ]; then exit 17; fi; "
+            code, message = self._ssh(host, "sh -c " + shlex.quote(f"{check}mv -- {self._remote_arg(old)} {self._remote_arg(new)}"))
             if code != 0:
-                self.warn(T("Nepodarilo sa"), message or ("exists" if code == 17 else str(code)))
+                self.warn(T("Nepodarilo sa"), f"„{name}“ – " + T("už existuje") if code == 17 else (message or str(code)))
         else:
-            if os.path.lexists(target):
-                self.warn(T("Nepodarilo sa"), target)
+            if os.path.lexists(target) and not (name.lower() == entry.name.lower() and same_item(entry.path, target)):
+                self.warn(T("Nepodarilo sa"), f"„{name}“ – " + T("už existuje"))
                 return
             try:
                 os.rename(entry.path, target)
@@ -12382,7 +12817,9 @@ class MainWindow(QMainWindow):
             for entry in entries:
                 self.remote_editor.edit(entry.path)
         else:
-            open_in_editor([e.path for e in entries])
+            problem = open_in_editor([e.path for e in entries])
+            if problem:
+                self.status(problem)
 
     def open_terminal(self) -> None:
         """Terminál v priečinku aktívneho panela; na serveri ssh rovno do toho priečinka."""
@@ -12396,26 +12833,14 @@ class MainWindow(QMainWindow):
                 return
             inner = (f"cd {self._remote_arg(path)} 2>/dev/null; " if path else "") + "exec ${SHELL:-sh} -l"
             command = [ssh_tool(), *Servers.ssh_options(host), "-t", "--", host, inner]
-        if ON_WINDOWS:
+        if ON_WINDOWS and command:
             # Žiadny text od používateľa nejde cez cmd ani cez wt (oba si argumenty rozoberajú po svojom):
-            # lokálny terminál dostane priečinok ako pracovný adresár, ssh beží priamo vo vlastnej konzole.
-            new_console = 0x00000010     # CREATE_NEW_CONSOLE
+            # ssh beží priamo vo vlastnej konzole.
             env = dict(os.environ, HOME=os.environ.get("HOME", str(Path.home())), MSYS="noglob")
-            if command:
-                command, folder = exact_command(command)
-                subprocess.Popen(command, env=env, cwd=folder, creationflags=new_console)  # noqa: S603
-            elif shutil.which("wt"):
-                subprocess.Popen(["wt", "-d", "."], cwd=pane.path)  # noqa: S603, S607
-            else:
-                subprocess.Popen(["cmd.exe"], cwd=pane.path, creationflags=new_console)  # noqa: S603, S607
+            command, folder = exact_command(command)
+            subprocess.Popen(command, env=env, cwd=folder, creationflags=0x00000010)  # noqa: S603 – CREATE_NEW_CONSOLE
             return
-        for name, here, run in (("konsole", ["--workdir"], ["-e"]), ("gnome-terminal", ["--working-directory"], ["--"]),
-                                ("xfce4-terminal", ["--working-directory"], ["-x"]), ("x-terminal-emulator", [], ["-e"]),
-                                ("xterm", [], ["-e"])):
-            if not shutil.which(name):
-                continue
-            arguments = [name] + ((here + [pane.path]) if here and not pane.remote else []) + ((run + command) if command else [])
-            subprocess.Popen(arguments, cwd=None if pane.remote else pane.path, start_new_session=True)
+        if Terminals.open(None if pane.remote else pane.path, command):
             return
         self.warn(T("Terminál sa nenašiel"))
 
@@ -12759,6 +13184,8 @@ def main() -> int:
         window.apply_tray()
         # Najviac raz denne, potichu; ozve sa len pri novšej verzii (dá sa vypnúť v Nastaveniach).
         QTimer.singleShot(3000, lambda: WINDOWS and WINDOWS[0].check_updates(manual=False))
+        # Ručná kópia vedľa novšieho balíka z apt: ponúkne jej odstránenie.
+        QTimer.singleShot(1500, lambda: WINDOWS and DuplicateInstall.offer(WINDOWS[0]))
         # Pri prvom spustení (raz) ukáže Pomocné nástroje, ak niečo odporúčané chýba – ako na macOS.
         QTimer.singleShot(1500, lambda: WINDOWS and DependenciesDialog.check_at_first_launch(WINDOWS[0]))
     # Len na kontrolu vzhľadu bez obrazovky: --screenshot <súbor.png> (napr. s QT_QPA_PLATFORM=offscreen).

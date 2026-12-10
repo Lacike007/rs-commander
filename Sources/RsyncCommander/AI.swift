@@ -28,11 +28,11 @@ enum AI {
             }
         }
 
-        /// Vie služba prevziať otázku z odkazu? (Claude a ChatGPT áno, Gemini nie.)
+        /// Vie služba prevziať otázku z odkazu? Claude (?q=), ChatGPT (?prompt=), Gemini (?q=, Google ho nepopisuje,
+        /// preto ide otázka pri Gemini pre istotu aj do schránky).
         var prefills: Bool {
             switch self {
-            case .claude, .chatgpt: return true
-            case .gemini: return false
+            case .claude, .chatgpt, .gemini: return true
             case .custom: return AI.customURL.contains("{prompt}")
             }
         }
@@ -137,7 +137,7 @@ enum AI {
         case .chatgpt:
             text = "https://chatgpt.com/" + (prompt.isEmpty ? "" : "?prompt=" + encoded)
         case .gemini:
-            text = "https://gemini.google.com/app"
+            text = "https://gemini.google.com/app" + (prompt.isEmpty ? "" : "?q=" + encoded)
         case .custom:
             guard customURL.lowercased().hasPrefix("https://") else { return nil }
             text = customURL.replacingOccurrences(of: "{prompt}", with: encoded)
@@ -211,8 +211,7 @@ enum AI {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("rsc-ai-\(UUID().uuidString.prefix(8)).command")
         try agentScript(agent, folder: folder).write(to: url, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
-        let terminal = URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app")
-        NSWorkspace.shared.open([url], withApplicationAt: terminal, configuration: NSWorkspace.OpenConfiguration())
+        try TerminalApp.chosen.open(folder: folder, script: url)
     }
 
     /// Cesta k agentovi podľa prihlasovacieho shellu (tam býva ~/.local/bin a pod.); nil = nenájdený.
@@ -465,7 +464,8 @@ final class AskAIController: NSObject, NSTextViewDelegate {
         let target: URL?
         if viaLink {
             target = AI.url(service, prompt: text, desktopApp: usesApp)
-            if !inlined { AI.copyFiles(paths) }
+            // Gemini odkaz s otázkou oficiálne nepopisuje: keď sú súbory už v otázke, je v schránke aj celá otázka.
+            if !inlined { AI.copyFiles(paths) } else if service == .gemini { AI.copyText(text) }
         } else {
             target = service == .custom ? (AI.customURL.lowercased().hasPrefix("https://")
                 ? URL(string: AI.customURL.replacingOccurrences(of: "{prompt}", with: "")) : nil)
@@ -486,6 +486,7 @@ final class AISettingsPane: NSObject, NSTextFieldDelegate {
     private let customField = NSTextField()
     private let appToggle = NSButton(checkboxWithTitle: L("Claude otvárať v appke Claude (ak je nainštalovaná)"), target: nil, action: nil)
     private let agentPopup = NSPopUpButton()
+    private let terminalPopup = NSPopUpButton()
     private let agentStatus = NSTextField(labelWithString: "")
     private let agentLink = NSButton()
 
@@ -556,6 +557,19 @@ final class AISettingsPane: NSObject, NSTextFieldDelegate {
         let agentRow = NSStackView(views: [NSTextField(labelWithString: L("Agent:")), agentPopup])
         agentRow.orientation = .horizontal
         agentRow.spacing = 8
+        // Terminál: len nainštalované; platí aj pre „Otvoriť Terminál v tomto priečinku“.
+        let terminals = TerminalApp.installed
+        for terminal in terminals {
+            terminalPopup.addItem(withTitle: terminal.title)
+            terminalPopup.lastItem?.representedObject = terminal.rawValue
+        }
+        terminalPopup.selectItem(at: terminals.firstIndex(of: TerminalApp.chosen) ?? 0)
+        terminalPopup.target = self
+        terminalPopup.action = #selector(terminalChosen)
+        let terminalRow = NSStackView(views: [NSTextField(labelWithString: L("Terminál:")), terminalPopup])
+        terminalRow.orientation = .horizontal
+        terminalRow.spacing = 8
+        terminalPopup.toolTip = L("V ňom sa otvorí AI agent aj „Otvoriť Terminál v tomto priečinku“.")
         agentStatus.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
         agentLink.isBordered = false
         agentLink.contentTintColor = .linkColor
@@ -571,7 +585,7 @@ final class AISettingsPane: NSObject, NSTextFieldDelegate {
         view.alignment = .leading
         view.spacing = 10
         for item in [heading(L("AI v prehliadači")), intro, how, showToggle, serviceRow, customRow, customNote, appToggle, links,
-                     heading(L("AI agent v Termináli")), agentRow, agentStatusRow, agentNote, privacy] as [NSView] {
+                     heading(L("AI agent v Termináli")), agentRow, terminalRow, agentStatusRow, agentNote, privacy] as [NSView] {
             view.addArrangedSubview(item)
         }
         view.setCustomSpacing(18, after: links)
@@ -591,6 +605,12 @@ final class AISettingsPane: NSObject, NSTextFieldDelegate {
     }
 
     func controlTextDidChange(_ obj: Notification) { AI.customURL = customField.stringValue }
+
+    @objc private func terminalChosen() {
+        if let raw = terminalPopup.selectedItem?.representedObject as? String, let terminal = TerminalApp(rawValue: raw) {
+            TerminalApp.chosen = terminal
+        }
+    }
 
     @objc private func agentChosen() {
         AI.agent = AI.Agent.allCases[max(0, agentPopup.indexOfSelectedItem)]

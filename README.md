@@ -26,7 +26,7 @@ opens from the **?** button in the app window.
 - open files in their default apps, preview with Space (Quick Look), edit in an editor with F4 – including files on a server
 - servers over SSH: browse right in a pane, upload and download, key files, passwords in the macOS Keychain, import of FileZilla sites; SMB/AFP/NFS network shares
 - optionally without the menu bar icon – as a regular Dock app
-- English and Slovak interface, switchable at runtime
+- Interface in English, Slovak, Czech, French, Spanish and Polish, switchable at runtime
 
 ## Requirements
 
@@ -180,7 +180,7 @@ favorites, mounted volumes and recent destinations; you can also restore the def
 there and, under *Edit Favorites…*, change an item's name, path and, for a server, its
 address, user, port and key file. The context menu also has Rename, Delete and New Folder.
 
-**Language:** the interface is available in English and Slovak. It follows the system
+**Language:** the interface is available in English, Slovak, Czech, French, Spanish and Polish. It follows the system
 language by default; switch it in the menu bar icon's menu or in the app menu →
 *Jazyk / Language*.
 

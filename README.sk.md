@@ -177,7 +177,7 @@ obľúbených, pripojených diskov a naposledy použitých cieľov; dá sa tam a
 zoznam a cez *Upraviť obľúbené…* zmeniť názov, cestu, a pri serveri aj adresu, používateľa,
 port a kľúčový súbor. V kontextovom menu je aj Premenovať, Zmazať a Nový priečinok.
 
-**Jazyk:** rozhranie je po slovensky a po anglicky. Predvolene sa riadi jazykom systému;
+**Jazyk:** rozhranie je po slovensky, anglicky, česky, francúzsky, španielsky a poľsky. Predvolene sa riadi jazykom systému;
 prepnete ho v menu ikony v lište alebo v menu appky → *Jazyk / Language*.
 
 Pod panelmi sú voľby rsyncu: overenie po prenose, skúška nanečisto, limit rýchlosti, archívny
@@ -426,7 +426,7 @@ Okno je rozložené ako na macOS:
 - obľúbené s farbami a ikonami, export a import `.rscfav` (ten istý súbor ako na macOS)
 - heslá k serverom v peňaženke systému (KWallet, GNOME Keyring cez `secret-tool`)
 - nastavenia: jazyk, svetlý a tmavý vzhľad, témy panelov, editor, kontrola aktualizácií
-- ikona v paneli úloh s priebehom prenosov; po zatvorení okna appka beží ďalej
+- ikona v oznamovacej oblasti s priebehom prenosov; po zatvorení okna appka beží ďalej
 
 Oproti macOS chýba len potvrdenie uloženého hesla odtlačkom prsta. Kontrola aktualizácií je
 rovnaká ako na macOS: najviac raz denne jedna anonymná otázka na GitHub, vypína sa v Nastaveniach.

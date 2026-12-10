@@ -7,6 +7,8 @@ Kopírovanie, kopírovanie z archívu, nový priečinok, premenovanie, mazanie d
 existujúcich súborov. Dialógy sa odklikávajú samy (ako by ich odklikol používateľ).
 """
 import os
+import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -126,6 +128,13 @@ app = QApplication(sys.argv)
 window = rc.MainWindow()
 window.show()
 check(rc.ENGINE is not None, f"jadro nájdené: {rc.ENGINE}")
+
+# Každý text pre T("…") má anglický preklad (inak by sa v anglickom okne a vo fr/es/cs/pl ukázal po slovensky)
+_source = Path(rc.__file__).read_text(encoding="utf-8")
+_body = _source[:_source.index("EN = {")] + _source[_source.index("def T(text"):]
+_untranslated = sorted({eval('"' + "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(0))) + '"')
+                        for m in re.finditer(r'\bT\(\s*"((?:[^"\\]|\\.)*)"(\s*\n\s*"(?:[^"\\]|\\.)*")*', _body)} - set(rc.EN))
+check(not _untranslated, f"texty bez anglického prekladu: {_untranslated[:5]}")
 
 window.left.navigate(str(src))
 window.right.navigate(str(dst))
@@ -774,7 +783,7 @@ fz.write_text('''<?xml version="1.0" encoding="UTF-8"?>
 </Servers></FileZilla3>''')
 check(rc.FileZilla.decode_remote_dir("1 0 4 home 3 web") == "/home/web" and rc.FileZilla.decode_remote_dir("") is None, "FileZilla: cesta na serveri")
 rc.Favorites.save([])
-answers["box"] = "Preniesť"
+answers["box"] = "Importovať"
 window.import_filezilla(fz)
 answers["box"] = None
 paths = [i["path"] for i in rc.Favorites.load()]
@@ -1401,8 +1410,9 @@ if not WIN:
     check(C.file(str(base / "rura"), "sha256") is None and rc.FileDiff.compare(str(base / "rura"), str(base / "rura"))[0] == "failed",
           "súčty a porovnanie: FIFO sa neotvára")
     os.unlink(base / "rura")
-command = C.remote_command("md5", "/srv/a b", ["x'y", "-z"])
-check(command.startswith("cd -- '/srv/a b' || exit 1;") and "md5sum -- 'x'\"'\"'y' -z" in command and "md5 -r --" in command
+command = C.remote_command("md5", "/srv/a b", ["x'y", "-z", "-"])
+inner = shlex.split(command)[2] if command.startswith("sh -c ") else ""
+check(inner.startswith("cd -- '/srv/a b' || exit 1;") and "md5sum -- 'x'\"'\"'y' -z ./-" in inner and "md5 -r --" in inner
       and C.remote_command("crc32", ".", ["a"]) is None, "súčty: príkaz na serveri")
 QApplication.clipboard().setText("900150983cd24fb0d6963f7d28e17f72")
 dialog = rc.ChecksumDialog(window, str(sums), ["abc.txt", "podpriecinok"], {"podpriecinok"})
@@ -1468,6 +1478,34 @@ except RuntimeError as error:
     check(False, f"rozpoznať text: {error}")
 if saved_tesseract is None:
     os.environ.pop("RSYNCCOMMANDER_TESSERACT", None)
+else:
+    os.environ["RSYNCCOMMANDER_TESSERACT"] = saved_tesseract
+# Skutočný tesseract, ak je v systéme: obrázok aj sken v PDF (cez pdftoppm)
+if not WIN and shutil.which("tesseract") and not saved_tesseract:
+    real_dir = base / "ocr-real"
+    real_dir.mkdir()
+    shutil.copyfile(ocr_dir / "sken.png", real_dir / "sken.png")
+    try:
+        real_inputs = [str(real_dir / "sken.png")]
+        if shutil.which("pdftoppm"):
+            real_inputs.append(rc.make_pdf([str(real_dir / "sken.png")]))
+        real_texts = [Path(m).read_text(encoding="utf-8") for m in rc.recognize_text(real_inputs)]
+        check(len(real_texts) == len(real_inputs) and all("2026" in t and "Bratislava" in t for t in real_texts),
+              f"rozpoznať text skutočným tesseractom ({rc.ocr_languages(shutil.which('tesseract'))}) {real_texts}")
+    except RuntimeError as error:
+        check(False, f"rozpoznať text skutočným tesseractom: {error}")
+
+# Terminál pre agenta a „Otvoriť Terminál“: argumenty podľa zvoleného terminálu
+check([rc.Terminals.linux_arguments("ghostty", "/a b", ["sh", "-c", "x"]), rc.Terminals.linux_arguments("wezterm", "/a", None),
+       rc.Terminals.linux_arguments("kitty", "/a", ["claude"]), rc.Terminals.linux_arguments("xterm", "/a", ["sh"]),
+       rc.Terminals.linux_arguments("gnome-terminal", "/a", ["sh"])]
+      == [["ghostty", "--working-directory=/a b", "-e", "sh", "-c", "x"], ["wezterm", "start", "--cwd", "/a"],
+          ["kitty", "--directory", "/a", "claude"], ["xterm", "-e", "sh"], ["gnome-terminal", "--working-directory", "/a", "--", "sh"]],
+      "terminál: argumenty")
+saved_terminal = rc.Prefs.text("terminalApp", "")
+rc.Prefs.set("terminalApp", "neexistuje")
+check(rc.Terminals.chosen() == (rc.Terminals.installed()[0][0] if rc.Terminals.installed() else None), "terminál: neznámy → prvý nainštalovaný")
+rc.Prefs.set("terminalApp", saved_terminal)
 
 # Čo zaberá miesto: du (na Windowse vlastný prechod), okno s prechodom do priečinka a späť
 space_dir = base / "miesto"
@@ -1497,7 +1535,7 @@ check(space.target == (space.folder, "Rock'n roll.txt"), f"čo zaberá miesto: u
 check([rc.AI.url("claude", "Zhrň & prelož?", False), rc.AI.url("claude", "a", True), rc.AI.url("chatgpt", "x y", False),
        rc.AI.url("gemini", "x", False), rc.AI.url("claude", "č" * (rc.AI.PROMPT_LIMIT + 1), False)]
       == ["https://claude.ai/new?q=Zhr%C5%88%20%26%20prelo%C5%BE%3F", "claude://claude.ai/new?q=a", "https://chatgpt.com/?prompt=x%20y",
-          "https://gemini.google.com/app", None], "AI: odkazy s otázkou")
+          "https://gemini.google.com/app?q=x", None], "AI: odkazy s otázkou")
 ai_dir = base / "ai"
 ai_dir.mkdir()
 (ai_dir / "poznamka.txt").write_text("obsah súboru", encoding="utf-8")
@@ -1524,10 +1562,10 @@ opened.clear()
 dialog = rc.AskAIDialog(window, [bin_path])
 dialog.service.setCurrentIndex(dialog.service.findData("gemini"))
 dialog.prompt.setPlainText("Čo je to?")
-check(not dialog.via_link() and not dialog.inline_box.isVisible(), "AI: Gemini otázku z odkazu neprevezme")
+check(dialog.via_link() and not dialog.inline_box.isVisible(), "AI: Gemini otázku prevezme z odkazu")
 dialog.go()
-check(opened == ["https://gemini.google.com/app"] and QApplication.clipboard().text() == "Čo je to?" and rc.Prefs.text("aiService") == "gemini",
-      f"AI: Gemini – otázka v schránke {opened}")
+check(opened == ["https://gemini.google.com/app?q=%C4%8Co%20je%20to%3F"] and rc.Prefs.text("aiService") == "gemini",
+      f"AI: Gemini s otázkou v odkaze {opened}")
 opened.clear()
 dialog = rc.AskAIDialog(window, [bin_path])
 dialog.service.setCurrentIndex(dialog.service.findData("chatgpt"))
@@ -1653,7 +1691,7 @@ check(answer_dialog is not None and answer_dialog.answer.toPlainText() == "Odpov
       f"AI API: odpoveď v okne appky ({answer_dialog.answer.toPlainText() if answer_dialog else None!r})")
 if answer_dialog:
     answer_dialog.close()
-explained = rc.AIAnswerDialog.explain(window, "Úloha zlyhala", "rsync error: some files could not be transferred (code 23)")
+explained = rc.AIAnswerDialog.explain(window, "Prenos zlyhal", "rsync error: some files could not be transferred (code 23)")
 check(explained.answer.toPlainText().startswith(rc.T("Odoslané:")), "AI API: vysvetlenie chyby ukáže, čo sa odoslalo")
 wait(lambda: explained.answer.toPlainText() == "Odpoveď zo servera", 15)
 check(explained.answer.toPlainText() == "Odpoveď zo servera" and "code 23" in api_requests[-1]["messages"][-1]["content"][-1]["text"]

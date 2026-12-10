@@ -436,7 +436,9 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
 
     func navigate(to raw: String, select names: Set<String> = []) {
         let previous = path
-        let trimmed = raw.trimmingCharacters(in: .whitespaces)
+        // Priečinok, ktorého názov sa končí medzerou, sa musí dať otvoriť: orezáva sa len to, čo ako priečinok neexistuje.
+        let trimmed = RsyncCommand.isRemote(raw) ? String(raw.drop(while: { $0 == " " || $0 == "\t" }))
+            : RsyncCommand.isDirectory((raw as NSString).expandingTildeInPath) ? raw : raw.trimmingCharacters(in: .whitespaces)
         if RsyncCommand.isRemote(trimmed) {
             path = RemoteLocation(trimmed)?.full ?? trimmed
         } else {
@@ -1243,9 +1245,9 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
 
         if let location = RemoteLocation(path) {
             let paths = targets.compactMap { RemoteLocation($0.path)?.path }
-            let byRemotePath = Dictionary(uniqueKeysWithValues: targets.compactMap { entry in
+            let byRemotePath = Dictionary(targets.compactMap { entry in
                 RemoteLocation(entry.path).map { ($0.path, entry.path) }
-            })
+            }, uniquingKeysWith: { first, _ in first })
             let command = "du -sk -- " + paths.map { SSH.quote($0) }.joined(separator: " ")
             SSH.run(host: location.host, command: command) { [weak self] status, output in
                 guard let self, !run.isCancelled else { return }

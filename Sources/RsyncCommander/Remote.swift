@@ -272,7 +272,7 @@ enum SSH {
 /// Výpis priečinka na serveri cez `rsync --list-only` – formát je rovnaký bez ohľadu na systém servera.
 enum RemoteLister {
     private static let lineRegex = try! NSRegularExpression(
-        pattern: #"^([dlbcps\-][rwxsStT\-]{9})\s+([\d,.]*)\s+(\d{4}/\d\d/\d\d)\s+(\d\d:\d\d:\d\d)\s+(.+)$"#)
+        pattern: #"^([dlbcps\-][rwxsStT\-]{9})\s+([\d,.]*)\s+(\d{4}/\d\d/\d\d)\s+(\d\d:\d\d:\d\d) (.+)$"#)
 
     private static let dateFormatter: DateFormatter = {
         let f = DateFormatter()

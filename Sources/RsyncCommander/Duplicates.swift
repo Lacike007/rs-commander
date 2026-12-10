@@ -22,7 +22,10 @@ enum Duplicates {
         while limit.map({ read < $0 }) ?? true {
             if cancelled() { return nil }
             let want = limit.map { min(1 << 20, $0 - read) } ?? 1 << 20
-            guard let chunk = try? handle.read(upToCount: want), !chunk.isEmpty else { break }
+            // Chyba čítania: súčet časti súboru by sa nesmel vydávať za súčet celého.
+            let chunk: Data
+            do { chunk = try handle.read(upToCount: want) ?? Data() } catch { return nil }  // nil od read = koniec súboru
+            if chunk.isEmpty { break }
             hasher.update(data: chunk)
             read += chunk.count
         }

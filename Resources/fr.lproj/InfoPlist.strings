@@ -3,3 +3,4 @@
 "NSDownloadsFolderUsageDescription" = "Rsync Commander copie les fichiers que vous choisissez.";
 "NSRemovableVolumesUsageDescription" = "Rsync Commander copie des fichiers vers les disques externes que vous choisissez.";
 "NSNetworkVolumesUsageDescription" = "Rsync Commander copie des fichiers vers les volumes réseau que vous choisissez.";
+"NSLocalNetworkUsageDescription" = "Rsync Commander recherche sur votre réseau les ordinateurs qui proposent SSH ou le partage de fichiers, pour que vous puissiez en choisir un lors de la connexion.";

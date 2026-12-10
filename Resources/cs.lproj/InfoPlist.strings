@@ -3,3 +3,4 @@
 "NSDownloadsFolderUsageDescription" = "Rsync Commander kopíruje soubory, které vyberete.";
 "NSRemovableVolumesUsageDescription" = "Rsync Commander kopíruje soubory na externí disky, které vyberete.";
 "NSNetworkVolumesUsageDescription" = "Rsync Commander kopíruje soubory na síťové svazky, které vyberete.";
+"NSLocalNetworkUsageDescription" = "Rsync Commander hledá v síti počítače s SSH nebo sdílením souborů, abyste si při připojování mohli jeden vybrat.";

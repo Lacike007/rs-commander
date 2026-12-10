@@ -422,9 +422,9 @@ enum QuickActions {
         defer { try? FileManager.default.removeItem(atPath: work) }
         let built = (work as NSString).appendingPathComponent("archive." + format.ext)
         let p = Process()
-        // Meno začínajúce „@“ by bsdtar aj za „--“ bral ako archív, ktorého obsah má pribaliť: dostane „./“
-        // a -s ho z mien v archíve zase odstráni.
-        let operands = names.map { $0.hasPrefix("@") ? "./" + $0 : $0 }
+        // Meno začínajúce „@“ by bsdtar aj za „--“ bral ako archív, ktorého obsah má pribaliť, a „-C…“ ako
+        // zmenu priečinka (zbalil by potom niečo iné než vybrané): dostanú „./“ a -s ho z mien v archíve odstráni.
+        let operands = names.map { $0.hasPrefix("@") || $0.hasPrefix("-") ? "./" + $0 : $0 }
         p.setExact(tool: "/usr/bin/tar", arguments: ["-c"] + format.tarOptions
                    + ["--no-mac-metadata", "--uid", "0", "--gid", "0", "--uname", "", "--gname", "",
                       "-s", "|^\\./||", "-f", built, "-C", folder, "--"] + operands)

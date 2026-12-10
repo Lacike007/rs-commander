@@ -80,7 +80,7 @@ enum FileDiff {
         let (status, output) = run("/usr/bin/cmp", ["--", left, right])
         switch status {
         case 0: return .same
-        case 1: return .binary(output.contains("EOF") ? L("Jeden súbor je začiatkom druhého, druhý je dlhší.")
+        case 1: return .binary(output.hasPrefix("cmp: EOF on ") ? L("Jeden súbor je začiatkom druhého, druhý je dlhší.")
                                : L("Súbory sa líšia: \(firstDifference(output) ?? output.trimmingCharacters(in: .whitespacesAndNewlines))"))
         default: return .failed(output.trimmingCharacters(in: .whitespacesAndNewlines))
         }
@@ -88,7 +88,7 @@ enum FileDiff {
 
     /// „a b differ: char 1234, line 5“ → „od bajtu 1234“.
     private static func firstDifference(_ output: String) -> String? {
-        guard let range = output.range(of: #"(char|byte) (\d+)"#, options: .regularExpression) else { return nil }
+        guard let range = output.range(of: #"(char|byte) (\d+)"#, options: [.regularExpression, .backwards]) else { return nil }
         let number = output[range].split(separator: " ").last.map(String.init) ?? ""
         return L("prvý rozdiel je na bajte \(number)")
     }
