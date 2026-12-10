@@ -38,9 +38,14 @@ payload() {
 }
 
 # Popis pre Discover / GNOME Softvér (AppStream): názov, autor, licencia, ikona.
+# Zoznam vydaní ostane, ako je; chýba v ňom táto verzia (zostavenie pred set-version.sh), pridá sa navrch.
 metainfo() {
-    sed "s|<release version=\"[^\"]*\" date=\"[^\"]*\"/>|<release version=\"$VERSION\" date=\"$(date +%F)\"/>|" \
-        "$ROOT/linux/rsync-commander.metainfo.xml"
+    if grep -q "<release version=\"$VERSION\"" "$ROOT/linux/rsync-commander.metainfo.xml"; then
+        cat "$ROOT/linux/rsync-commander.metainfo.xml"
+    else
+        awk -v line="    <release version=\"$VERSION\" date=\"$(date +%F)\"/>" \
+            '!done && /<release version=/ { print line; done = 1 } { print }' "$ROOT/linux/rsync-commander.metainfo.xml"
+    fi
 }
 
 desktop_entry() {

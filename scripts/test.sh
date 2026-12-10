@@ -215,6 +215,9 @@ perms() { stat -c %a "$1" 2> /dev/null || stat -f %Lp "$1" }
     || { fail "cez SSH: práva cieľového priečinka ostanú ($(perms "$WORK/domov"))"; sed 's/^/        /' "$WORK/out.txt" }
 unset RSC_SSH_TOOL
 
+# Číslo verzie je všade rovnaké (Info.plist, okno Qt, metainfo pre Discover a GNOME Softvér).
+check "verzia všade rovnaká" "$ROOT/scripts/release/set-version.sh" --check
+
 # Okno pre Linux (Qt), ak je PySide6: preklikne ho bez obrazovky.
 if (( ! MAC )) && python3 -c "import PySide6.QtWidgets" 2> /dev/null; then
     # Okno dostane jadro, ktoré sa práve zostavilo, nie staršie z build/linux.
