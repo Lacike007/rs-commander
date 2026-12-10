@@ -9,7 +9,8 @@
 #   a appku z tar.gz do ~/.local (balík pre tieto systémy zatiaľ nie je).
 # macOS: stiahne appku z posledného vydania, overí SHA-256, uloží ju do /Applications (alebo ~/Applications)
 #   a ponúkne novší rsync cez Homebrew.
-# Sťahuje len z github.com a lacike007.github.io; súbory overuje kontrolnými súčtami z vydania.
+# Sťahuje len z github.com a lacike007.github.io; súbory overuje podpísaným manifestom vydania (Ed25519, kľúč je
+# v tomto skripte; treba OpenSSL 3, na macOS z Homebrew), inak aspoň kontrolnými súčtami z vydania.
 # Na skúšky: RSC_APP_DIR=<priečinok> (macOS, inam než do Applications, bežiaca appka sa nezatvára),
 #            RSC_METHOD=tarball (Linux bez apt repozitára), RSC_SKIP_DEPS=1 (bez inštalácie závislostí).
 set -eu
@@ -57,6 +58,52 @@ verify() {
     say "✓ SHA-256 $(basename "$1")"
 }
 
+# Verejný kľúč vydavateľa (Ed25519; ten istý nesie appka pre aktualizáciu na Windowse). Je v tomto skripte,
+# nie vo vydaní: podvrhnutý súbor vo vydaní spolu s podvrhnutým súčtom tak neprejde.
+PUBLIC_KEY='-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAm7yo6ytXNfbs47UkEVrSAfZFBHmajq7Kk3LAKEbIfVI=
+-----END PUBLIC KEY-----'
+
+openssl3() {
+    # OpenSSL 3 vie Ed25519; LibreSSL v macOS nie (vtedy ostane len kontrolný súčet).
+    for candidate in openssl /opt/homebrew/bin/openssl /usr/local/bin/openssl; do
+        if have "$candidate" && "$candidate" version 2> /dev/null | grep -q '^OpenSSL [3-9]'; then
+            printf '%s' "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# signed_sha256 <verzia> <druh: linux|macos> → podpísaný súčet z manifestu vydania; prázdne, keď sa podpis
+# nedá overiť (chýba OpenSSL 3 alebo staršie vydanie bez neho). Neplatný podpis inštaláciu zastaví.
+signed_sha256() {
+    tool="$(openssl3)" || { say "– podpis sa nedá overiť (chýba OpenSSL 3), len SHA-256 / signature not checked (no OpenSSL 3), SHA-256 only" >&2; return 0; }
+    curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$WORK/manifest.json" "$RELEASES/download/v$1/rsync-commander-update.json" 2> /dev/null \
+        && curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$WORK/manifest.sig" "$RELEASES/download/v$1/rsync-commander-update.json.sig" 2> /dev/null \
+        || { say "– vydanie nemá podpísaný manifest, len SHA-256 / no signed manifest, SHA-256 only" >&2; return 0; }
+    printf '%s\n' "$PUBLIC_KEY" > "$WORK/public.pem"
+    base64 -d < "$WORK/manifest.sig" > "$WORK/manifest.sig.bin" 2> /dev/null \
+        || base64 -D < "$WORK/manifest.sig" > "$WORK/manifest.sig.bin" 2> /dev/null || fail "podpis sa nedá prečítať / unreadable signature"
+    "$tool" pkeyutl -verify -rawin -pubin -inkey "$WORK/public.pem" -in "$WORK/manifest.json" -sigfile "$WORK/manifest.sig.bin" > /dev/null 2>&1 \
+        || fail "podpis vydania nesedí / release signature is invalid"
+    grep -q "\"version\": \"$1\"" "$WORK/manifest.json" || fail "podpísaný manifest je pre inú verziu / signed manifest is for another version"
+    # Súčet z bloku "sha256" (manifest píše update-manifest.sh, jeden kľúč na riadok).
+    digest="$(awk -v kind="\"$2\":" '/"sha256": \{/ { block = 1; next } block && /\}/ { block = 0 }
+        block && $1 == kind { gsub(/[",]/, "", $2); print $2 }' "$WORK/manifest.json")"
+    if [ -z "$digest" ]; then
+        say "– podpísaný manifest bez súboru $2, len SHA-256 / not in the signed manifest, SHA-256 only" >&2
+        return 0
+    fi
+    say "✓ podpis vydania / release signature" >&2
+    printf '%s' "$digest"
+}
+
+# verify_release <súbor> <súčet zo SHA256SUMS> <podpísaný súčet alebo prázdne>: podpísaný má prednosť.
+verify_release() {
+    verify "$1" "${3:-$2}"
+}
+
 # --- macOS ---------------------------------------------------------------------------------------------
 
 install_mac() {
@@ -64,7 +111,8 @@ install_mac() {
     say "Rsync Commander $version pre macOS / for macOS"
     download "$RELEASES/download/v$version/RsyncCommander.zip" "$WORK/RsyncCommander.zip"
     download "$RELEASES/download/v$version/RsyncCommander.zip.sha256" "$WORK/zip.sha256"
-    verify "$WORK/RsyncCommander.zip" "$(cut -d' ' -f1 < "$WORK/zip.sha256")"
+    signed="$(signed_sha256 "$version" macos)" || exit 1
+    verify_release "$WORK/RsyncCommander.zip" "$(cut -d' ' -f1 < "$WORK/zip.sha256")" "$signed"
     ditto -x -k "$WORK/RsyncCommander.zip" "$WORK/app"
     [ -d "$WORK/app/Rsync Commander.app" ] || fail "v archíve nie je appka / app missing in the archive"
     target="${RSC_APP_DIR:-/Applications}"
@@ -126,7 +174,8 @@ install_tarball() {
     name="rsync-commander-$version-linux-x86_64"
     download "$RELEASES/download/v$version/$name.tar.gz" "$WORK/$name.tar.gz"
     download "$RELEASES/download/v$version/SHA256SUMS-linux.txt" "$WORK/SHA256SUMS"
-    verify "$WORK/$name.tar.gz" "$(grep "  $name.tar.gz\$" "$WORK/SHA256SUMS" | cut -d' ' -f1)"
+    signed="$(signed_sha256 "$version" linux)" || exit 1
+    verify_release "$WORK/$name.tar.gz" "$(grep "  $name.tar.gz\$" "$WORK/SHA256SUMS" | cut -d' ' -f1)" "$signed"
     # Záloha cez Python, keby systémový tar zlyhal (napr. GNU tar pod emuláciou x86_64); filter „data“
     # nepustí cesty mimo priečinka ani špeciálne súbory.
     tar -xzf "$WORK/$name.tar.gz" -C "$WORK" 2> /dev/null || python3 -c '

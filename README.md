@@ -57,7 +57,10 @@ Applications (fetched by curl it carries no quarantine flag, so it opens without
 Linux with apt (Ubuntu, Debian, KDE neon, Mint) it adds the signed repository and installs the package
 – later versions come with system updates. On Fedora, RHEL (dnf/yum), openSUSE (zypper) and Arch Linux
 (pacman) it installs the dependencies with the package manager and the app from the tar.gz into
-`~/.local` (run it as a normal user; sudo asks for the password). Read the script first if you like:
+`~/.local` (run it as a normal user; sudo asks for the password). Downloads are checked against the
+release's signed manifest (Ed25519; the public key is inside the script, not in the release) when OpenSSL 3
+is available – on Linux it always is, on the Mac it comes with Homebrew (`brew install openssl`); without it
+only the SHA-256 from the release is checked. Read the script first if you like:
 [`scripts/get.sh`](scripts/get.sh).
 
 ### Prebuilt app

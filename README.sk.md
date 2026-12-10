@@ -56,7 +56,9 @@ cez curl nemá značku karantény, takže sa otvorí bez blokovania). Na Linuxe 
 KDE neon, Mint) pridá podpísaný repozitár a nainštaluje balík – ďalšie verzie prídu s aktualizáciami
 systému. Na Fedore, RHEL (dnf/yum), openSUSE (zypper) a Arch Linuxe (pacman) doinštaluje závislosti
 správcom balíkov a appku z tar.gz do `~/.local` (spúšťajte ako bežný používateľ, heslo sa pýta cez sudo).
-Skript si pred spustením môžete prečítať: [`scripts/get.sh`](scripts/get.sh).
+Stiahnuté súbory overí podpísaným manifestom vydania (Ed25519; verejný kľúč je v skripte, nie vo vydaní), keď
+je k dispozícii OpenSSL 3 – na Linuxe vždy, na Macu z Homebrew (`brew install openssl`); bez neho overí len
+SHA-256 z vydania. Skript si pred spustením môžete prečítať: [`scripts/get.sh`](scripts/get.sh).
 
 ### Hotová appka
 

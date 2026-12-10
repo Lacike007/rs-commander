@@ -16,11 +16,19 @@ OPENSSL="$(command -v /opt/homebrew/bin/openssl || command -v openssl)"
 SETUP="rsync-commander-$VERSION-windows-x64-setup.exe"
 [ -f "$DIR/$SETUP" ] || { echo "Chýba $DIR/$SETUP" >&2; exit 1; }
 [ -f "$KEY" ] || { echo "Chýba podpisový kľúč $KEY" >&2; exit 1; }
+# Podpísané sú aj súčty pre Linux a macOS (ak sú v priečinku): podľa nich ich overuje inštalácia jedným príkazom
+# (scripts/get.sh), ktorá verejný kľúč nesie v sebe – podvrhnuté súbory vo vydaní tak neprejdú.
 python3 - "$DIR" "$VERSION" "$SETUP" <<'PY'
-import hashlib, json, sys
+import hashlib, json, os, sys
 folder, version, setup = sys.argv[1:4]
-digest = hashlib.sha256(open(f"{folder}/{setup}", "rb").read()).hexdigest()
-manifest = {"app": "rsync-commander", "version": version, "files": {"windows": setup}, "sha256": {"windows": digest}}
+names = {"windows": setup, "linux": f"rsync-commander-{version}-linux-x86_64.tar.gz",
+         "deb": f"rsync-commander_{version}_amd64.deb", "macos": "RsyncCommander.zip"}
+names = {kind: name for kind, name in names.items() if os.path.isfile(f"{folder}/{name}")}
+for kind in ("linux", "macos"):
+    if kind not in names:
+        print(f"Pozor: v {folder} chýba súbor pre {kind} – get.sh ho overí len kontrolným súčtom.", file=sys.stderr)
+digests = {kind: hashlib.sha256(open(f"{folder}/{name}", "rb").read()).hexdigest() for kind, name in names.items()}
+manifest = {"app": "rsync-commander", "version": version, "files": names, "sha256": digests}
 open(f"{folder}/rsync-commander-update.json", "w", encoding="utf-8").write(json.dumps(manifest, indent=1) + "\n")
 PY
 "$OPENSSL" pkeyutl -sign -rawin -inkey "$KEY" -in "$DIR/rsync-commander-update.json" -out "$DIR/update.sig.bin"

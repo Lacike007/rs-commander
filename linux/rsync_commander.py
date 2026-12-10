@@ -9125,8 +9125,23 @@ class SpaceUsage:
         return sum(i[1] for i in items), items
 
     @staticmethod
-    def walk_size(path: str, cancelled) -> int:
+    def file_size(entry, seen: set) -> int:
+        """Veľkosť súboru; pevný odkaz (hard link) na už zarátaný súbor je 0 – ako du. Na Windowse scandir nedáva
+        číslo súboru ani počet odkazov, os.lstat áno, no je pomalší: preto len pri súboroch od 1 MiB."""
+        size = entry.stat(follow_symlinks=False).st_size
+        if size >= 1 << 20:
+            info = os.lstat(entry.path)
+            if info.st_nlink > 1 and info.st_ino:
+                key = (info.st_dev, info.st_ino)
+                if key in seen:
+                    return 0
+                seen.add(key)
+        return size
+
+    @staticmethod
+    def walk_size(path: str, cancelled, seen: set | None = None) -> int:
         """Veľkosť priečinka bez du (Windows): súčet súborov, odkazy a spojenia (junction) sa nenasledujú."""
+        seen = set() if seen is None else seen
         total, stack = 0, [path]
         while stack and not cancelled():
             try:
@@ -9138,7 +9153,7 @@ class SpaceUsage:
                             if entry.is_dir(follow_symlinks=False):
                                 stack.append(entry.path)
                             else:
-                                total += entry.stat(follow_symlinks=False).st_size
+                                total += SpaceUsage.file_size(entry, seen)
                         except OSError:
                             continue
             except OSError:
@@ -9164,7 +9179,7 @@ class SpaceUsage:
                     break
             process.wait()
             return SpaceUsage.parse(b"".join(chunks).decode("utf-8", "surrogateescape")) if not cancelled() else (0, [])
-        items = []
+        items, seen = [], set()
         try:
             entries = list(os.scandir(folder))
         except OSError:
@@ -9174,7 +9189,7 @@ class SpaceUsage:
                 break
             try:
                 is_dir = entry.is_dir(follow_symlinks=False) and not getattr(entry, "is_junction", lambda: False)()
-                size = SpaceUsage.walk_size(entry.path, cancelled) if is_dir else entry.stat(follow_symlinks=False).st_size
+                size = SpaceUsage.walk_size(entry.path, cancelled, seen) if is_dir else SpaceUsage.file_size(entry, seen)
             except OSError:
                 continue
             items.append((entry.name, size, is_dir))

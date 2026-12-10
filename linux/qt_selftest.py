@@ -1570,6 +1570,16 @@ if not WIN:
 total, items = rc.SpaceUsage.local(str(space_dir))
 check([(n, d) for n, _, d in items] == [("veľký priečinok", True), ("Rock'n roll.txt", False)] and 350_000 <= total < 395_000,
       f"čo zaberá miesto {items} {total}")
+# Vlastný prechod (Windows, tu priamo): pevný odkaz na veľký súbor sa ráta raz, aj naprieč položkami.
+links_dir = base / "odkazy"
+(links_dir / "a").mkdir(parents=True)
+(links_dir / "b").mkdir()
+(links_dir / "a" / "velky.bin").write_bytes(b"\0" * (2 << 20))
+os.link(links_dir / "a" / "velky.bin", links_dir / "b" / "ten isty.bin")
+seen_links: set = set()
+sizes = [rc.SpaceUsage.walk_size(str(links_dir / "a"), lambda: False, seen_links),
+         rc.SpaceUsage.walk_size(str(links_dir / "b"), lambda: False, seen_links)]
+check(sizes == [2 << 20, 0], f"čo zaberá miesto: pevný odkaz raz aj vo vlastnom prechode {sizes}")
 space = rc.SpaceDialog(window, str(space_dir))
 wait(lambda: space.table.rowCount() == 2, 15)
 space.table.selectRow(0)
