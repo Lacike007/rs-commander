@@ -24,7 +24,7 @@ enum SavedJobs {
     static func summary(_ options: JobOptions) -> String {
         let sources = options.sources.count == 1
             ? options.sources[0] + (options.contentsOnly ? "/" : "")
-            : L("\(options.sources.count) položiek z \((options.sources.first.map { ($0 as NSString).deletingLastPathComponent }) ?? "")")
+            : L("Položky (\(options.sources.count)) z \((options.sources.first.map { ($0 as NSString).deletingLastPathComponent }) ?? "")")
         return "\(options.mode.title): \(sources) → \(options.destination)"
     }
 }

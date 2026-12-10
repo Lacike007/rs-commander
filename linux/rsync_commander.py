@@ -353,7 +353,7 @@ EN = {
     "Režim:": "Mode:", "Uložiť": "Save", "Úloha uložená – nájdete ju v menu Úlohy.": "Job saved – you will find it in the Jobs menu.",
     "Uložené úlohy": "Saved Jobs", "Spustiť": "Run", "Premenovať…": "Rename…", "Hotovo": "Done",
     "Premenovať úlohu": "Rename Job", "Zdroj úlohy sa nenašiel": "The job's source was not found",
-    "Spustiť úlohu „%s“?": "Run the job “%s”?", "%d položiek z %s": "%d items from %s",
+    "Spustiť úlohu „%s“?": "Run the job “%s”?", "Položky (%d) z %s": "Items (%d) from %s",
     "Kopírovať ": "Copy ", "Presunúť": "Move", "Overiť": "Verify",
     "Hľadať súbory…": "Find Files…", "Hľadať súbory": "Find Files", "Hromadne premenovať…": "Batch Rename…",
     "V priečinku %s a jeho podpriečinkoch": "In %s and its subfolders",
@@ -393,7 +393,7 @@ EN = {
     "prázdny názov": "empty name", "lomka v názve": "slash in the name", "rovnaký názov viackrát": "same name more than once",
     "už existuje": "already exists", "Regulárny výraz nie je platný.": "The regular expression is not valid.",
     "Názvy s problémom: %d – upravte pravidlá.": "Names with a problem: %d – adjust the rules.",
-    "Zmení sa %d z %d názvov.": "%d of %d names will change.", "Premenúvam…": "Renaming…",
+    "Zmenených názvov: %d z %d.": "Names to change: %d of %d.", "Premenúvam…": "Renaming…",
     "Premenovanie sa nedokončilo": "Renaming did not finish",
     "V schránke: %d – Ctrl+V vloží kópiu, Ctrl+Shift+V presunie": "On the clipboard: %d – Ctrl+V pastes a copy, Ctrl+Shift+V moves",
     "V schránke nie sú žiadne súbory": "There are no files on the clipboard",
@@ -410,7 +410,7 @@ EN = {
     "Veľkosť priečinkov v archíve appka nepočíta": "The app does not calculate folder sizes inside an archive",
     "Nie je tu žiadny priečinok na spočítanie": "There is no folder here to calculate",
     "Veľkosť sa nepodarilo zistiť: %s": "Could not get the size: %s",
-    "filter: %d z %d položiek": "filter: %d of %d items",
+    "filter: %d z %d": "filter: %d of %d",
     "Zavrieť kartu": "Close Tab",
     "Úpravy": "Edit", "Kopírovať": "Copy", "Vložiť": "Paste", "Presunúť sem": "Move Here", "Vybrať všetko": "Select All",
     "Panel": "Pane", "Filtrovať názvy": "Filter Names", "Zobraziť skryté súbory": "Show Hidden Files",
@@ -495,7 +495,7 @@ EN = {
     "Nový priečinok F7": "New Folder F7", "Upraviť F4": "Edit F4", "Premenovať F2": "Rename F2", "Zmazať F8": "Delete F8",
     "Skryté súbory": "Hidden files", "Pozastaviť": "Pause", "Pokračovať": "Resume",
     "Zrušiť prenos": "Cancel Transfer", "Výpis": "Output", "Pripravené": "Ready",
-    "%d položiek": "%d items", "označené %d z %d": "%d of %d selected", "voľné %s": "%s free",
+    "položiek: %d": "items: %d", "označené %d z %d": "%d of %d selected", "voľné %s": "%s free",
     "archív – len na čítanie": "archive – read-only", "Načítavam…": "Loading…",
     "Priečinok sa nedá načítať: %s": "The folder can't be read: %s",
     "Obľúbené": "Favorites", "Domov": "Home", "Pridať tento priečinok do obľúbených": "Add this folder to favorites",
@@ -508,7 +508,7 @@ EN = {
     "Z archívu sa dá len kopírovať von.": "Items can only be copied out of an archive.",
     "Zdroj a cieľ sú rovnaké": "Source and destination are the same",
     "Cieľ je vnútri zdroja": "The destination is inside the source",
-    "Presunúť %d položiek do\n%s?": "Move %d items to\n%s?",
+    "Presunúť položky (%d) do\n%s?": "Move the items (%d) to\n%s?",
     "Zrkadliť priečinok": "Mirror Folder",
     "Cieľ bude presnou kópiou zdroja:\n\n%s\n→ %s\n\nSúbory, ktoré v zdroji nie sú, sa v cieli ZMAŽÚ.":
         "The destination becomes an exact copy of the source:\n\n%s\n→ %s\n\nFiles that are not in the source will be DELETED in the destination.",
@@ -518,7 +518,7 @@ EN = {
     "Kontrolujem cieľ…": "Checking the destination…", "Rozbaľujem z archívu…": "Extracting from the archive…",
     "Nový priečinok": "New Folder", "Názov nového priečinka:": "Name of the new folder:",
     "Premenovať": "Rename", "Nový názov:": "New name:",
-    "Zmazať %d položiek?": "Delete %d items?",
+    "Zmazať položky (%d)?": "Delete the items (%d)?",
     "Položky pôjdu do koša.": "The items go to the trash.",
     "Na serveri sa zmažú natrvalo:": "They are deleted permanently on the server:",
     "Zmazať": "Delete", "Nepodarilo sa": "Failed",
@@ -565,7 +565,7 @@ EN = {
         "Files already transferred stay in place. When you start the same transfer again, rsync skips the finished files and picks up where it left off.",
     "Súbor sa nepodarilo uložiť do „%s“.": "The file could not be saved to “%s”.",
     "Konvertovať obrázok…": "Convert Image…", "Konvertovať obrázok": "Convert Image",
-    "Konvertovať %d obrázkov": "Convert %d Images", "Vytvoriť PDF z %d súborov": "Create PDF from %d Files",
+    "Konvertovať obrázky (%d)": "Convert Images (%d)", "Vytvoriť PDF z označených súborov (%d)": "Create PDF from the Selected Files (%d)",
     "Na prevod dokumentov do PDF treba LibreOffice (z balíkov systému, Flatpak, Snap alebo AppImage).":
         "Converting documents to PDF needs LibreOffice (from the system packages, Flatpak, Snap or AppImage).",
     "Na prevod dokumentov do PDF chýba kancelársky balík": "No office suite for converting documents to PDF",
@@ -702,7 +702,7 @@ EN = {
     "Označiť všetky okrem najstaršieho": "Mark All but the Oldest",
     "Porovnávam obsah: %d z %d": "Comparing contents: %d of %d",
     "Prechádzam súbory: %d": "Scanning files: %d",
-    "Presunúť %d súborov do koša?": "Move %d Files to the Trash?",
+    "Presunúť označené súbory (%d) do koša?": "Move the marked files (%d) to the Trash?",
     "Presunúť do koša": "Move to Trash",
     "Presunúť označené do koša…": "Move Marked to Trash…",
     "Rovnaký obsah v priečinku %s a jeho podpriečinkoch": "Identical content in %s and its subfolders",
@@ -730,7 +730,7 @@ EN = {
     "Súbory zo servera alebo z archívu najprv skopírujte na disk.": "Copy files from a server or an archive to your disk first.",
     "prvý rozdiel je na bajte %s": "the first difference is at byte %s",
     "✓ Súbory sú rovnaké.": "✓ The files are identical.",
-    "%d súborov: %s%s": "%d files: %s%s",
+    "Súbory (%d): %s%s": "Files (%d): %s%s",
     "%s nevie prevziať otázku z odkazu.": "%s cannot take a question from a link.",
     "%s nie je nainštalovaný. Návod: %s": "%s is not installed. How to install: %s",
     "AI agent pracuje priamo so súbormi v priečinku: vie ich čítať, upravovať, premenovať či triediť – na všetko sa najprv opýta. Spustí sa v Termináli cez pravý klik → AI → Otvoriť AI agenta v tomto priečinku (alebo Nástroje → Otvoriť AI agenta v tomto priečinku). Inštaluje sa raz podľa návodu na odkaze; Claude Code vyžaduje predplatné Claude alebo účet API.": "An AI agent works with the files in the folder directly: it can read, edit, rename or sort them – and asks before doing anything. It starts in Terminal via right-click → AI → Open AI Agent in This Folder (or Tools → Open AI Agent in This Folder). Install it once following the link; Claude Code needs a Claude subscription or an API account.",
@@ -763,7 +763,7 @@ EN = {
     "Skontroluj gramatiku a chyby a navrhni opravy.": "Check the grammar and mistakes and suggest fixes.",
     "Služba:": "Service:",
     "Spýtať sa AI": "Ask AI",
-    "Spýtať sa AI na %d súborov…": "Ask AI About %d Files…",
+    "Spýtať sa AI na označené súbory (%d)…": "Ask AI About the Selected Files (%d)…",
     "Spýtať sa AI…": "Ask AI…",
     "Vlastná adresa": "Custom Address",
     "Vlastná adresa:": "Custom address:",
@@ -779,7 +779,7 @@ EN = {
     "%s sa na serveri počítať nedá – zvoľte SHA-256, SHA-1, MD5 alebo SHA-512.": "%s cannot be computed on a server – choose SHA-256, SHA-1, MD5 or SHA-512.",
     "Algoritmus:": "Algorithm:",
     "Hotovo. Na porovnanie vložte očakávaný súčet.": "Done. Paste the expected checksum to compare.",
-    "Hotovo: %d súborov.": "Done: %d files.",
+    "Hotovo, súborov: %d.": "Done, files: %d.",
     "Hľadať na VirusTotal": "Look Up on VirusTotal",
     "Kontrolné súčty": "Checksums",
     "Kontrolné súčty…": "Checksums…",
@@ -824,8 +824,8 @@ EN = {
         "(The answer is cut off – it reached the maximum length.)",
     "(bez otázky)":
         "(no question)",
-    "AI navrhla %s názvov – skontrolujte ich v tabuľke a potom Premenovať.":
-        "The AI suggested %s names – check them in the table, then Rename.",
+    "AI navrhla názvy (%s) – skontrolujte ich v tabuľke a potom Premenovať.":
+        "The AI suggested names (%s) – check them in the table, then Rename.",
     "AI odmietla na túto otázku odpovedať.":
         "The AI declined to answer this request.",
     "AI s vlastným kľúčom":
@@ -970,11 +970,10 @@ EN = {
     "Priečinok je prázdny alebo sa nedá prečítať.": "The folder is empty or cannot be read.",
     "Spolu %s · položiek: %s": "Total %s · items: %s",
     "Presunúť „%s“ do koša?": "Move “%s” to the Trash?",
-    "Presunúť %s položiek do koša?": "Move %s items to the Trash?",
     "Uvoľní sa približne %s, keď kôš vyprázdnite. Z koša ich ešte môžete vrátiť.": "About %s is freed once you empty the Trash. You can still restore them from the Trash.",
     "Do koša sa nepodarilo presunúť: %s": "Could not move to the Trash: %s",
     "odkaz na iný súbor": "a link to another file",
-    "Odoslať obsah %s položiek do %s?": "Send the content of %s items to %s?",
+    "Odoslať obsah položiek (%s) do %s?": "Send the content of the items (%s) to %s?",
     "AI prečíta textové súbory (do 200 kB), obrázky (zmenšené) a PDF a navrhne názvy. Priečinky, odkazy a iné súbory sa neodošlú. Nič sa nepremenuje, kým to nepotvrdíte.": "The AI reads text files (up to 200 kB), images (scaled down) and PDFs and suggests names. Folders, links and other files are not sent. Nothing is renamed until you confirm.",
     "AI agent sa spúšťa v priečinku na tomto počítači": "The AI Agent Runs in a Folder on This Computer",
     "AI funguje so súbormi na tomto počítači": "AI Works with Files on This Computer",
@@ -990,7 +989,7 @@ EN = {
     "Odstrániť a spustiť novú": "Remove and Start the New One",
     "Označte súbory, s ktorými má AI pracovať. Priečinky sa do AI vložiť nedajú – na prácu s celým priečinkom je AI agent (Nástroje → Otvoriť AI agenta v tomto priečinku).": "Select the files the AI should work with. Folders cannot be put into an AI – for a whole folder use the AI agent (Tools → Open AI Agent in This Folder).",
     "Použiť aj tak": "Use Anyway",
-    "Presunúť %d položiek do koša?": "Move %d items to the Trash?",
+    "Presunúť položky (%d) do koša?": "Move the items (%d) to the Trash?",
     "Príkazový riadok (cmd)": "Command Prompt (cmd)",
     "Rozpoznať text (%d)": "Recognize Text (%d)",
     "Server je pripojený priamo cez rsync, bez ssh, takže na ňom nejde spustiť príkaz.": "The server is connected directly over rsync, without ssh, so no command can run on it.",
@@ -2369,7 +2368,7 @@ class ConvertDialog(QDialog):
     def __init__(self, parent, count: int):
         super().__init__(parent)
         from PySide6.QtWidgets import QSlider
-        self.setWindowTitle(T("Konvertovať %d obrázkov") % count if count > 1 else T("Konvertovať obrázok"))
+        self.setWindowTitle(T("Konvertovať obrázky (%d)") % count if count > 1 else T("Konvertovať obrázok"))
         layout = QVBoxLayout(self)
         info = QLabel(T("Nové súbory vzniknú vedľa originálov, originály ostanú."))
         info.setWordWrap(True)
@@ -4270,9 +4269,9 @@ class Pane(QWidget):
             if total:
                 text += f" ({human_size(total)})"
         elif hidden_by_filter:
-            text = T("filter: %d z %d položiek") % (count, len(self.model.all_entries))
+            text = T("filter: %d z %d") % (count, len(self.model.all_entries))
         else:
-            text = T("%d položiek") % count
+            text = T("položiek: %d") % count
         parts = [text]
         if self.plain:
             try:
@@ -4417,7 +4416,7 @@ class Pane(QWidget):
                 action = quick.addAction(T("Konvertovať obrázky (%d)…") % len(images) if len(images) > 1 else T("Konvertovať obrázok…"))
                 action.triggered.connect(lambda _=False: self.quick_convert(images))
             note = office_menu_note(pdf_sources)
-            action = quick.addAction((T("Vytvoriť PDF z %d súborov") % len(pdf_sources) if len(pdf_sources) > 1 else T("Vytvoriť PDF"))
+            action = quick.addAction((T("Vytvoriť PDF z označených súborov (%d)") % len(pdf_sources) if len(pdf_sources) > 1 else T("Vytvoriť PDF"))
                                      + (" " + note if note else ""))
             action.setEnabled(not note and not (len(pdf_sources) == 1 and is_pdf(pdf_sources[0])))
             action.triggered.connect(lambda _=False: self.quick_pdf(pdf_sources))
@@ -4441,7 +4440,7 @@ class Pane(QWidget):
         if AI.show_in_menu():
             ai = menu.addMenu("AI")
             file_count = len(files)
-            for title, name, enabled in ((T("Spýtať sa AI na %d súborov…") % file_count if file_count > 1 else T("Spýtať sa AI…"),
+            for title, name, enabled in ((T("Spýtať sa AI na označené súbory (%d)…") % file_count if file_count > 1 else T("Spýtať sa AI…"),
                                           "ask_ai", self.plain and file_count > 0),
                                          (T("Otvoriť AI agenta v tomto priečinku"), "ai_agent", self.plain), ("-", "", True),
                                          (T("Nastavenia AI…"), "ai_settings", True)):
@@ -6242,7 +6241,7 @@ class SavedJobs:
         if len(sources) == 1:
             text = sources[0] + ("/" if job.get("contents") else "")
         else:
-            text = T("%d položiek z %s") % (len(sources), parent_of(sources[0]) or "")
+            text = T("Položky (%d) z %s") % (len(sources), parent_of(sources[0]) or "")
         return f"{T(MODE_TITLES[job['mode']])}: {text} → {job['destination']}"
 
 
@@ -6626,7 +6625,7 @@ class MultiRenameDialog(QDialog):
         elif bad:
             self.status.setText(T("Názvy s problémom: %d – upravte pravidlá.") % bad)
         else:
-            self.status.setText(T("Zmení sa %d z %d názvov.") % (changed, len(self.names)))
+            self.status.setText(T("Zmenených názvov: %d z %d.") % (changed, len(self.names)))
         self.rename_button.setEnabled(not invalid and bad == 0 and changed > 0)
 
     # Názvy od AI
@@ -6642,7 +6641,7 @@ class MultiRenameDialog(QDialog):
             return
         if not self.ai_confirmed:
             box = QMessageBox(QMessageBox.Icon.Question, "Rsync Commander",
-                              T("Odoslať obsah %s položiek do %s?") % (len(self.names), AIAPI.endpoint_host(AIAPI.provider())), parent=self)
+                              T("Odoslať obsah položiek (%s) do %s?") % (len(self.names), AIAPI.endpoint_host(AIAPI.provider())), parent=self)
             box.setInformativeText(T("AI prečíta textové súbory (do 200 kB), obrázky (zmenšené) a PDF a navrhne názvy. Priečinky, odkazy a iné súbory sa neodošlú. Nič sa nepremenuje, kým to nepotvrdíte."))
             go = box.addButton(T("Odoslať"), QMessageBox.ButtonRole.AcceptRole)
             box.addButton(T("Zrušiť"), QMessageBox.ButtonRole.RejectRole)
@@ -6703,7 +6702,7 @@ class MultiRenameDialog(QDialog):
         elif self.ai_cancelled:
             self.status.setText(T("Zastavené."))
         else:
-            self.status.setText(T("AI navrhla %s názvov – skontrolujte ich v tabuľke a potom Premenovať.") % self.ai_found + " " + self.status.text())
+            self.status.setText(T("AI navrhla názvy (%s) – skontrolujte ich v tabuľke a potom Premenovať.") % self.ai_found + " " + self.status.text())
 
     def reject(self) -> None:
         self.ai_cancelled = True
@@ -7296,7 +7295,7 @@ class ChecksumDialog(QDialog):
         if not self.rows:
             text = T("Žiadne súbory.")
         elif match + mismatch + missing == 0:
-            text = T("Hotovo. Na porovnanie vložte očakávaný súčet.") if len(self.rows) == 1 else T("Hotovo: %d súborov.") % len(self.rows)
+            text = T("Hotovo. Na porovnanie vložte očakávaný súčet.") if len(self.rows) == 1 else T("Hotovo, súborov: %d.") % len(self.rows)
         elif mismatch == 0 and missing == 0:
             text = T("✓ Súčet sa zhoduje.") if len(self.rows) == 1 else T("✓ Všetky súčty sa zhodujú (%d).") % match
         else:
@@ -7629,7 +7628,7 @@ class AskAIDialog(QDialog):
         title.setFont(font)
         names = [os.path.basename(p) for p in paths]
         summary = QLabel(names[0] if len(names) == 1 else
-                         T("%d súborov: %s%s") % (len(names), ", ".join(names[:4]), " …" if len(names) > 4 else ""))
+                         T("Súbory (%d): %s%s") % (len(names), ", ".join(names[:4]), " …" if len(names) > 4 else ""))
         summary.setStyleSheet("color: palette(placeholder-text)")
         self.service = QComboBox()
         for name in AI.SERVICES:
@@ -9208,7 +9207,7 @@ class SpaceDialog(QDialog):
             return
         size = sum(c[1] for c in chosen)
         box = QMessageBox(QMessageBox.Icon.Question, "Rsync Commander",
-                          T("Presunúť „%s“ do koša?") % chosen[0][0] if len(chosen) == 1 else T("Presunúť %d položiek do koša?") % len(chosen),
+                          T("Presunúť „%s“ do koša?") % chosen[0][0] if len(chosen) == 1 else T("Presunúť položky (%d) do koša?") % len(chosen),
                           parent=self)
         box.setInformativeText(T("Uvoľní sa približne %s, keď kôš vyprázdnite. Z koša ich ešte môžete vrátiť.") % human_size(size))
         go = box.addButton(T("Presunúť do koša"), QMessageBox.ButtonRole.AcceptRole)
@@ -9388,7 +9387,7 @@ class DuplicatesDialog(QDialog):
             QMessageBox.warning(self, T("V niektorej skupine sú označené všetky súbory"),
                                 T("Aspoň jeden súbor z každej skupiny musí ostať. Odznačte ho a skúste znova."))
             return
-        box = QMessageBox(QMessageBox.Icon.Question, "Rsync Commander", T("Presunúť %d súborov do koša?") % len(self.marked), parent=self)
+        box = QMessageBox(QMessageBox.Icon.Question, "Rsync Commander", T("Presunúť označené súbory (%d) do koša?") % len(self.marked), parent=self)
         box.setInformativeText(T("Z koša ich ešte môžete vrátiť."))
         go = box.addButton(T("Presunúť do koša"), QMessageBox.ButtonRole.AcceptRole)
         box.addButton(T("Zrušiť"), QMessageBox.ButtonRole.RejectRole)
@@ -9869,7 +9868,7 @@ class AttributesDialog(QDialog):
         font = title.font()
         font.setBold(True)
         title.setFont(font)
-        summary = QLabel(os.path.basename(paths[0]) if len(paths) == 1 else T("%d položiek") % len(paths))
+        summary = QLabel(os.path.basename(paths[0]) if len(paths) == 1 else T("položiek: %d") % len(paths))
         summary.setStyleSheet("color: palette(placeholder-text)")
         self.date = QComboBox()
         self.date.addItems([T("Nemeniť"), T("Teraz"), T("Podľa EXIF (dátum fotenia)"), T("Nastaviť na:")])
@@ -12407,7 +12406,7 @@ class MainWindow(QMainWindow):
                 self.warn(T("Cieľ je vnútri zdroja"))
                 return
         if mode == "move":
-            answer = QMessageBox.question(self, T("Presunúť → F6").split(" →")[0], T("Presunúť %d položiek do\n%s?") % (len(sources), destination))
+            answer = QMessageBox.question(self, T("Presunúť → F6").split(" →")[0], T("Presunúť položky (%d) do\n%s?") % (len(sources), destination))
             if answer != QMessageBox.StandardButton.Yes:
                 return
         if mode == "mirror":
@@ -12691,7 +12690,7 @@ class MainWindow(QMainWindow):
         if not entries:
             return
         names = "\n".join("• " + e.name for e in entries[:8]) + ("\n…" if len(entries) > 8 else "")
-        box = QMessageBox(QMessageBox.Icon.Warning, T("Zmazať %d položiek?") % len(entries),
+        box = QMessageBox(QMessageBox.Icon.Warning, T("Zmazať položky (%d)?") % len(entries),
                           (T("Na serveri sa zmažú natrvalo:") if pane.remote else T("Položky pôjdu do koša.")) + "\n\n" + names,
                           parent=self)
         go = box.addButton(T("Zmazať"), QMessageBox.ButtonRole.DestructiveRole)

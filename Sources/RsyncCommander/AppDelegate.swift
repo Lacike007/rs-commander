@@ -183,7 +183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         guard !active.isEmpty else { return .terminateNow }
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = L("Prebieha \(active.count == 1 ? L("prenos") : L("\(active.count) prenosov"))")
+        alert.messageText = active.count == 1 ? L("Prebieha prenos") : L("Prebiehajú prenosy (\(active.count))")
         alert.informativeText = L("Ukončením sa prebiehajúce prenosy zrušia. Neskôr sa dajú spustiť znova a rsync naviaže tam, kde skončil.")
         alert.addButton(withTitle: L("Ukončiť a zrušiť prenosy"))
         alert.addButton(withTitle: L("Nechať bežať"))
@@ -252,7 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             ? L("obsah priečinka „\(options.sources.first ?? "")“")
             : (options.sources.count == 1
                 ? "„\((options.sources[0] as NSString).lastPathComponent)“"
-                : L("\(options.sources.count) položiek"))
+                : L("položiek: \(options.sources.count)"))
 
         if options.mode == .mirror && !options.dryRun {
             let alert = NSAlert()

@@ -265,7 +265,7 @@ final class SpaceUsageController: NSObject, NSTableViewDataSource, NSTableViewDe
         let size = chosen.reduce(Int64(0)) { $0 + $1.size }
         let alert = NSAlert()
         alert.messageText = chosen.count == 1 ? L("Presunúť „\(chosen[0].name)“ do koša?")
-            : L("Presunúť \(chosen.count) položiek do koša?")
+            : L("Presunúť položky (\(chosen.count)) do koša?")
         alert.informativeText = L("Uvoľní sa približne \(Self.sizeFormatter.string(fromByteCount: size)), keď kôš vyprázdnite. Z koša ich ešte môžete vrátiť.")
         alert.addButton(withTitle: L("Presunúť do koša"))
         alert.addButton(withTitle: L("Zrušiť"))

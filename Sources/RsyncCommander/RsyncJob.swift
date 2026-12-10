@@ -168,7 +168,7 @@ final class RsyncJob {
             return parts.joined(separator: " · ")
         case .succeeded:
             if options.mode == .verify {
-                return differences.isEmpty ? L("✓ Zhoduje sa") : L("⚠︎ \(differences.count) rozdielov")
+                return differences.isEmpty ? L("✓ Zhoduje sa") : L("⚠︎ Rozdielov: \(differences.count)")
             }
             return L("✓ Hotovo") + (options.dryRun ? L(" (nanečisto)") : "") + " · \(durationText)"
         case .failed(let message):
@@ -264,10 +264,10 @@ final class RsyncJob {
             if differences.isEmpty {
                 log(L("\nOverenie: zdroj a cieľ sa zhodujú.\n"))
             } else {
-                log(L("\nOverenie: \(differences.count) rozdielov.\n"))
+                log(L("\nOverenie – rozdielov: \(differences.count).\n"))
                 if options.mode != .verify {
                     let tail = options.mode == .move ? L(" – zdroj ostal nedotknutý") : ""
-                    finish(.failed(L("Overenie našlo \(differences.count) rozdielov\(tail)")))
+                    finish(.failed(L("Overenie našlo rozdiely (\(differences.count))\(tail)")))
                     return
                 }
             }

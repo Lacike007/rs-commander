@@ -395,7 +395,7 @@ enum FavoritesTransfer {
         let secrets = usable.filter { $0.password != nil }.count
         let confirm = NSAlert()
         confirm.messageText = L("Importovať obľúbené?")
-        confirm.informativeText = L("V súbore je \(usable.count) položiek. Pridajú sa tie, ktoré ešte nemáte; existujúce položky, porty, kľúče ani heslá sa neprepíšu.")
+        confirm.informativeText = L("Položiek v súbore: \(usable.count). Pridajú sa tie, ktoré ešte nemáte; existujúce položky, porty, kľúče ani heslá sa neprepíšu.")
         let keep = NSButton(checkboxWithTitle: L("Uložiť do Kľúčenky aj heslá k serverom zo súboru (\(secrets))"), target: nil, action: nil)
         keep.sizeToFit()
         if secrets > 0 { confirm.accessoryView = keep }

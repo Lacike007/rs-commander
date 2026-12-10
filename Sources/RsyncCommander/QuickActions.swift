@@ -304,7 +304,7 @@ enum QuickActions {
     static func askOptions(count: Int, window: NSWindow?, completion: @escaping (ConvertOptions) -> Void) {
         var options = ConvertOptions.saved
         let alert = NSAlert()
-        alert.messageText = count > 1 ? L("Konvertovať \(count) obrázkov") : L("Konvertovať obrázok")
+        alert.messageText = count > 1 ? L("Konvertovať obrázky (\(count))") : L("Konvertovať obrázok")
         alert.informativeText = L("Nové súbory vzniknú vedľa originálov, originály ostanú.")
         alert.addButton(withTitle: L("Konvertovať"))
         alert.addButton(withTitle: L("Zrušiť"))
