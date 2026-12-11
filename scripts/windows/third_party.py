@@ -37,7 +37,9 @@ def main(app: Path) -> None:
     shutil.copy(python_license, out / "Python-PSF.txt")
     for text in ("curl-COPYING.txt", "libxml2-Copyright.txt", "zlib-LICENSE.txt",
                  "ICU-Unicode-3.0.txt", "Swift-Apache-2.0-with-Runtime-Library-Exception.txt",
-                 "GPL-3.0.txt", "LGPL-3.0.txt"):
+                 "GPL-3.0.txt", "LGPL-3.0.txt", "GPL-2.0.txt", "LGPL-2.1.txt", "Apache-2.0.txt",
+                 "libarchive-COPYING.txt", "heimdal-LICENSE.txt", "bzip2-LICENSE.txt", "zstd-LICENSE.txt",
+                 "lz4-LICENSE.txt", "xz-COPYING.txt", "xz-COPYING.0BSD.txt", "libxcrypt-LICENSING.txt"):
         if not (out / text).is_file():
             raise SystemExit(f"chyba: chýba {STATIC / text} / license text missing")
 
@@ -91,8 +93,9 @@ def main(app: Path) -> None:
         "Microsoft Visual C++ runtime (msvcp140*.dll, vcruntime140*.dll, concrt140.dll, vccorlib140.dll) and",
         "  Universal C Runtime (ucrtbase.dll, api-ms-win-*.dll) – redistributable under the Microsoft Visual",
         "  Studio / Windows SDK license terms",
-        "OpenSSL (libcrypto-3*.dll, libssl-3*.dll) and libffi (libffi-8.dll), shipped with Python – Apache-2.0 and",
-        "  MIT, texts in licenses/Python-PSF.txt",
+        "OpenSSL (libcrypto-3*.dll, libssl-3*.dll), shipped with Python and inside cryptography – Apache-2.0",
+        "  (licenses/Apache-2.0.txt) – https://github.com/openssl/openssl",
+        "libffi (libffi-8.dll), shipped with Python – MIT, text in licenses/Python-PSF.txt",
     ]
     libraries = sorted({p.name for ext in ("*.dll", "*.pyd") for p in (app / "_internal").rglob(ext)}, key=str.lower)
     if any(name.lower().startswith("d3dcompiler") for name in libraries):
@@ -106,9 +109,16 @@ def main(app: Path) -> None:
         "rsync, OpenSSH (ssh, ssh-keygen), bsdtar (libarchive), bash (sh.exe), coreutils (rm.exe), the",
         "  msys2-runtime (msys-2.0.dll) and their libraries (engine\\tools) – from MSYS2; each package, its",
         "  version, license and source archive is listed in engine\\tools\\VERSIONS.txt, the license texts are",
-        "  in engine\\tools\\share\\licenses and licenses/GPL-3.0.txt, licenses/LGPL-3.0.txt.",
-        "  GPL-3.0-or-later: rsync, bash, coreutils, msys2-runtime; libiconv, libintl, libidn2, gcc-libs and",
-        "  others are (L)GPL – see VERSIONS.txt.",
+        "  in engine\\tools\\share\\licenses and in the licenses folder:",
+        "  GPL-3.0-or-later (licenses/GPL-3.0.txt): rsync, bash, coreutils, msys2-runtime",
+        "  LGPL-2.1-or-later (licenses/LGPL-2.1.txt): libiconv, libintl, libxcrypt (also licenses/libxcrypt-LICENSING.txt)",
+        "  LGPL-3.0-or-later OR GPL-2.0-or-later (licenses/LGPL-3.0.txt, licenses/GPL-2.0.txt): libidn2, libunistring",
+        "  gcc-libs – GPL-3.0 with the GCC Runtime Library Exception (engine\\tools\\share\\licenses\\gcc-libs)",
+        "  bsdtar / libarchive – BSD-2-Clause (licenses/libarchive-COPYING.txt)",
+        "  Heimdal libraries – BSD-3-Clause (licenses/heimdal-LICENSE.txt)",
+        "  bzip2 (licenses/bzip2-LICENSE.txt), Zstandard – BSD-3-Clause (licenses/zstd-LICENSE.txt), LZ4 library –",
+        "  BSD-2-Clause (licenses/lz4-LICENSE.txt), XZ liblzma – 0BSD (licenses/xz-COPYING.txt, xz-COPYING.0BSD.txt)",
+        "  OpenSSL, OpenSSH, SQLite, xxHash, popt, zlib – texts in engine\\tools\\share\\licenses",
         "",
         "  Corresponding source code / zdrojové kódy: the exact MSYS2 source archives (*.src.tar.zst) of every",
         "  bundled package are published for each version of Rsync Commander (release vX.Y.Z) at",
