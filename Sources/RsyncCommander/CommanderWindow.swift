@@ -498,6 +498,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
     func jobChanged(_ job: RsyncJob) {
         updateJobButtons()
         statusLabel.stringValue = "\(job.options.shortTitle)   —   \(job.statusText)"
+        statusLabel.textColor = job.isVerifying ? .systemBlue : .secondaryLabelColor
         if !job.state.isActive {
             left.reload()
             right.reload()

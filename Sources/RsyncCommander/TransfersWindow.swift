@@ -76,8 +76,18 @@ final class TransferRow: NSView {
     func update(_ job: RsyncJob) {
         title.stringValue = job.options.shortTitle
         title.toolTip = job.options.shortTitle
-        status.stringValue = job.statusText
-        status.toolTip = job.currentFile.isEmpty ? nil : job.currentFile
+        // Overovanie je zvýraznené (farba, štít): rsync pri ňom nehlási priebeh, aby nevyzeralo ako zaseknutý prenos.
+        if job.isVerifying {
+            status.attributedStringValue = Self.badged(job.statusText, symbol: "checkmark.shield", color: .systemBlue)
+            status.toolTip = L("Po prenose sa zdroj a cieľ porovnávajú kontrolnými súčtami. Pri veľkých súboroch to chvíľu trvá.")
+        } else if job.verified && job.state == .succeeded {
+            status.attributedStringValue = Self.badged(job.statusText, symbol: "checkmark.shield.fill", color: .systemGreen)
+            status.toolTip = L("Zdroj a cieľ sa po prenose zhodujú (overené kontrolnými súčtami).")
+        } else {
+            status.attributedStringValue = NSAttributedString(string: job.statusText, attributes: [
+                .font: status.font as Any, .foregroundColor: NSColor.secondaryLabelColor])
+            status.toolTip = job.currentFile.isEmpty ? nil : job.currentFile
+        }
 
         let active = job.state.isActive
         let queued = job.state == .queued
@@ -103,6 +113,23 @@ final class TransferRow: NSView {
         } else {
             progress.stopAnimation(nil)
         }
+    }
+
+    /// Text so symbolom na začiatku, celý vo farbe stavu.
+    static func badged(_ text: String, symbol: String, color: NSColor) -> NSAttributedString {
+        let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .medium)
+        let result = NSMutableAttributedString()
+        if let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: NSFont.smallSystemFontSize, weight: .medium)
+                .applying(.init(paletteColors: [color]))) {
+            let attachment = NSTextAttachment()
+            attachment.image = image
+            result.append(NSAttributedString(attachment: attachment))
+            result.append(NSAttributedString(string: " "))
+        }
+        result.append(NSAttributedString(string: text))
+        result.addAttributes([.font: font, .foregroundColor: color], range: NSRange(location: 0, length: result.length))
+        return result
     }
 
     @objc private func pauseTapped() { onPause?() }

@@ -661,6 +661,10 @@ EN = {
     "V cieli už všetko je": "Everything is already in the destination",
     "Všetky súbory z výberu sú v cieli „%s“ s rovnakou veľkosťou aj časom zmeny, preto sa nič nekopíruje a nie je ani čo prepísať.\n\nAk chcete istotu, že sa zhoduje aj obsah, dajte ho overiť kontrolnými súčtami.": "All files from the selection are in the destination “%s” with the same size and modification time, so nothing is copied and there is nothing to overwrite.\n\nIf you want to be sure the contents match too, verify them with checksums.",
     "Overiť obsah": "Verify Contents",
+    "Po prenose sa zdroj a cieľ porovnávajú kontrolnými súčtami. Pri veľkých súboroch to chvíľu trvá.":
+        "After the transfer, source and destination are compared with checksums. With large files this takes a while.",
+    "Zdroj a cieľ sa po prenose zhodujú (overené kontrolnými súčtami).":
+        "Source and destination match after the transfer (verified with checksums).",
     "V cieli už všetko je – nebolo čo kopírovať.": "Everything is already in the destination – there was nothing to copy.",
     "Preskočiť": "Skip",
     "líši sa": "differs",
@@ -5721,6 +5725,14 @@ class Job:
     buffer: bytes = b""
     result: dict | None = None
     cancelling: bool = False
+    # Fáza z jadra (transfer, verify, delete, cleanup) a či overenie kontrolnými súčtami prešlo.
+    phase: str = ""
+    verified: bool = False
+
+    @property
+    def verifying(self) -> bool:
+        """Beží overovanie: rsync pri ňom nehlási priebeh, okno ho preto zvýrazní, aby nevyzeralo ako zaseknuté."""
+        return self.phase == "verify" and self.state in ("running", "paused")
 
     @property
     def limit(self) -> float:
@@ -5822,6 +5834,7 @@ class Transfers(QWidget):
         if self.queue:
             parts.append(T("Čaká vo fronte: %d") % len(self.queue))
         self.label.setText("  ·  ".join(parts))
+        self.label.setStyleSheet(VERIFY_STYLE if job.verifying else "")
         if job.percent is None:
             self.progress.setRange(0, 0)
         else:
@@ -5852,6 +5865,7 @@ class Transfers(QWidget):
             self.changed.emit()
             return
         job.state, job.text, job.percent, job.buffer, job.result = "running", "", None, b"", None
+        job.phase, job.verified = "", False
         process = QProcess(self)
         process.setProcessEnvironment(engine_environment())
         process.readyReadStandardOutput.connect(lambda: self._read(job))
@@ -5942,6 +5956,7 @@ class Transfers(QWidget):
                 self.write_output(str(event["output"]))
                 continue
             job.text = event.get("text", "")
+            job.phase = event.get("phase", job.phase)
             if "percent" in event:
                 job.percent = int(event["percent"])
             if event.get("state") in ("running", "paused"):
@@ -5967,6 +5982,7 @@ class Transfers(QWidget):
         job.state = result.get("state") if result.get("state") in ("succeeded", "failed", "cancelled") else (
             "succeeded" if result.get("ok") else "failed")
         job.text, job.log = result.get("text", ""), result.get("log", "")
+        job.phase, job.verified = "", bool(result.get("verified"))
         job.percent = 100 if job.state == "succeeded" else job.percent
         self.note(f"{job.title}: " + result.get("text", "") + (f"\nlog: {result['log']}" if result.get("log") else ""))
         if self.active:
@@ -6173,7 +6189,19 @@ class TransfersWindow(QDialog):
         else:
             progress.setRange(0, 100)
             progress.setValue(job.percent or 0)
-        parts["status"].setText(job.text)
+        # Overovanie zvýraznené farbou a štítom, overený prenos zelenou – ako v okne pre macOS.
+        if job.verifying:
+            parts["status"].setText("🛡 " + job.text)
+            parts["status"].setStyleSheet(VERIFY_STYLE)
+            parts["status"].setToolTip(T("Po prenose sa zdroj a cieľ porovnávajú kontrolnými súčtami. Pri veľkých súboroch to chvíľu trvá."))
+        elif job.verified and job.state == "succeeded":
+            parts["status"].setText("🛡 " + job.text)
+            parts["status"].setStyleSheet(VERIFIED_STYLE)
+            parts["status"].setToolTip(T("Zdroj a cieľ sa po prenose zhodujú (overené kontrolnými súčtami)."))
+        else:
+            parts["status"].setText(job.text)
+            parts["status"].setStyleSheet("color: palette(placeholder-text)")
+            parts["status"].setToolTip("")
 
     def _stop(self, job: Job) -> None:
         if job.state in ("queued", "running", "paused"):
@@ -6188,6 +6216,9 @@ class TransfersWindow(QDialog):
 
 
 SPEED_PRESETS = (0, 1, 5, 10, 25, 50, 100)
+# Riadok prenosu pri overovaní kontrolnými súčtami a po úspešnom overení (čitateľné vo svetlom aj tmavom vzhľade).
+VERIFY_STYLE = "color: palette(link); font-weight: 600"
+VERIFIED_STYLE = "color: #2e9d55; font-weight: 600"
 
 
 def fill_job_menu(menu: QMenu, transfers: "Transfers", job: "Job") -> None:

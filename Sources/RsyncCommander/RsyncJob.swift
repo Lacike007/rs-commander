@@ -31,6 +31,21 @@ final class RsyncJob {
     private(set) var currentFile = ""
     private(set) var differences: [String] = []
     private(set) var errorLines: [String] = []
+    /// Fáza overenia kontrolnými súčtami prebehla a zdroj s cieľom sa zhodujú.
+    private(set) var verified = false
+
+    /// Práve beží (alebo je pozastavené) overovanie kontrolnými súčtami – okná ho zvýraznia,
+    /// lebo rsync pri ňom nehlási priebeh a riadok by inak vyzeral ako zaseknutý prenos.
+    var isVerifying: Bool { phase == .verify && (state == .running || state == .paused) }
+
+    /// Názov fázy pre okno Qt (JSON): transfer, verify, delete, cleanup.
+    var phaseKey: String {
+        switch phase {
+        case .transfer(let remove): return remove ? "delete" : "transfer"
+        case .verify: return "verify"
+        case .cleanup: return "cleanup"
+        }
+    }
 
     var onUpdate: ((RsyncJob) -> Void)?
     var onFinish: ((RsyncJob) -> Void)?
@@ -159,6 +174,9 @@ final class RsyncJob {
         case .queued:
             return L("Čaká vo fronte")
         case .running, .paused:
+            if phase == .verify && state == .running {
+                return L("Overuje sa obsah kontrolnými súčtami…")
+            }
             var parts = [state == .paused ? L("Pozastavené") : phase.title]
             if let percent { parts.append("\(percent) %") }
             if state == .running {
@@ -170,7 +188,8 @@ final class RsyncJob {
             if options.mode == .verify {
                 return differences.isEmpty ? L("✓ Zhoduje sa") : L("⚠︎ Rozdielov: \(differences.count)")
             }
-            return L("✓ Hotovo") + (options.dryRun ? L(" (nanečisto)") : "") + " · \(durationText)"
+            return L("✓ Hotovo") + (options.dryRun ? L(" (nanečisto)") : "") + (verified ? L(" · overené") : "")
+                + " · \(durationText)"
         case .failed(let message):
             return "✗ \(message)"
         case .cancelled:
@@ -262,6 +281,7 @@ final class RsyncJob {
         }
         if phase == .verify {
             if differences.isEmpty {
+                verified = true
                 log(L("\nOverenie: zdroj a cieľ sa zhodujú.\n"))
             } else {
                 log(L("\nOverenie – rozdielov: \(differences.count).\n"))

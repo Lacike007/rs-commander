@@ -1272,5 +1272,9 @@
  "✓ Konzola je otvorená (%@ b/s).": "✓ Konsola jest otwarta (%@ b/s).",
  "✓ Rýchlosť %@ b/s": "✓ Prędkość %@ b/s",
  "Aktualizácie inštaluje Flathub": "Aktualizacje instaluje Flathub",
- "Máte verziu %@. Rsync Commander z Flathubu aktualizuje Discover alebo Softvér, prípadne príkaz flatpak update.": "Masz wersję %@. Rsync Commander z Flathuba aktualizuje Discover lub Oprogramowanie albo polecenie flatpak update."
+ "Máte verziu %@. Rsync Commander z Flathubu aktualizuje Discover alebo Softvér, prípadne príkaz flatpak update.": "Masz wersję %@. Rsync Commander z Flathuba aktualizuje Discover lub Oprogramowanie albo polecenie flatpak update.",
+ "Overuje sa obsah kontrolnými súčtami…": "Weryfikowanie zawartości sumami kontrolnymi…",
+ " · overené": " · zweryfikowano",
+ "Po prenose sa zdroj a cieľ porovnávajú kontrolnými súčtami. Pri veľkých súboroch to chvíľu trvá.": "Po przesłaniu źródło i cel są porównywane sumami kontrolnymi. Przy dużych plikach trwa to chwilę.",
+ "Zdroj a cieľ sa po prenose zhodujú (overené kontrolnými súčtami).": "Źródło i cel są zgodne po przesłaniu (zweryfikowano sumami kontrolnymi)."
 }

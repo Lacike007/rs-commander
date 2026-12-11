@@ -1266,7 +1266,8 @@ if let flag = CommandLine.arguments.firstIndex(of: "--headless") {
     job.onUpdate = { j in
         let text = j.statusText
         if json {
-            var object: [String: Any] = ["text": text, "state": stateName(j.state), "file": j.currentFile]
+            var object: [String: Any] = ["text": text, "state": stateName(j.state), "file": j.currentFile,
+                                         "phase": j.phaseKey]
             if let percent = j.percent { object["percent"] = percent }
             if text != last || !j.currentFile.isEmpty { line(object) }
         } else if text != last {
@@ -1277,7 +1278,7 @@ if let flag = CommandLine.arguments.firstIndex(of: "--headless") {
     job.onFinish = { j in
         if json {
             var object: [String: Any] = ["done": true, "ok": j.state == .succeeded, "text": j.statusText,
-                                         "state": stateName(j.state), "log": j.logURL.path,
+                                         "state": stateName(j.state), "log": j.logURL.path, "verified": j.verified,
                                          "differences": Array(j.differences.prefix(200))]
             if case .failed(let message) = j.state {
                 object["error"] = message

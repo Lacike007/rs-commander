@@ -617,6 +617,14 @@ enum Translations {
             "Transfer",
         "Overovanie":
             "Verifying",
+        "Overuje sa obsah kontrolnými súčtami…":
+            "Verifying contents with checksums…",
+        " · overené":
+            " · verified",
+        "Po prenose sa zdroj a cieľ porovnávajú kontrolnými súčtami. Pri veľkých súboroch to chvíľu trvá.":
+            "After the transfer, source and destination are compared with checksums. With large files this takes a while.",
+        "Zdroj a cieľ sa po prenose zhodujú (overené kontrolnými súčtami).":
+            "Source and destination match after the transfer (verified with checksums).",
         "Upratovanie":
             "Cleaning up",
         "Domov":
@@ -3080,6 +3088,10 @@ enum Translations {
         "konzola": "console",
         "✓ Konzola je otvorená (%@ b/s).": "✓ La console est ouverte (%@ b/s).",
         "✓ Rýchlosť %@ b/s": "✓ Vitesse %@ b/s",
+        "Overuje sa obsah kontrolnými súčtami…": "Vérification du contenu par sommes de contrôle…",
+        " · overené": " · vérifié",
+        "Po prenose sa zdroj a cieľ porovnávajú kontrolnými súčtami. Pri veľkých súboroch to chvíľu trvá.": "Après le transfert, la source et la destination sont comparées par sommes de contrôle. Avec de gros fichiers, cela prend un moment.",
+        "Zdroj a cieľ sa po prenose zhodujú (overené kontrolnými súčtami).": "La source et la destination sont identiques après le transfert (vérifié par sommes de contrôle).",
     ]
     static let es: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nAlgunos volúmenes no tienen Papelera; prueba Eliminar permanentemente.",
@@ -4107,6 +4119,10 @@ enum Translations {
         "konzola": "consola",
         "✓ Konzola je otvorená (%@ b/s).": "✓ La consola está abierta (%@ b/s).",
         "✓ Rýchlosť %@ b/s": "✓ Velocidad %@ b/s",
+        "Overuje sa obsah kontrolnými súčtami…": "Verificando el contenido con sumas de comprobación…",
+        " · overené": " · verificado",
+        "Po prenose sa zdroj a cieľ porovnávajú kontrolnými súčtami. Pri veľkých súboroch to chvíľu trvá.": "Tras la transferencia, el origen y el destino se comparan con sumas de comprobación. Con archivos grandes tarda un poco.",
+        "Zdroj a cieľ sa po prenose zhodujú (overené kontrolnými súčtami).": "El origen y el destino coinciden tras la transferencia (verificado con sumas de comprobación).",
     ]
     static let cs: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nNěkteré disky Koš nemají – zkuste Smazat natrvalo.",
@@ -5134,6 +5150,10 @@ enum Translations {
         "konzola": "konzole",
         "✓ Konzola je otvorená (%@ b/s).": "✓ Konzole je otevřená (%@ b/s).",
         "✓ Rýchlosť %@ b/s": "✓ Rychlost %@ b/s",
+        "Overuje sa obsah kontrolnými súčtami…": "Ověřuje se obsah kontrolními součty…",
+        " · overené": " · ověřeno",
+        "Po prenose sa zdroj a cieľ porovnávajú kontrolnými súčtami. Pri veľkých súboroch to chvíľu trvá.": "Po přenosu se zdroj a cíl porovnávají kontrolními součty. U velkých souborů to chvíli trvá.",
+        "Zdroj a cieľ sa po prenose zhodujú (overené kontrolnými súčtami).": "Zdroj a cíl se po přenosu shodují (ověřeno kontrolními součty).",
     ]
     static let pl: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nNiektóre woluminy nie mają kosza – spróbuj Usuń trwale.",
@@ -6161,6 +6181,10 @@ enum Translations {
         "konzola": "konsola",
         "✓ Konzola je otvorená (%@ b/s).": "✓ Konsola jest otwarta (%@ b/s).",
         "✓ Rýchlosť %@ b/s": "✓ Prędkość %@ b/s",
+        "Overuje sa obsah kontrolnými súčtami…": "Weryfikowanie zawartości sumami kontrolnymi…",
+        " · overené": " · zweryfikowano",
+        "Po prenose sa zdroj a cieľ porovnávajú kontrolnými súčtami. Pri veľkých súboroch to chvíľu trvá.": "Po przesłaniu źródło i cel są porównywane sumami kontrolnymi. Przy dużych plikach trwa to chwilę.",
+        "Zdroj a cieľ sa po prenose zhodujú (overené kontrolnými súčtami).": "Źródło i cel są zgodne po przesłaniu (zweryfikowano sumami kontrolnymi).",
     ]
 
     static func table(_ language: String) -> [String: String] {
