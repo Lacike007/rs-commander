@@ -27,8 +27,8 @@ command -v apt-get > /dev/null || { echo "Tento skript vie len apt (Debian, Ubun
 #   libarchive-tools        bsdtar: archívy zip, tar.*, 7z, rar, cab, lha, cpio, deb, rpm ako priečinky
 #   p7zip-full              7z: archívy arj a záloha, keď bsdtar archív neprečíta
 RUNTIME="rsync openssh-client libarchive-tools p7zip-full"
-# Zostavenie a testy: knižnice, ktoré potrebuje Swift, a nástroje testov (zsh, zip, bzip2).
-BUILD_PACKAGES="zsh zip bzip2 git binutils libc6-dev libgcc-13-dev libstdc++-13-dev libcurl4-openssl-dev libxml2-dev libsqlite3-dev libncurses-dev libpython3-dev libz3-dev zlib1g-dev pkg-config tzdata unzip gnupg2"
+# Zostavenie a testy: knižnice, ktoré potrebuje Swift, a nástroje testov (zsh, zip, bzip2, python3 pre test rscc).
+BUILD_PACKAGES="zsh zip bzip2 git python3 binutils libc6-dev libgcc-13-dev libstdc++-13-dev libcurl4-openssl-dev libxml2-dev libsqlite3-dev libncurses-dev libpython3-dev libz3-dev zlib1g-dev pkg-config tzdata unzip gnupg2"
 
 # Okno: Qt pre Python, ksshaskpass (dialóg ssh na heslo v KDE), secret-tool (heslá v KWallet / GNOME Keyring),
 # libheif-examples (fotky HEIC v rýchlych akciách), poppler-utils (spájanie PDF).

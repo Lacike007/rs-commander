@@ -220,8 +220,10 @@ if command -v python3 > /dev/null; then
     check "verzia všade rovnaká" "$ROOT/scripts/release/set-version.sh" --check
 fi
 
-# Príkaz rscc (terminálová verzia) nad práve zostaveným jadrom.
-if RSYNCCOMMANDER_ENGINE="$BIN" python3 "$ROOT/linux/rscc_selftest.py" > "$WORK/rscc.txt" 2>&1; then
+# Príkaz rscc (terminálová verzia) nad práve zostaveným jadrom; potrebuje Python 3.
+if ! command -v python3 > /dev/null; then
+    print -- "skip  príkaz rscc: chýba python3"
+elif RSYNCCOMMANDER_ENGINE="$BIN" python3 "$ROOT/linux/rscc_selftest.py" > "$WORK/rscc.txt" 2>&1; then
     pass "príkaz rscc (linux/rscc_selftest.py)"
 else
     fail "príkaz rscc (linux/rscc_selftest.py)"; grep -v "^ok" "$WORK/rscc.txt" | sed 's/^/        /'
