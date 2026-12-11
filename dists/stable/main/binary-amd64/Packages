@@ -1,0 +1,25 @@
+Package: rsync-commander
+Architecture: amd64
+Version: 3.0.1
+Priority: optional
+Section: utils
+Maintainer: Lacike007 <noreply@users.noreply.github.com>
+Installed-Size: 74356
+Depends: python3, python3-pyside6.qtcore, python3-pyside6.qtgui, python3-pyside6.qtwidgets, python3-cryptography, rsync, openssh-client, libc6 (>= 2.38), libcurl4t64 | libcurl4, libstdc++6
+Recommends: libarchive-tools, libsecret-tools, 7zip | p7zip-full, gvfs-backends, gvfs-fuse, libheif-examples, poppler-utils
+Suggests: tesseract-ocr, tesseract-ocr-slk
+Conflicts: rs-commander
+Replaces: rs-commander
+Filename: pool/main/r/rsync-commander/rsync-commander_3.0.1_amd64.deb
+Size: 19496896
+MD5sum: b7caa706a975fe2e0a0f4c92d935e111
+SHA1: 82cd2182a9093f07f288eae643d7d2c24e551341
+SHA256: 2eea1584a142240c90a6132bbafe3aa30ee24d5f62a4bd1373381ed422e78746
+SHA512: be414c7cc6668329d112a9fef68fca55f2698721c67309d0b96bee58fa8afe104d0290054b03045248685e4b53dda3c91be1883b5b8eb64ce3841e6c287acdcf
+Homepage: https://github.com/Lacike007/rsync-commander
+Description: Two-pane file manager over rsync
+ Rsync Commander copies, moves, mirrors and verifies files with rsync, locally
+ and over SSH, from a two-pane window: transfer queue, folder compare,
+ archives as folders, favorites, saved jobs and server passwords kept in the
+ system wallet.
+

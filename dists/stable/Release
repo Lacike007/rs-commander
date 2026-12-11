@@ -1,0 +1,32 @@
+Architectures: amd64
+Codename: stable
+Components: main
+Date: Fri, 11 Dec 2026 12:31:54 +0000
+Description: Rsync Commander - two-pane file manager over rsync
+Label: Rsync Commander
+Origin: Rsync Commander
+Suite: stable
+MD5Sum:
+ a7df423bc0ebbf41dbc3980cbc7104f4              218 Release
+ 2aa7211d12c6bc80a1e7ae844c1ac8ad             1304 main/binary-amd64/Packages
+ 102bf6f5036dd49a348fe6243acf0837              801 main/binary-amd64/Packages.gz
+ 083d56e489f0c43b85cd7517169eecdb             1642 main/dep11/Components-amd64.yml
+ 87e0b2630b0688e3c1de56811da99850              892 main/dep11/Components-amd64.yml.gz
+SHA1:
+ 5c225f1e5540f99c7b1e3da3e57732ca96ddaac1              218 Release
+ 0957d01858d998febb7fd97043c808b9fde11cee             1304 main/binary-amd64/Packages
+ c2e04c63b4ace5a31ca6dc188c8d73db787557fc              801 main/binary-amd64/Packages.gz
+ 618659ed708f3bafd2952fefea592047482e43bd             1642 main/dep11/Components-amd64.yml
+ 7a0bacee540e2c6629d28accfb65b0866a57a807              892 main/dep11/Components-amd64.yml.gz
+SHA256:
+ dca5d569be1e8906bff6754601fce33485cefd4fce5f8a410879da0604775f01              218 Release
+ c9ad4e8275d816b64ffaeb0235cbb85e009a5e885f0711489193618aa5dce89a             1304 main/binary-amd64/Packages
+ a49bb63deb41ab3e6b7a138fddfb7173fa6e36568c3318b8962a8895d9f0d472              801 main/binary-amd64/Packages.gz
+ b2524dc7c11e2534b92d57a2930511317c7dcc8cb8d4190a6260290b20fd7083             1642 main/dep11/Components-amd64.yml
+ c0c7eb84639d258da5128ee8ba41ce93e26eeaf78e5ba13b592085033fa03727              892 main/dep11/Components-amd64.yml.gz
+SHA512:
+ 4a6e8149a320ad8db7fa12305307d91409fd716f2b160848adb7a987557f8cddbb10325b8b2756673c9c55570985386c6b10bdd7ffbc2b6976afc43528192211              218 Release
+ 3ef2bc0c2977ee674d3515848d9290b7e1e27382c678433e0831e85f74e8e83d85c491251c199a27f771c9ca8d466b2c955138878f93190a21a8fe79451a1929             1304 main/binary-amd64/Packages
+ f52778e7d0d951dbbf1cf7d520a38995fa2c99a6215c04b3469d20666f6fe2814ec23f8b5b3138b52cf28d82989ec00b0d0fc04e4392652654557debe4312d99              801 main/binary-amd64/Packages.gz
+ bd1387710e1b505571b7d77bda98ea668778cde3320cc462e10edcf5b60b60a5e4e954690ddb04977a795e68d0f842fbf0e518246a4888b0e780e3db29d59bdd             1642 main/dep11/Components-amd64.yml
+ 923c7768d44caac21d8181394121f71ea18ac3bcd0fb7b4fcace2cf5f1b43b357b96847a477146f7adecf816e1dc4c7605be0cf500b1ba8ad54c3429a746c632              892 main/dep11/Components-amd64.yml.gz
