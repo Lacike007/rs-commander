@@ -52,6 +52,25 @@ modules:
     cleanup:
       - /share/man
 
+  # secret-tool: heslá k serverom v peňaženke systému (KWallet, GNOME Keyring). Knižnica je v runtime,
+  # z modulu ostáva len príkaz.
+  - name: libsecret
+    buildsystem: meson
+    config-opts:
+      - -Dmanpage=false
+      - -Dgtk_doc=false
+      - -Dvapi=false
+      - -Dintrospection=false
+      - -Dbash_completion=disabled
+    sources:
+      - type: archive
+        url: https://download.gnome.org/sources/libsecret/0.20/libsecret-0.20.5.tar.xz
+        sha256: 3fb3ce340fcd7db54d87c893e69bfc2b1f6e4d4b279065ffe66dac9f0fd12b4d
+    cleanup:
+      - /include
+      - /lib
+      - /share
+
   # Šifrovaný export obľúbených (AES-GCM) – v runtime nie je. Kolesá z PyPI s pevnou verziou a SHA-256.
   - name: python3-cryptography
     buildsystem: simple
