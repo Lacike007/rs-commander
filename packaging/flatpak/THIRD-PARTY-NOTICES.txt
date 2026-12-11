@@ -1,0 +1,41 @@
+Rsync Commander (Flatpak) – third-party components / súčasti tretích strán
+============================================================================
+
+Rsync Commander itself is MIT licensed (rsync-commander/LICENSE in this folder). The Flatpak also contains
+the following separate programs and libraries under their own licenses. Rsync Commander only starts them as
+separate programs or loads them as separate libraries; they are not part of its code.
+
+Rsync Commander sám je pod licenciou MIT. Balík Flatpak obsahuje aj tieto samostatné programy a knižnice
+s vlastnými licenciami.
+
+rsync (/app/bin/rsync) – GPL-3.0-or-later – text: rsync/COPYING
+  built from the unmodified source archive https://download.samba.org/pub/rsync/src/ (exact file and
+  checksum in the build manifest)
+
+secret-tool from libsecret (/app/bin/secret-tool) – LGPL-2.1-or-later – text: libsecret/COPYING
+  built from the unmodified source archive https://download.gnome.org/sources/libsecret/
+
+Qt 6, Qt for Python (PySide6) and Shiboken6 (/app/lib/python3*/site-packages/PySide6, shiboken6, Qt PDF
+  libraries) – LGPL-3.0-only (alternatively GPL-2.0/GPL-3.0) – texts: LGPL-3.0.txt, GPL-3.0.txt
+  from the Flathub base app io.qt.PySide.BaseApp; separate shared libraries that can be replaced with
+  another build of the same version. Source: https://download.qt.io/official_releases/QtForPython/ and
+  https://download.qt.io/official_releases/qt/ ; Qt PDF contains PDFium and other code under BSD-style
+  licenses (texts in /app/share/licenses/io.qt.qtwebengine.BaseApp).
+
+cryptography with OpenSSL built in (/app/lib/python3*/site-packages/cryptography) – Apache-2.0 OR
+  BSD-3-Clause; OpenSSL: Apache-2.0 – texts in cryptography-*.dist-info/licenses
+  https://github.com/pyca/cryptography, https://github.com/openssl/openssl
+cffi – MIT – text in cffi-*.dist-info/licenses – https://github.com/python-cffi/cffi
+  (contains libffi, MIT – https://github.com/libffi/libffi)
+pycparser – BSD-3-Clause – text in pycparser-*.dist-info/licenses – https://github.com/eliben/pycparser
+
+Swift standard library, Foundation and Dispatch, linked into /app/lib/rsync-commander/rsynccommander –
+  Apache-2.0 with Runtime Library Exception – text: Swift-Apache-2.0-with-Runtime-Library-Exception.txt
+  https://github.com/swiftlang
+ICU (inside Foundation) – Unicode License v3 – text: ICU-Unicode-3.0.txt – https://github.com/unicode-org/icu
+
+Fluent Emoji (/app/lib/rsync-commander/emoji/*.png) – Microsoft, MIT – text: /app/lib/rsync-commander/emoji/LICENSE
+  https://github.com/microsoft/fluentui-emoji
+
+The build manifest with the exact source of every component:
+https://github.com/Lacike007/rsync-commander/blob/HEAD/packaging/flatpak/io.github.lacike007.rsync_commander.yml

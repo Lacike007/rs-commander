@@ -35,7 +35,8 @@ cleanup-commands:
   - rm -rf /app/lib/libLLVM* /app/lib/libclang* /app/lib/libexec/QtWebEngineProcess /app/lib/libexec/webenginedriver
   - rm -rf /app/lib/x86_64-linux-gnu/libQt6WebEngine* /app/lib/x86_64-linux-gnu/libQt6WebView* /app/lib/x86_64-linux-gnu/libQt6PdfQuick*
   - rm -rf /app/resources /app/qtwebengine_dictionaries /app/translations/qtwebengine_locales
-  - cd /app/lib/python3*/site-packages && rm -rf numpy numpy.libs numpy-* OpenGL PyOpenGL* shiboken6_generator
+  - cd /app/lib/python3*/site-packages && rm -rf numpy numpy.libs numpy-* OpenGL PyOpenGL* pyopengl-* shiboken6_generator shiboken6_generator-*
+  - rm -f /app/bin/QtWebEngineProcess /app/bin/shiboken6 /app/bin/shiboken6-genpyi
   - cd /app/lib/python3*/site-packages/PySide6 && rm -rf QtWebEngine* QtWebView* QtOpenGL* Qt3D* QtQuick3D* assistant designer linguist lupdate lrelease qmlformat qmlls qmllint qmlcachegen qmltyperegistrar balsam* svgtoqml rcc uic
 modules:
   - name: rsync
@@ -69,7 +70,11 @@ modules:
     cleanup:
       - /include
       - /lib
-      - /share
+      - /share/locale
+      - /share/man
+      - /share/gir-1.0
+      - /share/vala
+      - /share/gtk-doc
 
   # Šifrovaný export obľúbených (AES-GCM) – v runtime nie je. Kolesá z PyPI s pevnou verziou a SHA-256.
   - name: python3-cryptography
@@ -104,6 +109,8 @@ modules:
       - sed -e 's|<id>io.github.lacike007.rsynccommander</id>|<id>io.github.lacike007.rsync_commander</id>|' -e 's|<launchable type="desktop-id">rsync-commander.desktop</launchable>|<launchable type="desktop-id">io.github.lacike007.rsync_commander.desktop</launchable>|' -e 's|<icon type="stock">rsync-commander</icon>|<icon type="stock">io.github.lacike007.rsync_commander</icon>|' linux/rsync-commander.metainfo.xml > io.github.lacike007.rsync_commander.metainfo.xml
       - install -Dm644 io.github.lacike007.rsync_commander.metainfo.xml /app/share/metainfo/io.github.lacike007.rsync_commander.metainfo.xml
       - install -Dm755 packaging/flatpak/rsync-commander.sh /app/bin/rsync-commander
+      # Licencie: jadro má v sebe knižnicu Swiftu a ICU; Qt a PySide6 zo základu sú pod LGPL-3.0.
+      - install -Dm644 -t /app/share/licenses/${FLATPAK_ID}/ packaging/flatpak/THIRD-PARTY-NOTICES.txt packaging/windows/licenses/Swift-Apache-2.0-with-Runtime-Library-Exception.txt packaging/windows/licenses/ICU-Unicode-3.0.txt packaging/windows/licenses/LGPL-3.0.txt packaging/windows/licenses/GPL-3.0.txt
     sources:
       - type: dir
         path: ../..

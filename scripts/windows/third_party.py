@@ -90,6 +90,15 @@ def main(app: Path) -> None:
         "  zlib – zlib license (licenses/zlib-LICENSE.txt) – https://zlib.net",
         "Microsoft Visual C++ runtime (msvcp140*.dll, vcruntime140*.dll, concrt140.dll, vccorlib140.dll) –",
         "  redistributable under the Microsoft Visual Studio license terms",
+    ]
+    libraries = sorted({p.name for ext in ("*.dll", "*.pyd") for p in (app / "_internal").rglob(ext)}, key=str.lower)
+    if any(name.lower().startswith("d3dcompiler") for name in libraries):
+        lines += ["Microsoft Direct3D shader compiler (d3dcompiler_47.dll, shipped with Qt) – Microsoft redistributable"]
+    if any(name.lower() == "opengl32sw.dll" for name in libraries):
+        raise SystemExit("chyba: opengl32sw.dll (Mesa) nemá byť v balíku / must not be bundled")
+    # Do logu zostavenia: čo naozaj ide do balíka, aby sa dalo porovnať s týmto prehľadom.
+    print("     knižnice v _internal: " + ", ".join(libraries))
+    lines += [
         "",
         "rsync, OpenSSH (ssh, ssh-keygen), bsdtar (libarchive), bash (sh.exe), coreutils (rm.exe), the",
         "  msys2-runtime (msys-2.0.dll) and their libraries (engine\\tools) – from MSYS2; each package, its",

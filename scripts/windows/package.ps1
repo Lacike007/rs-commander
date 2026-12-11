@@ -22,6 +22,9 @@ New-Item -ItemType Directory -Force $engineOut | Out-Null
 Copy-Item (Join-Path $Engine "RsyncCommander.exe"), (Join-Path $Engine "*.dll") $engineOut
 Copy-Item -Recurse -Force (Join-Path $Engine "tools") $engineOut
 Copy-Item LICENSE $app
+# Softvérové OpenGL (Mesa llvmpipe, ~20 MB) PyInstaller priberá k Qt; okno z QtWidgets ho nepoužíva a jeho
+# licencie by bolo treba vypisovať zvlášť – do balíka nejde.
+Get-ChildItem $app -Recurse -Filter "opengl32sw.dll" | Remove-Item -Force
 # Licencie cudzích súčastí (THIRD-PARTY-NOTICES.txt + priečinok licenses).
 python scripts\windows\third_party.py $app
 if ($LASTEXITCODE -ne 0) { exit 1 }

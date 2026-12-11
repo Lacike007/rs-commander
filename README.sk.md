@@ -530,7 +530,7 @@ v **Pomocník → Pomocné nástroje**. Funkcie AI bez kľúča len otvárajú s
 a kontrola súčtov len stránku VirusTotal – appka do nich nič sama neposiela. API služieb Anthropic, OpenAI
 a Google appka volá len vtedy, keď v Nastaveniach → AI s kľúčom zadáte vlastný kľúč, a len po kliknutí na
 Odoslať; platia pre to podmienky danej služby.
-Claude, Anthropic, ChatGPT, OpenAI, Gemini, Google, Ollama, LM Studio, VirusTotal a ďalšie názvy sú ochranné známky svojich vlastníkov; Rsync Commander
+Claude, Anthropic, ChatGPT, OpenAI, Gemini, Google, Ollama, LM Studio, VirusTotal, Total Commander, Norton Commander, FileZilla, PuTTY, macOS, Finder, Windows a ďalšie názvy sú ochranné známky svojich vlastníkov a spomínajú sa len na opis toho, s čím appka pracuje alebo čo pripomína; Rsync Commander
 s nimi nie je nijako spojený.
 
 Máte nápad, čo vylepšiť, alebo niečo nefunguje?
