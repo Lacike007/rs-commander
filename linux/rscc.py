@@ -1,0 +1,1322 @@
+#!/usr/bin/env python3
+"""rscc – Rsync Commander v termináli (Linux, macOS, Windows).
+
+Príkazy bez rozhrania (copy, move, mirror, verify, compare, ls, sum, fav) potrebujú len Python 3.9+ a jadro
+appky (rsynccommander na Linuxe, Rsync Commander.app na macOS, engine\\RsyncCommander.exe vo Windowse).
+Prenosy robí to isté jadro ako okno appky (`--headless … --json --control`), obľúbené, porty a kľúče k serverom
+a heslá sa berú z tých istých miest ako v okne. Celé použitie: `rscc --help`, `man rscc`, docs/HOWTO.md.
+
+Návratové kódy: 0 hotovo, 1 prenos zlyhal, 2 overenie alebo kontrolné súčty našli rozdiely, 3 zlé použitie,
+4 server nedostupný alebo prihlásenie zlyhalo, 130 prerušené (Ctrl+C).
+"""
+from __future__ import annotations
+
+import binascii
+import getpass
+import hashlib
+import json
+import os
+import plistlib
+import re
+import shlex
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import zlib
+from pathlib import Path
+
+VERSION = "3.0.1"
+ON_WINDOWS = sys.platform == "win32"
+ON_MAC = sys.platform == "darwin"
+HERE = Path(__file__).resolve().parent
+
+EXIT_OK, EXIT_FAILED, EXIT_DIFFERENCES, EXIT_USAGE, EXIT_CONNECTION, EXIT_INTERRUPTED = 0, 1, 2, 3, 4, 130
+# Kódy rsyncu, ktoré znamenajú problém so spojením alebo prihlásením: 255 ssh, 12 prerušený prenos dát,
+# 5 chyba pri štarte protokolu, 10 chyba soketu, 35 vypršal čas pri spojení.
+CONNECTION_STATUSES = {255, 12, 5, 10, 35}
+MAC_DOMAIN = "local.rsynccommander"
+
+
+# MARK: - Jazyk -----------------------------------------------------------------------------------
+
+LANGUAGES = ("sk", "en", "fr", "es", "cs", "pl")
+
+
+def _system_language() -> str:
+    if ON_WINDOWS:
+        try:
+            import ctypes
+            primary = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF
+            return {0x1B: "sk", 0x05: "cs", 0x0C: "fr", 0x0A: "es", 0x15: "pl"}.get(primary, "en")
+        except (OSError, AttributeError):
+            pass
+    if ON_MAC:
+        try:
+            out = subprocess.run(["defaults", "read", "-g", "AppleLanguages"], capture_output=True, text=True,
+                                 timeout=5).stdout
+            match = re.search(r'"?([a-z]{2})[-_"\n,]', out)
+            if match:
+                return match.group(1)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return "en"
+
+
+def language_code(value: str | None) -> str:
+    code = (value or "").lower()[:2]
+    return code if code in LANGUAGES else "en"
+
+
+def choose_language() -> str:
+    """RSYNCCOMMANDER_LANG, potom jazyk nastavený v appke, potom prostredie a systém (ako okno appky)."""
+    forced = os.environ.get("RSYNCCOMMANDER_LANG")
+    if forced:
+        return language_code(forced)
+    chosen = Settings.value("language")
+    if isinstance(chosen, str) and chosen in LANGUAGES:
+        return chosen
+    for name in ("LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"):
+        value = os.environ.get(name)
+        if value and value not in ("C", "POSIX") and not value.startswith("C."):
+            return language_code(value)
+    return language_code(_system_language())
+
+
+EN = {
+    "použitie": "usage",
+    "Neznámy príkaz „%s“. Zoznam príkazov: rscc --help": "Unknown command “%s”. List of commands: rscc --help",
+    "Neznáma voľba „%s“ pri príkaze %s. Pomoc: rscc %s --help": "Unknown option “%s” for %s. Help: rscc %s --help",
+    "Voľba %s potrebuje hodnotu.": "Option %s needs a value.",
+    "Chýba zdroj alebo cieľ. Pomoc: rscc %s --help": "Source or destination missing. Help: rscc %s --help",
+    "Zrkadliť sa dá len jeden zdroj.": "Only one source can be mirrored.",
+    "%s: --bw potrebuje číslo v MB/s.": "%s: --bw needs a number in MB/s.",
+    "Jadro Rsync Commandera sa nenašlo.": "The Rsync Commander engine was not found.",
+    "Nainštalujte appku (https://github.com/Lacike007/rsync-commander) alebo nastavte RSYNCCOMMANDER_ENGINE na cestu k jadru.":
+        "Install the app (https://github.com/Lacike007/rsync-commander) or set RSYNCCOMMANDER_ENGINE to the engine path.",
+    "Obľúbená položka „%s“ neexistuje. Zoznam: rscc fav": "There is no favorite “%s”. List: rscc fav",
+    "Názov „%s“ má viac obľúbených položiek: %s": "The name “%s” matches several favorites: %s",
+    "Zdroj neexistuje: %s": "The source does not exist: %s",
+    "Zrkadliť „%s“ do „%s“?": "Mirror “%s” to “%s”?",
+    "Cieľ bude presnou kópiou zdroja: čo v cieli je a v zdroji nie, sa ZMAŽE. Najprv to môžete skúsiť s --dry-run.":
+        "The destination will be an exact copy of the source: whatever is in the destination but not in the source is DELETED. You can try it first with --dry-run.",
+    "Pokračovať? [a/N] ": "Continue? [y/N] ",
+    "Zrkadlenie zmaže súbory v cieli a tu sa nedá opýtať. Ak to tak chcete, pridajte --yes.":
+        "Mirroring deletes files in the destination and there is no way to ask here. If that is what you want, add --yes.",
+    "Zrušené.": "Cancelled.",
+    "Prerušené – prenos sa ruší…": "Interrupted – cancelling the transfer…",
+    "Rozdiely (%d):": "Differences (%d):",
+    "… a ďalšie, celý zoznam je v logu": "… and more, the full list is in the log",
+    "Log: %s": "Log: %s",
+    "Server nemá rsync. Skúste --via-ssh (prenos cez ssh a tar, bez overenia) alebo nainštalujte rsync na server.":
+        "The server has no rsync. Try --via-ssh (transfer over ssh and tar, without verification) or install rsync on the server.",
+    "Spojenie so serverom alebo prihlásenie zlyhalo. Skontrolujte adresu, sieť a heslo alebo kľúč (heslo sa dá uložiť v appke).":
+        "The connection to the server or the login failed. Check the address, the network and the password or key (the password can be saved in the app).",
+    "Rovnaké": "Identical",
+    "len vľavo": "only left", "len vpravo": "only right", "novší vľavo": "newer left", "novší vpravo": "newer right",
+    "líši sa, rovnaký čas": "differs, same time",
+    "Priečinky sa zhodujú.": "The folders match.",
+    "Rozdielov: %d": "Differences: %d",
+    "Obľúbené": "Favorites", "Žiadne obľúbené položky.": "No favorites.",
+    "Súbor neexistuje: %s": "File not found: %s",
+    "Súčty sa dajú počítať len zo súborov na tomto počítači: %s": "Checksums can only be computed for files on this computer: %s",
+    "%s: v poriadku": "%s: OK", "%s: LÍŠI SA": "%s: DIFFERS", "%s: chýba": "%s: missing",
+    "V súbore %s sa nenašiel žiadny súčet.": "No checksum was found in %s.",
+    "Zhoduje sa %d z %d.": "%d of %d match.",
+    "Nedá sa prečítať %s: %s": "Cannot read %s: %s",
+    "Terminálové rozhranie (dva panely) potrebuje knižnicu Textual.": "The terminal interface (two panes) needs the Textual library.",
+    "Heslo pre %s: ": "Password for %s: ",
+    "Uložené heslo server neprijal.": "The saved password was not accepted by the server.",
+    "Uložiť heslo do peňaženky systému? [a/N] ": "Save the password in the system wallet? [y/N] ",
+    "Dôverovať tomuto serveru? [a/N] ": "Trust this server? [y/N] ",
+}
+
+LANG_CODE = "en"
+
+
+def T(text: str) -> str:
+    if LANG_CODE == "sk":
+        return text
+    if LANG_CODE != "en":
+        translated = _OTHER.get(text)
+        if translated:
+            return translated
+    return EN.get(text, text)
+
+
+_OTHER: dict = {}
+
+
+def load_translations() -> None:
+    """Preklady fr/es/cs/pl zo spoločného súboru l10n.json (ten istý ako pre okno), ak leží vedľa."""
+    global _OTHER
+    for folder in (HERE, HERE / "linux"):
+        path = folder / "l10n.json"
+        if path.is_file():
+            try:
+                _OTHER = json.loads(path.read_text(encoding="utf-8")).get(LANG_CODE, {})
+            except (OSError, ValueError):
+                _OTHER = {}
+            return
+
+
+def yes(answer: str) -> bool:
+    return answer.strip().lower() in ("a", "ano", "áno", "y", "yes", "o", "oui", "s", "si", "sí", "t", "tak")
+
+
+# MARK: - Nastavenia appky (len čítanie) -----------------------------------------------------------
+
+def data_dir() -> Path:
+    if ON_WINDOWS:
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "Rsync Commander"
+    if ON_MAC:
+        return Path.home() / "Library" / "Application Support" / "RsyncCommander"
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "rsync-commander"
+
+
+def runtime_dir() -> Path:
+    return Path(tempfile.gettempdir() if ON_WINDOWS else os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir())
+
+
+def user_tag() -> str:
+    return str(os.getuid()) if hasattr(os, "getuid") else re.sub(r"[^A-Za-z0-9]", "_", os.environ.get("USERNAME", "user"))
+
+
+def qt_ini_unescape(raw: str) -> str:
+    """Hodnota z INI súboru QSettings (Linux): úvodzovky, \\\\, \\", \\n, \\t, \\xHHHH; ako QSettings v Qt 6."""
+    raw = raw.strip()
+    out: list[str] = []
+    quoted = False
+    i = 0
+    while i < len(raw):
+        c = raw[i]
+        if c == '"':
+            quoted = not quoted
+            i += 1
+            continue
+        if c == "\\" and i + 1 < len(raw):
+            n = raw[i + 1]
+            if n == "x":
+                j = i + 2
+                while j < len(raw) and j - (i + 2) < 4 and raw[j] in "0123456789abcdefABCDEF":
+                    j += 1
+                if j > i + 2:
+                    out.append(chr(int(raw[i + 2:j], 16)))
+                    i = j
+                    continue
+            mapping = {"a": "\a", "b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t", "v": "\v",
+                       "\\": "\\", '"': '"', "'": "'", "?": "?", ";": ";", ",": ",", "=": "="}
+            if n in mapping:
+                out.append(mapping[n])
+                i += 2
+                continue
+            if n == "\n":
+                i += 2
+                continue
+            if n in "01234567":
+                j = i + 1
+                while j < len(raw) and j - (i + 1) < 3 and raw[j] in "01234567":
+                    j += 1
+                out.append(chr(int(raw[i + 1:j], 8)))
+                i = j
+                continue
+            out.append(n)
+            i += 2
+            continue
+        if not quoted and c == ";":
+            break
+        out.append(c)
+        i += 1
+    text = "".join(out)
+    if text.startswith("@@"):
+        return text[1:]
+    return text
+
+
+class Settings:
+    """Nastavenia okna appky: na Linuxe ~/.config/rsync-commander/rsync-commander.conf (QSettings), vo Windowse
+    register HKCU\\Software\\rsync-commander\\rsync-commander, na macOS doména local.rsynccommander."""
+    _cache: dict | None = None
+
+    @staticmethod
+    def _load() -> dict:
+        if Settings._cache is not None:
+            return Settings._cache
+        values: dict = {}
+        if ON_MAC:
+            try:
+                done = subprocess.run(["defaults", "export", MAC_DOMAIN, "-"], capture_output=True, timeout=10)
+                if done.returncode == 0:
+                    values = plistlib.loads(done.stdout)
+            except (OSError, subprocess.TimeoutExpired, plistlib.InvalidFileException, ValueError):
+                values = {}
+        elif ON_WINDOWS:
+            try:
+                import winreg
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\rsync-commander\rsync-commander") as key:
+                    index = 0
+                    while True:
+                        try:
+                            name, value, _kind = winreg.EnumValue(key, index)
+                        except OSError:
+                            break
+                        values[name] = value
+                        index += 1
+            except OSError:
+                values = {}
+        else:
+            path = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "rsync-commander" / "rsync-commander.conf"
+            try:
+                section = ""
+                for line in path.read_text(encoding="utf-8").splitlines():
+                    stripped = line.strip()
+                    if stripped.startswith("[") and stripped.endswith("]"):
+                        section = stripped[1:-1]
+                        continue
+                    if "=" not in line or stripped.startswith(";"):
+                        continue
+                    key, _, raw = line.partition("=")
+                    key = key.strip()
+                    if section and section != "General":
+                        key = f"{section}/{key}"
+                    values[key] = qt_ini_unescape(raw)
+            except OSError:
+                values = {}
+        Settings._cache = values
+        return values
+
+    @staticmethod
+    def value(key: str):
+        return Settings._load().get(key)
+
+    @staticmethod
+    def json_value(key: str, default):
+        raw = Settings.value(key)
+        if isinstance(raw, str):
+            try:
+                parsed = json.loads(raw)
+            except ValueError:
+                return default
+            return parsed if isinstance(parsed, type(default)) else default
+        return raw if isinstance(raw, type(default)) else default
+
+
+def is_remote(path: str) -> bool:
+    """„server:/cesta“ alebo „user@server:cesta“; „C:\\…“ vo Windowse a cesty s lomkou pred dvojbodkou nie sú server."""
+    if ON_WINDOWS and re.match(r"^[A-Za-z]:([\\/]|$)", path):
+        return False
+    colon = path.find(":")
+    if colon <= 0:
+        return False
+    head = path[:colon]
+    return "/" not in head and "\\" not in head
+
+
+def remote_host(path: str) -> str:
+    return path[:path.find(":")]
+
+
+class Favorites:
+    @staticmethod
+    def load() -> list[dict]:
+        """[{path, name}] v poradí ako v appke."""
+        if ON_MAC:
+            paths = Settings.value("favorites")
+            names = Settings.value("favoriteNames") or {}
+            if not isinstance(paths, list):
+                return []
+            return [{"path": p, "name": names.get(p, "") if isinstance(names, dict) else ""}
+                    for p in paths if isinstance(p, str)]
+        items = Settings.json_value("favorites", [])
+        return [{"path": i["path"], "name": i.get("name") if isinstance(i.get("name"), str) else ""}
+                for i in items if isinstance(i, dict) and isinstance(i.get("path"), str)]
+
+    @staticmethod
+    def title(item: dict) -> str:
+        if item["name"]:
+            return item["name"]
+        path = item["path"].rstrip("/\\")
+        if is_remote(path):
+            # Server bez vlastného názvu: meno posledného priečinka, pri koreni meno servera.
+            inner = path[path.find(":") + 1:].rstrip("/")
+            return os.path.basename(inner) or remote_host(path).split("@")[-1]
+        return os.path.basename(path) or path
+
+    @staticmethod
+    def resolve(argument: str) -> str:
+        """„+meno“ alebo „+meno/podpriečinok“ → cesta obľúbenej položky. Meno sa porovnáva bez ohľadu na veľkosť
+        písmen; najprv vlastný názov, potom názov priečinka. Iné argumenty sa vracajú bez zmeny."""
+        if not argument.startswith("+") or len(argument) < 2:
+            return argument
+        body = argument[1:]
+        items = Favorites.load()
+        # Najdlhšia zhoda mena: názov môže obsahovať aj lomku.
+        best: tuple[int, list[dict], str] | None = None
+        for item in items:
+            for name in {Favorites.title(item), item["name"]} - {""}:
+                low = name.lower()
+                if body.lower() == low or body.lower().startswith(low + "/"):
+                    rest = body[len(name):].lstrip("/")
+                    if best is None or len(name) > best[0]:
+                        best = (len(name), [item], rest)
+                    elif len(name) == best[0] and item not in best[1]:
+                        best[1].append(item)
+        if best is None:
+            raise UsageError(T("Obľúbená položka „%s“ neexistuje. Zoznam: rscc fav") % body.split("/")[0])
+        if len(best[1]) > 1:
+            raise UsageError(T("Názov „%s“ má viac obľúbených položiek: %s")
+                             % (body.split("/")[0], ", ".join(i["path"] for i in best[1])))
+        base = best[1][0]["path"]
+        if not best[2]:
+            return base
+        separator = "" if base.endswith(("/", "\\", ":")) else "/"
+        return base + separator + best[2]
+
+
+class Servers:
+    """Porty a kľúče k serverom z appky – jadro ich na Linuxe a vo Windowse dostáva v prostredí (na macOS si ich
+    číta samo)."""
+
+    @staticmethod
+    def environment() -> dict:
+        if ON_MAC:
+            return {}
+        ports = {h: p for h, p in Settings.json_value("sshPorts", {}).items() if isinstance(p, int) and 1 <= p <= 65535}
+        keys = {h: k for h, k in Settings.json_value("sshKeys", {}).items() if isinstance(k, str)}
+        return {"RSC_SSH_PORTS": json.dumps(ports), "RSC_SSH_KEYS": json.dumps(keys)}
+
+
+# MARK: - Heslá -----------------------------------------------------------------------------------
+
+class Secrets:
+    """Heslá k serverom: Linux peňaženka systému cez secret-tool, Windows Správca poverení – tie isté položky ako
+    v okne appky. Na macOS heslá z Kľúčenky vydáva jadro appky samo."""
+    SERVICE = "Rsync Commander"
+
+    @staticmethod
+    def available() -> bool:
+        return ON_WINDOWS or (not ON_MAC and shutil.which("secret-tool") is not None)
+
+    @staticmethod
+    def get(account: str) -> str | None:
+        if ON_WINDOWS:
+            return WindowsCredentials.get(account)
+        try:
+            done = subprocess.run(["secret-tool", "lookup", "service", Secrets.SERVICE, "account", account],
+                                  capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        output = done.stdout[:-1] if done.stdout.endswith("\n") else done.stdout
+        return output if done.returncode == 0 and output else None
+
+    @staticmethod
+    def set(account: str, password: str) -> bool:
+        if not password or "\n" in password:
+            return False
+        if ON_WINDOWS:
+            return WindowsCredentials.set(account, password)
+        try:
+            return subprocess.run(["secret-tool", "store", f"--label=Rsync Commander: {account}", "service",
+                                   Secrets.SERVICE, "account", account], input=password, text=True,
+                                  capture_output=True, timeout=30).returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+
+
+class WindowsCredentials:
+    """Správca poverení Windowsu, položka „Rsync Commander: user@server“ (ako v okne appky)."""
+
+    @staticmethod
+    def _api():
+        import ctypes
+        from ctypes import wintypes
+
+        class CREDENTIAL(ctypes.Structure):
+            _fields_ = [("Flags", wintypes.DWORD), ("Type", wintypes.DWORD), ("TargetName", wintypes.LPWSTR),
+                        ("Comment", wintypes.LPWSTR), ("LastWritten", wintypes.FILETIME),
+                        ("CredentialBlobSize", wintypes.DWORD), ("CredentialBlob", ctypes.POINTER(ctypes.c_ubyte)),
+                        ("Persist", wintypes.DWORD), ("AttributeCount", wintypes.DWORD), ("Attributes", ctypes.c_void_p),
+                        ("TargetAlias", wintypes.LPWSTR), ("UserName", wintypes.LPWSTR)]
+        advapi = ctypes.WinDLL("advapi32", use_last_error=True)
+        advapi.CredReadW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.POINTER(ctypes.POINTER(CREDENTIAL))]
+        advapi.CredReadW.restype = wintypes.BOOL
+        advapi.CredWriteW.argtypes = [ctypes.POINTER(CREDENTIAL), wintypes.DWORD]
+        advapi.CredWriteW.restype = wintypes.BOOL
+        advapi.CredFree.argtypes = [ctypes.c_void_p]
+        return ctypes, CREDENTIAL, advapi
+
+    @staticmethod
+    def get(account: str) -> str | None:
+        try:
+            ctypes, CREDENTIAL, advapi = WindowsCredentials._api()
+            pointer = ctypes.POINTER(CREDENTIAL)()
+            if not advapi.CredReadW(f"Rsync Commander: {account}", 1, 0, ctypes.byref(pointer)):
+                return None
+            try:
+                blob = ctypes.string_at(pointer.contents.CredentialBlob, pointer.contents.CredentialBlobSize)
+                return blob.decode("utf-16-le") or None
+            finally:
+                advapi.CredFree(pointer)
+        except (OSError, AttributeError, UnicodeDecodeError):
+            return None
+
+    @staticmethod
+    def set(account: str, password: str) -> bool:
+        try:
+            ctypes, CREDENTIAL, advapi = WindowsCredentials._api()
+            data = password.encode("utf-16-le")
+            buffer = (ctypes.c_ubyte * len(data)).from_buffer_copy(data)
+            credential = CREDENTIAL()
+            credential.Type = 1
+            credential.TargetName = f"Rsync Commander: {account}"
+            credential.CredentialBlobSize = len(data)
+            credential.CredentialBlob = ctypes.cast(buffer, ctypes.POINTER(ctypes.c_ubyte))
+            credential.Persist = 2
+            credential.UserName = account
+            return bool(advapi.CredWriteW(ctypes.byref(credential), 0))
+        except (OSError, AttributeError):
+            return False
+
+
+def askpass_account(host: str, prompt: str) -> str | None:
+    """Uložené heslo sa vydá len na presnú výzvu, ktorú ssh skladá pre tento server („user@server's password:“)."""
+    trimmed = prompt.strip()
+    if not host:
+        return None
+    if "@" in host:
+        return host if trimmed == f"{host}'s password:" else None
+    expected = f"@{host}'s password:"
+    return host if trimmed.endswith(expected) and " " not in trimmed[:-len(expected)] else None
+
+
+def _tty_streams():
+    """Terminál priamo (nie štandardný vstup a výstup – tie patria ssh): /dev/tty, vo Windowse CONIN$ a CONOUT$."""
+    if ON_WINDOWS:
+        return open("CONIN$", "r", encoding="utf-8", errors="replace"), open("CONOUT$", "w", encoding="utf-8", errors="replace")
+    stream = open("/dev/tty", "r+", encoding="utf-8", errors="replace")
+    return stream, stream
+
+
+def askpass_main(prompt: str) -> int:
+    """ssh volá rscc ako SSH_ASKPASS: uložené heslo z peňaženky, inak otázka priamo v termináli."""
+    host = os.environ.get("RSC_HOST", "")
+    account = askpass_account(host, prompt)
+    marker = runtime_dir() / f"rscc-askpass-{user_tag()}-{os.getppid()}-{hashlib.sha256((account or '').encode()).hexdigest()[:16]}"
+    rejected = False
+    if account and Secrets.available():
+        stored = Secrets.get(account)
+        try:
+            recent = time.time() - marker.stat().st_mtime < 120
+        except OSError:
+            recent = False
+        if stored is not None and not recent:
+            try:
+                marker.touch(mode=0o600)
+            except OSError:
+                pass
+            print(stored)
+            return 0
+        rejected = stored is not None
+    try:
+        reader, writer = _tty_streams()
+    except OSError:
+        return 1  # bez terminálu (cron): heslo nie je uložené, prihlásenie zlyhá a rscc to vysvetlí
+    try:
+        writer.write("\r\033[K" if not ON_WINDOWS else "\n")
+        if rejected:
+            writer.write(T("Uložené heslo server neprijal.") + "\n")
+        if "(yes/no" in prompt:
+            writer.write(prompt.rstrip() + "\n" + T("Dôverovať tomuto serveru? [a/N] "))
+            writer.flush()
+            print("yes" if yes(reader.readline()) else "no")
+            return 0
+        if account:
+            writer.write(T("Heslo pre %s: ") % host)
+        else:
+            writer.write(prompt.rstrip() + " ")
+        writer.flush()
+        password = _read_hidden(reader, writer)
+        if account and password and Secrets.available():
+            writer.write(T("Uložiť heslo do peňaženky systému? [a/N] "))
+            writer.flush()
+            if yes(reader.readline()):
+                Secrets.set(account, password)
+        print(password)
+        return 0 if password else 1
+    finally:
+        reader.close()
+        if writer is not reader:
+            writer.close()
+
+
+def _read_hidden(reader, writer) -> str:
+    if ON_WINDOWS:
+        import msvcrt
+        chars: list[str] = []
+        while True:
+            c = msvcrt.getwch()
+            if c in ("\r", "\n"):
+                break
+            if c == "\x03":
+                raise KeyboardInterrupt
+            if c == "\b":
+                if chars:
+                    chars.pop()
+                continue
+            chars.append(c)
+        writer.write("\n")
+        return "".join(chars)
+    import termios
+    fd = reader.fileno()
+    old = termios.tcgetattr(fd)
+    new = termios.tcgetattr(fd)
+    new[3] &= ~termios.ECHO
+    try:
+        termios.tcsetattr(fd, termios.TCSAFLUSH, new)
+        line = reader.readline()
+    finally:
+        termios.tcsetattr(fd, termios.TCSAFLUSH, old)
+        writer.write("\n")
+        writer.flush()
+    return line.rstrip("\r\n")
+
+
+def askpass_script() -> str | None:
+    """Malý skript pre SSH_ASKPASS, ktorý spustí rscc v režime --askpass."""
+    folder = data_dir()
+    path = folder / "rscc-askpass.sh"
+    program = [sys.executable, str(Path(__file__).resolve())]
+    if ON_WINDOWS:
+        program = [part.replace("\\", "/") for part in program]
+    script = f"#!/bin/sh\nexec {' '.join(shlex.quote(part) for part in program)} --askpass \"$1\"\n"
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        if not path.exists() or path.read_text(encoding="utf-8") != script:
+            path.write_text(script, encoding="utf-8")
+        path.chmod(0o700)
+    except OSError:
+        return None
+    return str(path).replace("\\", "/") if ON_WINDOWS else str(path)
+
+
+# MARK: - Jadro -----------------------------------------------------------------------------------
+
+def find_engine() -> str | None:
+    candidates = [os.environ.get("RSYNCCOMMANDER_ENGINE", "")]
+    if ON_WINDOWS:
+        candidates += [str(HERE / "engine" / "RsyncCommander.exe"), str(HERE.parent / "engine" / "RsyncCommander.exe"),
+                       str(Path(sys.executable).parent / "engine" / "RsyncCommander.exe")]
+    elif ON_MAC:
+        # rscc v balíku appky (Contents/Resources) alebo appka v Aplikáciách.
+        candidates += [str(HERE.parent / "MacOS" / "RsyncCommander")]
+        for apps in (Path.home() / "Applications", Path("/Applications")):
+            candidates.append(str(apps / "Rsync Commander.app" / "Contents" / "MacOS" / "RsyncCommander"))
+    else:
+        candidates += [str(HERE / "rsynccommander"), str(HERE.parent / "build" / "linux" / "rsynccommander"),
+                       str(Path.home() / ".local" / "lib" / "rsync-commander" / "rsynccommander"),
+                       "/usr/lib/rsync-commander/rsynccommander", shutil.which("rsynccommander") or ""]
+    for candidate in candidates:
+        if candidate and os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    return None
+
+
+def engine_or_exit() -> str:
+    engine = find_engine()
+    if not engine:
+        fail(T("Jadro Rsync Commandera sa nenašlo.") + "\n" +
+             T("Nainštalujte appku (https://github.com/Lacike007/rsync-commander) alebo nastavte RSYNCCOMMANDER_ENGINE na cestu k jadru."))
+        sys.exit(EXIT_FAILED)
+    return engine
+
+
+def engine_env() -> dict:
+    env = dict(os.environ)
+    env.update(Servers.environment())
+    if ON_WINDOWS:
+        env.setdefault("HOME", str(Path.home()))
+        env["MSYS"] = "noglob"
+    if not ON_MAC:
+        own = askpass_script()
+        if own:
+            env["SSH_ASKPASS"] = own
+            env["SSH_ASKPASS_REQUIRE"] = "force"
+            env.setdefault("DISPLAY", ":0")
+    return env
+
+
+# MARK: - Výstup ----------------------------------------------------------------------------------
+
+class Out:
+    """Farby a prepisovaný riadok len v termináli; v cron-e a v presmerovaní obyčajné riadky."""
+
+    def __init__(self, quiet: bool = False):
+        self.tty = sys.stdout.isatty()
+        self.quiet = quiet
+        self.color = self.tty and not os.environ.get("NO_COLOR") and os.environ.get("TERM") != "dumb"
+        self.live = False
+        if self.color and ON_WINDOWS:
+            enable_windows_ansi()
+        encoding = (getattr(sys.stdout, "encoding", "") or "").lower()
+        self.unicode = "utf" in encoding
+
+    def paint(self, text: str, style: str) -> str:
+        if not self.color:
+            return text
+        codes = {"verify": "1;36", "ok": "1;32", "verified": "1;32", "error": "1;31", "dim": "2", "bold": "1", "warn": "1;33"}
+        return f"\033[{codes.get(style, '0')}m{text}\033[0m"
+
+    def status(self, text: str, style: str = "") -> None:
+        """Riadok s priebehom: v termináli sa prepisuje na mieste."""
+        if self.quiet:
+            return
+        if self.tty:
+            width = shutil.get_terminal_size((80, 20)).columns - 1
+            shown = text if len(text) <= width else text[:max(1, width - 1)] + "…"
+            sys.stdout.write("\r\033[K" + self.paint(shown, style))
+            self.live = True
+        else:
+            sys.stdout.write(text + "\n")
+        sys.stdout.flush()
+
+    def line(self, text: str = "", style: str = "") -> None:
+        self.end_live()
+        if not self.quiet:
+            print(self.paint(text, style), flush=True)
+
+    def end_live(self) -> None:
+        """Riadok s priebehom zmizne a na jeho miesto príde výsledok."""
+        if self.live:
+            sys.stdout.write("\r\033[K")
+            sys.stdout.flush()
+            self.live = False
+
+
+def enable_windows_ansi() -> None:
+    try:
+        import ctypes
+        kernel = ctypes.windll.kernel32
+        handle = kernel.GetStdHandle(-11)
+        mode = ctypes.c_uint32()
+        if kernel.GetConsoleMode(handle, ctypes.byref(mode)):
+            kernel.SetConsoleMode(handle, mode.value | 0x0004)
+    except (OSError, AttributeError):
+        pass
+
+
+def fail(message: str) -> None:
+    sys.stdout.flush()
+    sys.stderr.write("rscc: " + message + "\n")
+    sys.stderr.flush()
+
+
+class UsageError(Exception):
+    pass
+
+
+# MARK: - Príkazy ---------------------------------------------------------------------------------
+
+TRANSFER_FLAGS = {
+    # voľba rscc → prepínač jadra
+    "--dry-run": "--dry-run", "-n": "--dry-run", "--no-verify": "--no-verify", "--contents": "--contents",
+    "--compress": "--compress", "-z": "--compress", "--checksum": "--checksum-compare", "-c": "--checksum-compare",
+    "--skip-existing": "--skip-existing", "--update": "--update-only", "-u": "--update-only",
+    "--via-ssh": "--via-ssh", "--xattrs": "--xattrs", "--no-partial": "--no-partial",
+}
+
+
+def parse(command: str, args: list[str], flags: dict, valued: tuple = ()) -> tuple[list[str], dict]:
+    """Jednoduché delenie: voľby kdekoľvek, `--` ukončí voľby. Vracia (pozičné argumenty, voľby)."""
+    positional: list[str] = []
+    options: dict = {}
+    i = 0
+    only_positional = False
+    while i < len(args):
+        arg = args[i]
+        if only_positional or not arg.startswith("-") or arg == "-":
+            positional.append(arg)
+        elif arg == "--":
+            only_positional = True
+        elif "=" in arg and arg.split("=", 1)[0] in valued:
+            name, value = arg.split("=", 1)
+            options.setdefault(name, []).append(value)
+        elif arg in valued:
+            if i + 1 >= len(args):
+                raise UsageError(T("Voľba %s potrebuje hodnotu.") % arg)
+            options.setdefault(arg, []).append(args[i + 1])
+            i += 1
+        elif arg in flags:
+            options[arg] = True
+        else:
+            raise UsageError(T("Neznáma voľba „%s“ pri príkaze %s. Pomoc: rscc %s --help") % (arg, command, command))
+        i += 1
+    return positional, options
+
+
+def local_path(path: str) -> str:
+    """Miestna cesta na absolútnu (lomka na konci ostane – pre rsync znamená „obsah priečinka“)."""
+    if is_remote(path):
+        return path
+    trailing = path.endswith(("/", "\\")) and len(path) > 1
+    absolute = os.path.abspath(os.path.expanduser(path))
+    return absolute + (os.sep if trailing and not absolute.endswith(os.sep) else "")
+
+
+def run_transfer(mode: str, args: list[str]) -> int:
+    flag_names = set(TRANSFER_FLAGS) | {"--yes", "-y", "--json", "--quiet", "-q", "--help", "-h"}
+    positional, options = parse(mode, args, flag_names, valued=("--bw", "--exclude", "--rsync-args"))
+    if options.get("--help") or options.get("-h"):
+        print(help_text(mode))
+        return EXIT_OK
+    if len(positional) < 2:
+        raise UsageError(T("Chýba zdroj alebo cieľ. Pomoc: rscc %s --help") % mode)
+    resolved = [local_path(Favorites.resolve(p)) for p in positional]
+    sources, destination = resolved[:-1], resolved[-1]
+    if mode in ("mirror", "verify") and len(sources) != 1:
+        raise UsageError(T("Zrkadliť sa dá len jeden zdroj.") if mode == "mirror" else
+                         T("Chýba zdroj alebo cieľ. Pomoc: rscc %s --help") % mode)
+    for source in sources:
+        if not is_remote(source) and not os.path.lexists(source.rstrip("/\\") or source):
+            raise UsageError(T("Zdroj neexistuje: %s") % source)
+
+    engine_args = ["--headless", mode, destination]
+    contents = bool(options.get("--contents"))
+    if len(sources) == 1 and sources[0].endswith(("/", "\\")) and len(sources[0]) > 1:
+        contents = True
+    engine_args += [s.rstrip("/\\") if contents and not is_remote(s) and len(s) > 1 else s for s in sources]
+    for name, value in options.items():
+        if name in TRANSFER_FLAGS and value is True:
+            engine_args.append(TRANSFER_FLAGS[name])
+    if contents and "--contents" not in engine_args:
+        engine_args.append("--contents")
+    if "--bw" in options:
+        try:
+            limit = float(options["--bw"][-1].replace(",", "."))
+            if limit < 0:
+                raise ValueError
+        except ValueError:
+            raise UsageError(T("%s: --bw potrebuje číslo v MB/s.") % mode) from None
+        engine_args += ["--bw", f"{limit:g}"]
+    if "--exclude" in options:
+        engine_args += ["--excludes", "\n".join(options["--exclude"])]
+    if "--rsync-args" in options:
+        engine_args += ["--extra-args", " ".join(options["--rsync-args"])]
+
+    json_mode = bool(options.get("--json"))
+    out = Out(quiet=bool(options.get("--quiet") or options.get("-q")) or json_mode)
+
+    if mode == "mirror" and not options.get("--dry-run") and not options.get("-n") \
+            and not (options.get("--yes") or options.get("-y")):
+        if not sys.stdin.isatty():
+            fail(T("Zrkadlenie zmaže súbory v cieli a tu sa nedá opýtať. Ak to tak chcete, pridajte --yes."))
+            return EXIT_USAGE
+        print(T("Zrkadliť „%s“ do „%s“?") % (sources[0], destination))
+        print(T("Cieľ bude presnou kópiou zdroja: čo v cieli je a v zdroji nie, sa ZMAŽE. Najprv to môžete skúsiť s --dry-run."))
+        try:
+            answer = input(T("Pokračovať? [a/N] "))
+        except EOFError:
+            answer = ""
+        if not yes(answer):
+            print(T("Zrušené."))
+            return EXIT_FAILED
+    return drive_engine(engine_or_exit(), engine_args, mode, out, json_mode)
+
+
+def drive_engine(engine: str, engine_args: list[str], mode: str, out: Out, json_mode: bool) -> int:
+    command = [engine, "-language", LANG_CODE, *engine_args, "--json", "--control"]
+    try:
+        process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=engine_env(),
+                                   bufsize=0)
+    except OSError as error:
+        fail(str(error))
+        return EXIT_FAILED
+
+    interrupted = threading.Event()
+
+    def cancel(*_):
+        if interrupted.is_set():
+            return
+        interrupted.set()
+        out.line(T("Prerušené – prenos sa ruší…"), "warn")
+        try:
+            process.stdin.write(b"cancel\n")
+            process.stdin.flush()
+        except (OSError, ValueError):
+            pass
+
+    previous = signal.signal(signal.SIGINT, cancel)
+    if hasattr(signal, "SIGTERM"):
+        signal.signal(signal.SIGTERM, cancel)
+    result: dict = {}
+    last_phase_line = ""
+    verify_mark = "🛡 " if out.unicode else ""
+    try:
+        for raw in process.stdout:
+            try:
+                event = json.loads(raw)
+            except ValueError:
+                continue
+            if json_mode:
+                if "output" not in event:
+                    print(json.dumps(event, ensure_ascii=False), flush=True)
+                if event.get("done"):
+                    result = event
+                continue
+            if "output" in event:
+                continue
+            if event.get("done"):
+                result = event
+                continue
+            text = event.get("text", "")
+            phase = event.get("phase", "")
+            if event.get("state") not in ("running", "paused"):
+                continue  # koniec príde v poslednej správe s výsledkom
+            if out.tty:
+                file = event.get("file") or ""
+                if STATS_LINE.match(file):
+                    file = ""
+                shown = text + (f"  {file}" if file and phase == "transfer" else "")
+                if phase == "verify" and event.get("state") == "running":
+                    out.status(verify_mark + shown, "verify")
+                else:
+                    out.status(shown)
+            else:
+                # Do logu (cron) len začiatok každej fázy, nie každé percento.
+                head = phase or text
+                if head != last_phase_line and event.get("state") == "running":
+                    out.status(text.split(" · ")[0])
+                    last_phase_line = head
+        process.wait()
+    finally:
+        signal.signal(signal.SIGINT, previous)
+
+    if interrupted.is_set():
+        out.line(T("Zrušené."), "warn")
+        return EXIT_INTERRUPTED
+    if not result:
+        out.line(f"rscc: exit {process.returncode}", "error")
+        return EXIT_FAILED
+    differences = result.get("differences") or []
+    ok = bool(result.get("ok"))
+    if not json_mode:
+        text = result.get("text", "")
+        if ok and mode == "verify" and differences:
+            out.line(text, "warn")
+        elif ok:
+            out.line(text, "verified" if result.get("verified") else "ok")
+        else:
+            out.line(text, "error")
+        if differences:
+            out.line(T("Rozdiely (%d):") % len(differences), "bold")
+            for line in differences[:50]:
+                out.line("  " + line)
+            if len(differences) > 50:
+                out.line("  " + T("… a ďalšie, celý zoznam je v logu"), "dim")
+        if result.get("missingRsync"):
+            out.line(T("Server nemá rsync. Skúste --via-ssh (prenos cez ssh a tar, bez overenia) alebo nainštalujte rsync na server."), "warn")
+        elif result.get("rsyncStatus") in CONNECTION_STATUSES:
+            out.line(T("Spojenie so serverom alebo prihlásenie zlyhalo. Skontrolujte adresu, sieť a heslo alebo kľúč (heslo sa dá uložiť v appke)."), "warn")
+        if result.get("log") and (not ok or differences or not out.tty):
+            out.line(T("Log: %s") % result["log"], "dim")
+    if ok:
+        return EXIT_DIFFERENCES if mode == "verify" and differences else EXIT_OK
+    if differences:
+        return EXIT_DIFFERENCES
+    if result.get("missingRsync") or result.get("rsyncStatus") in CONNECTION_STATUSES:
+        return EXIT_CONNECTION
+    return EXIT_FAILED
+
+
+# Riadky so štatistikou rsyncu na konci prenosu – nie sú to názvy súborov.
+STATS_LINE = re.compile(r"^(Number of |Total |File list |Literal data|Matched data|sent |total size|Transfer starting)")
+
+
+def human_size(size: int | None) -> str:
+    if size is None:
+        return ""
+    value = float(size)
+    for unit in ("B", "kB", "MB", "GB", "TB"):
+        if value < 1000 or unit == "TB":
+            return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
+        value /= 1000
+    return str(size)
+
+
+def cmd_ls(args: list[str]) -> int:
+    positional, options = parse("ls", args, {"--all", "-a", "--json", "--help", "-h"})
+    if options.get("--help") or options.get("-h"):
+        print(help_text("ls"))
+        return EXIT_OK
+    targets = positional or ["."]
+    status = EXIT_OK
+    for target in targets:
+        path = local_path(Favorites.resolve(target))
+        command = [engine_or_exit(), "-language", LANG_CODE, "--list-json", path]
+        if options.get("--all") or options.get("-a"):
+            command.append("--hidden")
+        done = subprocess.run(command, capture_output=True, text=True, env=engine_env(),
+                              stdin=None if sys.stdin.isatty() else subprocess.DEVNULL)
+        try:
+            data = json.loads(done.stdout.strip().splitlines()[-1]) if done.stdout.strip() else {}
+        except ValueError:
+            data = {}
+        if options.get("--json"):
+            print(json.dumps(data, ensure_ascii=False))
+        if "entries" not in data:
+            fail(f"{path}: {data.get('error') or done.stderr.strip() or 'exit %d' % done.returncode}")
+            status = EXIT_CONNECTION if is_remote(path) else EXIT_FAILED
+            continue
+        if options.get("--json"):
+            continue
+        out = Out()
+        if len(targets) > 1:
+            out.line(path + ":", "bold")
+        entries = sorted(data["entries"], key=lambda e: (not e.get("dir"), e.get("name", "").lower()))
+        for entry in entries:
+            when = time.strftime("%Y-%m-%d %H:%M", time.localtime(entry["mtime"])) if entry.get("mtime") else " " * 16
+            name = entry["name"] + ("/" if entry.get("dir") else "")
+            size = "" if entry.get("dir") else human_size(entry.get("size"))
+            print(f"{size:>10}  {when}  {out.paint(name, 'bold') if entry.get('dir') else name}")
+    return status
+
+
+def cmd_compare(args: list[str]) -> int:
+    positional, options = parse("compare", args, {"--checksum", "-c", "--json", "--help", "-h"}, valued=("--exclude",))
+    if options.get("--help") or options.get("-h"):
+        print(help_text("compare"))
+        return EXIT_OK
+    if len(positional) != 2:
+        raise UsageError(T("Chýba zdroj alebo cieľ. Pomoc: rscc %s --help") % "compare")
+    left, right = (local_path(Favorites.resolve(p)) for p in positional)
+    command = [engine_or_exit(), "-language", LANG_CODE, "--compare", left, right, "--json"]
+    if options.get("--checksum") or options.get("-c"):
+        command.append("--checksum")
+    if "--exclude" in options:
+        command += ["--excludes", "\n".join(options["--exclude"])]
+    done = subprocess.run(command, capture_output=True, text=True, env=engine_env(),
+                          stdin=None if sys.stdin.isatty() else subprocess.DEVNULL)
+    try:
+        data = json.loads(done.stdout.strip().splitlines()[-1]) if done.stdout.strip() else {}
+    except ValueError:
+        data = {}
+    if options.get("--json"):
+        print(json.dumps(data, ensure_ascii=False))
+    if "items" not in data:
+        fail(data.get("error") or done.stderr.strip() or f"exit {done.returncode}")
+        return EXIT_CONNECTION if is_remote(left) or is_remote(right) else EXIT_FAILED
+    items = data["items"]
+    if not options.get("--json"):
+        out = Out()
+        kinds = {"onlyLeft": ("len vľavo", "←"), "onlyRight": ("len vpravo", "→"), "newerLeft": ("novší vľavo", "←"),
+                 "newerRight": ("novší vpravo", "→"), "differs": ("líši sa, rovnaký čas", "≠")}
+        if not items:
+            out.line(T("Priečinky sa zhodujú."), "ok")
+        for item in items:
+            label, arrow = kinds.get(item.get("kind", ""), (item.get("kind", ""), "?"))
+            if not out.unicode:
+                arrow = {"←": "<", "→": ">", "≠": "!"}.get(arrow, arrow)
+            print(f"{arrow}  {T(label):<22}  {item.get('path', '')}")
+        if items:
+            out.line(T("Rozdielov: %d") % len(items), "warn")
+    return EXIT_DIFFERENCES if items else EXIT_OK
+
+
+HASHES = ("md5", "sha1", "sha256", "sha512", "crc32")
+
+
+def file_digest(path: str, algorithm: str) -> str:
+    if algorithm == "crc32":
+        value = 0
+        with open(path, "rb") as handle:
+            for block in iter(lambda: handle.read(1 << 20), b""):
+                value = zlib.crc32(block, value)
+        return f"{value & 0xFFFFFFFF:08x}"
+    digest = hashlib.new(algorithm)
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def cmd_sum(args: list[str]) -> int:
+    flags = {f"--{h}" for h in HASHES} | {"--help", "-h"}
+    positional, options = parse("sum", args, flags, valued=("--check",))
+    if options.get("--help") or options.get("-h"):
+        print(help_text("sum"))
+        return EXIT_OK
+    algorithm = next((h for h in HASHES if options.get(f"--{h}")), "sha256")
+    out = Out()
+    if "--check" in options:
+        return check_sums(options["--check"][-1], algorithm if any(options.get(f"--{h}") for h in HASHES) else None, out)
+    if not positional:
+        raise UsageError(T("Chýba zdroj alebo cieľ. Pomoc: rscc %s --help") % "sum")
+    status = EXIT_OK
+    for argument in positional:
+        path = Favorites.resolve(argument)
+        if is_remote(path):
+            fail(T("Súčty sa dajú počítať len zo súborov na tomto počítači: %s") % path)
+            status = EXIT_USAGE
+            continue
+        try:
+            print(f"{file_digest(path, algorithm)}  {argument}")
+        except OSError as error:
+            fail(T("Nedá sa prečítať %s: %s") % (argument, error.strerror or error))
+            status = EXIT_FAILED
+    return status
+
+
+def check_sums(listing: str, forced: str | None, out: Out) -> int:
+    """Súbor so súčtami vo formáte sha256sum („súčet  názov“, „súčet *názov“) alebo BSD („SHA256 (názov) = súčet“)."""
+    try:
+        lines = Path(listing).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError as error:
+        fail(T("Nedá sa prečítať %s: %s") % (listing, error.strerror or error))
+        return EXIT_FAILED
+    base = os.path.dirname(os.path.abspath(listing))
+    by_length = {32: "md5", 40: "sha1", 64: "sha256", 128: "sha512", 8: "crc32"}
+    checked = matched = 0
+    for line in lines:
+        line = line.strip()
+        bsd = re.match(r"^(MD5|SHA1|SHA256|SHA512|CRC32) \((.+)\) = ([0-9a-fA-F]+)$", line)
+        gnu = re.match(r"^([0-9a-fA-F]{8,128}) [ *](.+)$", line)
+        if bsd:
+            algorithm, name, expected = bsd.group(1).lower(), bsd.group(2), bsd.group(3).lower()
+        elif gnu:
+            expected, name = gnu.group(1).lower(), gnu.group(2)
+            algorithm = forced or by_length.get(len(expected))
+        else:
+            continue
+        if not algorithm:
+            continue
+        # Len súbory v priečinku so súčtami alebo pod ním – nič mimo neho.
+        if os.path.isabs(name) or ".." in Path(name).parts:
+            continue
+        checked += 1
+        path = os.path.join(base, name)
+        try:
+            actual = file_digest(path, algorithm)
+        except OSError:
+            out.line(T("%s: chýba") % name, "error")
+            continue
+        if actual == expected:
+            matched += 1
+            out.line(T("%s: v poriadku") % name, "ok")
+        else:
+            out.line(T("%s: LÍŠI SA") % name, "error")
+    if not checked:
+        fail(T("V súbore %s sa nenašiel žiadny súčet.") % listing)
+        return EXIT_FAILED
+    out.line(T("Zhoduje sa %d z %d.") % (matched, checked), "ok" if matched == checked else "warn")
+    return EXIT_OK if matched == checked else EXIT_DIFFERENCES
+
+
+def cmd_fav(args: list[str]) -> int:
+    _, options = parse("fav", args, {"--json", "--help", "-h"})
+    if options.get("--help") or options.get("-h"):
+        print(help_text("fav"))
+        return EXIT_OK
+    items = Favorites.load()
+    if options.get("--json"):
+        print(json.dumps([{"name": Favorites.title(i), "path": i["path"]} for i in items], ensure_ascii=False))
+        return EXIT_OK
+    if not items:
+        print(T("Žiadne obľúbené položky."))
+        return EXIT_OK
+    width = min(30, max(len(Favorites.title(i)) for i in items) + 1)
+    out = Out()
+    for item in items:
+        print(f"{out.paint(('+' + Favorites.title(item)).ljust(width + 1), 'bold')}  {item['path']}")
+    return EXIT_OK
+
+
+# MARK: - Pomoc -----------------------------------------------------------------------------------
+
+HELP = {
+    "sk": {
+        "main": """rscc {version} – Rsync Commander v termináli
+
+Použitie:
+  rscc copy   ZDROJ… CIEĽ    kopírovať; po prenose overí obsah kontrolnými súčtami
+  rscc move   ZDROJ… CIEĽ    presunúť; zdroj sa zmaže až po úspešnom overení
+  rscc mirror ZDROJ CIEĽ     zrkadliť: cieľ bude presnou kópiou (čo v zdroji nie je, sa v cieli zmaže)
+  rscc verify ZDROJ CIEĽ     len porovnať kontrolnými súčtami, nič nemení
+  rscc compare A B           rozdiely medzi dvoma priečinkami
+  rscc ls [CESTA…]           výpis priečinka (aj server:/cesta)
+  rscc sum SÚBOR…            kontrolné súčty (--sha256, --md5, --sha1, --sha512, --crc32, --check SÚBOR)
+  rscc fav                   obľúbené položky z appky
+
+Cesty:
+  /miestna/cesta  ~/Foto  C:\\Data      súbory na tomto počítači
+  server:/cesta  user@server:/cesta    server cez ssh (port a kľúč sa berú z appky)
+  +meno  +meno/podpriečinok             obľúbená položka podľa mena (zoznam: rscc fav)
+  ZDROJ s lomkou na konci (Foto/)       prenesie sa obsah priečinka, nie priečinok
+
+Kopíruje sa DO cieľa: rscc copy ~/Foto +zaloha  →  zaloha/Foto
+
+Návratové kódy: 0 hotovo, 1 chyba, 2 našli sa rozdiely, 3 zlé použitie, 4 server nedostupný
+alebo prihlásenie zlyhalo, 130 prerušené.
+Pomoc k príkazu: rscc PRÍKAZ --help · návod: man rscc""",
+        "transfer": """rscc {mode} ZDROJ… CIEĽ [voľby]
+{what}
+
+Voľby:
+  -n, --dry-run        nanečisto: ukáže, čo by sa stalo, nič nemení
+      --no-verify      bez overenia kontrolnými súčtami po prenose
+      --contents       preniesť obsah priečinka (ako lomka na konci zdroja)
+      --bw MB          limit rýchlosti v MB/s (napr. --bw 10)
+      --exclude VZOR   vynechať súbory podľa vzoru (dá sa opakovať), napr. --exclude '*.tmp'
+  -u, --update         prepísať v cieli len staršie súbory
+      --skip-existing  súbory, ktoré v cieli už sú, nechať tak
+  -c, --checksum       porovnávať súbory podľa obsahu, nie podľa veľkosti a času
+  -z, --compress       komprimovať pri prenose (pomalá sieť)
+      --via-ssh        server bez rsyncu: prenos cez ssh a tar (bez overenia)
+      --rsync-args 'A' ďalšie parametre pre rsync
+  -y, --yes            bez otázky (zrkadlenie v skripte alebo v cron-e)
+  -q, --quiet          vypísať len chyby
+      --json           priebeh po riadkoch v JSON (pre skripty)""",
+        "copy": "Skopíruje ZDROJ do priečinka CIEĽ. Zmenené súbory sa prenesú znova, rovnaké sa preskočia.",
+        "move": "Presunie ZDROJ do priečinka CIEĽ. Zdroj sa zmaže až po prenose a úspešnom overení.",
+        "mirror": "CIEĽ/meno-zdroja bude presnou kópiou ZDROJA: čo tam navyše, sa zmaže. Pýta sa na potvrdenie (v skripte --yes).",
+        "verify": "Porovná ZDROJ s CIEĽ/meno-zdroja kontrolnými súčtami. Nič nemení; pri rozdieloch vráti kód 2.",
+        "ls": """rscc ls [CESTA…] [-a] [--json]
+Vypíše priečinok na tomto počítači alebo na serveri (server:/cesta, +obľúbená).
+  -a, --all   aj skryté súbory      --json   výstup v JSON""",
+        "compare": """rscc compare A B [-c] [--exclude VZOR] [--json]
+Porovná dva priečinky (aj na serveri) a vypíše, čo je len na jednej strane alebo novšie.
+  -c, --checksum   porovnať aj obsah rovnako veľkých súborov
+Kód 0 = zhodujú sa, 2 = našli sa rozdiely.""",
+        "sum": """rscc sum SÚBOR… [--sha256 | --md5 | --sha1 | --sha512 | --crc32]
+rscc sum --check SHA256SUMS
+Vypíše kontrolné súčty (predvolene SHA-256) vo formáte sha256sum, alebo overí súbory podľa
+súboru so súčtami (formát sha256sum aj BSD). Pri nezhode vráti kód 2.""",
+        "fav": """rscc fav [--json]
+Obľúbené priečinky a servery z appky Rsync Commander. V príkazoch sa dajú použiť ako +meno.""",
+    },
+    "en": {
+        "main": """rscc {version} – Rsync Commander in the terminal
+
+Usage:
+  rscc copy   SOURCE… DEST   copy; verifies the contents with checksums after the transfer
+  rscc move   SOURCE… DEST   move; the source is deleted only after a successful verification
+  rscc mirror SOURCE DEST    mirror: the destination becomes an exact copy (extra files are deleted)
+  rscc verify SOURCE DEST    only compare with checksums, changes nothing
+  rscc compare A B           differences between two folders
+  rscc ls [PATH…]            list a folder (also server:/path)
+  rscc sum FILE…             checksums (--sha256, --md5, --sha1, --sha512, --crc32, --check FILE)
+  rscc fav                   favorites from the app
+
+Paths:
+  /local/path  ~/Photos  C:\\Data         files on this computer
+  server:/path  user@server:/path      a server over ssh (port and key come from the app)
+  +name  +name/subfolder                a favorite by name (list: rscc fav)
+  SOURCE with a trailing slash (Photos/) transfers the folder's contents, not the folder
+
+Copies INTO the destination: rscc copy ~/Photos +backup  →  backup/Photos
+
+Exit codes: 0 done, 1 error, 2 differences found, 3 wrong usage, 4 server unreachable or
+login failed, 130 interrupted.
+Help for a command: rscc COMMAND --help · manual: man rscc""",
+        "transfer": """rscc {mode} SOURCE… DEST [options]
+{what}
+
+Options:
+  -n, --dry-run        dry run: shows what would happen, changes nothing
+      --no-verify      no checksum verification after the transfer
+      --contents       transfer the folder's contents (like a trailing slash on the source)
+      --bw MB          speed limit in MB/s (e.g. --bw 10)
+      --exclude PATTERN skip files matching the pattern (repeatable), e.g. --exclude '*.tmp'
+  -u, --update         overwrite only older files in the destination
+      --skip-existing  leave files that already exist in the destination alone
+  -c, --checksum       compare files by content, not by size and time
+  -z, --compress       compress during the transfer (slow network)
+      --via-ssh        server without rsync: transfer over ssh and tar (no verification)
+      --rsync-args 'A' extra parameters for rsync
+  -y, --yes            do not ask (mirroring in a script or cron)
+  -q, --quiet          print only errors
+      --json           progress as JSON lines (for scripts)""",
+        "copy": "Copies SOURCE into the folder DEST. Changed files are transferred again, identical ones are skipped.",
+        "move": "Moves SOURCE into the folder DEST. The source is deleted only after the transfer and a successful verification.",
+        "mirror": "DEST/source-name becomes an exact copy of SOURCE: anything extra there is deleted. Asks for confirmation (--yes in scripts).",
+        "verify": "Compares SOURCE with DEST/source-name using checksums. Changes nothing; returns 2 when there are differences.",
+        "ls": """rscc ls [PATH…] [-a] [--json]
+Lists a folder on this computer or on a server (server:/path, +favorite).
+  -a, --all   include hidden files      --json   JSON output""",
+        "compare": """rscc compare A B [-c] [--exclude PATTERN] [--json]
+Compares two folders (also on a server) and lists what is only on one side or newer.
+  -c, --checksum   also compare the contents of files with the same size
+Exit code 0 = they match, 2 = differences found.""",
+        "sum": """rscc sum FILE… [--sha256 | --md5 | --sha1 | --sha512 | --crc32]
+rscc sum --check SHA256SUMS
+Prints checksums (SHA-256 by default) in sha256sum format, or verifies files against a
+checksum file (sha256sum or BSD format). Returns 2 when something does not match.""",
+        "fav": """rscc fav [--json]
+Favorite folders and servers from the Rsync Commander app. Use them in commands as +name.""",
+    },
+}
+
+
+def help_text(topic: str = "main") -> str:
+    table = HELP["sk"] if LANG_CODE == "sk" else HELP["en"]
+    if topic in ("copy", "move", "mirror", "verify"):
+        return table["transfer"].format(mode=topic, what=table[topic])
+    return table.get(topic, table["main"]).format(version=VERSION)
+
+
+# MARK: - Spustenie -------------------------------------------------------------------------------
+
+COMMANDS = {"copy": None, "move": None, "mirror": None, "verify": None,
+            "ls": cmd_ls, "compare": cmd_compare, "sum": cmd_sum, "fav": cmd_fav}
+
+
+def start_interface(paths: list[str]) -> int:
+    try:
+        import rscc_tui  # noqa: F401 – terminálové rozhranie (Textual), druhá etapa
+    except ImportError:
+        print(T("Terminálové rozhranie (dva panely) potrebuje knižnicu Textual."))
+        print()
+        print(help_text())
+        return EXIT_USAGE if paths else EXIT_OK
+    return rscc_tui.run(paths)
+
+
+def main(argv: list[str]) -> int:
+    global LANG_CODE
+    if argv[:1] == ["--askpass"]:
+        LANG_CODE = choose_language()
+        load_translations()
+        return askpass_main(argv[1] if len(argv) > 1 else "")
+    LANG_CODE = choose_language()
+    load_translations()
+    if argv[:1] in (["--version"], ["-V"]):
+        print(f"rscc {VERSION}")
+        return EXIT_OK
+    if argv[:1] in (["--help"], ["-h"], ["help"]):
+        print(help_text(argv[1] if len(argv) > 1 and argv[0] == "help" else "main"))
+        return EXIT_OK
+    try:
+        if not argv or argv[0] not in COMMANDS:
+            if argv and argv[0].startswith("-"):
+                raise UsageError(T("Neznámy príkaz „%s“. Zoznam príkazov: rscc --help") % argv[0])
+            if argv and len(argv) <= 2 and all(not a.startswith("-") for a in argv):
+                return start_interface(argv)
+            if argv:
+                raise UsageError(T("Neznámy príkaz „%s“. Zoznam príkazov: rscc --help") % argv[0])
+            return start_interface([])
+        command, rest = argv[0], argv[1:]
+        handler = COMMANDS[command]
+        return run_transfer(command, rest) if handler is None else handler(rest)
+    except UsageError as error:
+        fail(str(error))
+        return EXIT_USAGE
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except KeyboardInterrupt:
+        sys.exit(EXIT_INTERRUPTED)
+    except BrokenPipeError:
+        sys.exit(EXIT_OK)

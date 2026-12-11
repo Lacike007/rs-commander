@@ -220,6 +220,13 @@ if command -v python3 > /dev/null; then
     check "verzia všade rovnaká" "$ROOT/scripts/release/set-version.sh" --check
 fi
 
+# Príkaz rscc (terminálová verzia) nad práve zostaveným jadrom.
+if RSYNCCOMMANDER_ENGINE="$BIN" python3 "$ROOT/linux/rscc_selftest.py" > "$WORK/rscc.txt" 2>&1; then
+    pass "príkaz rscc (linux/rscc_selftest.py)"
+else
+    fail "príkaz rscc (linux/rscc_selftest.py)"; grep -v "^ok" "$WORK/rscc.txt" | sed 's/^/        /'
+fi
+
 # Okno pre Linux (Qt), ak je PySide6: preklikne ho bez obrazovky.
 if (( ! MAC )) && python3 -c "import PySide6.QtWidgets" 2> /dev/null; then
     # Okno dostane jadro, ktoré sa práve zostavilo, nie staršie z build/linux.

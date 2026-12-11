@@ -1283,6 +1283,7 @@ if let flag = CommandLine.arguments.firstIndex(of: "--headless") {
             if case .failed(let message) = j.state {
                 object["error"] = message
                 if j.errorLines.contains(RemoteLister.missingRsyncMessage) { object["missingRsync"] = true }
+                if let status = j.failedStatus { object["rsyncStatus"] = Int(status) }
             }
             line(object)
         } else {

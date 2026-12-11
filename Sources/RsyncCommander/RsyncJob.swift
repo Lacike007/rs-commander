@@ -33,6 +33,8 @@ final class RsyncJob {
     private(set) var errorLines: [String] = []
     /// Fáza overenia kontrolnými súčtami prebehla a zdroj s cieľom sa zhodujú.
     private(set) var verified = false
+    /// Návratový kód rsyncu (alebo ssh), ktorým prenos zlyhal – rscc podľa neho rozlíši nedostupný server.
+    private(set) var failedStatus: Int32?
 
     /// Práve beží (alebo je pozastavené) overovanie kontrolnými súčtami – okná ho zvýraznia,
     /// lebo rsync pri ňom nehlási priebeh a riadok by inak vyzeral ako zaseknutý prenos.
@@ -275,6 +277,7 @@ final class RsyncJob {
         }
         // 24 = niektoré zdrojové súbory počas prenosu zmizli; berieme ako varovanie.
         if status != 0 && status != 24 {
+            failedStatus = status
             let detail = errorLines.last.map { " – \($0)" } ?? ""
             finish(.failed(L("rsync skončil s kódom \(status)\(detail)")))
             return
