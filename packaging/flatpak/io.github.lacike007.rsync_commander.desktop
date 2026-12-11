@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Rsync Commander
+GenericName=File Manager
+GenericName[sk]=Správca súborov
+Comment=Two-pane file manager over rsync
+Comment[sk]=Dvojpanelový správca súborov nad rsyncom
+Exec=rsync-commander
+Icon=io.github.lacike007.rsync_commander
+Terminal=false
+Categories=Utility;System;FileTools;FileManager;Qt;
+Keywords=rsync;ssh;copy;backup;sync;
+StartupWMClass=rsync-commander

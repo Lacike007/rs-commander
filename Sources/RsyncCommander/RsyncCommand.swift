@@ -21,6 +21,9 @@ struct RsyncTool {
         #if os(Windows)
         // Windows: rsync z MSYS2 pribalený vedľa programu (Platform.bundledToolsDir).
         candidates.append(Platform.tool("rsync", unix: "/usr/bin/rsync"))
+        #elseif os(Linux)
+        // /app/bin: rsync zostavený v balíku Flatpak (mimo Flatpaku tá cesta neexistuje).
+        candidates += ["/app/bin/rsync", "/usr/local/bin/rsync", "/usr/bin/rsync"]
         #else
         candidates += ["/opt/homebrew/bin/rsync", "/usr/local/bin/rsync", "/usr/bin/rsync"]
         #endif

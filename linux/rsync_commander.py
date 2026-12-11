@@ -59,6 +59,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QBoxLayout, QChe
 
 VERSION = "3.0.0"
 ON_WINDOWS = sys.platform == "win32"
+# Balík Flatpak (Flathub): aktualizácie robí Flathub, nie appka.
+IN_FLATPAK = os.path.exists("/.flatpak-info")
 
 
 def plain(text: str) -> str:
@@ -312,6 +314,9 @@ EN = {
     "Aktualizácie sa nepodarilo skontrolovať": "Could not check for updates",
     "GitHub neodpovedal. Skúste to neskôr alebo si pozrite stránku vydaní.": "GitHub did not answer. Try again later or look at the releases page.",
     "Otvoriť stránku vydaní": "Open Releases Page", "Máte najnovšiu verziu": "You have the latest version",
+    "Aktualizácie inštaluje Flathub": "Updates come from Flathub",
+    "Máte verziu %s. Rsync Commander z Flathubu aktualizuje Discover alebo Softvér, prípadne príkaz flatpak update.":
+        "You have version %s. Rsync Commander from Flathub is updated by Discover or Software, or with the command flatpak update.",
     "Rsync Commander %s je aktuálny.": "Rsync Commander %s is up to date.", "Je dostupná verzia %s": "Version %s is available",
     "Máte verziu %s. Appka nič nesťahuje sama – otvorí stránku vydania v prehliadači.":
         "You have version %s. The app downloads nothing itself – it opens the release page in the browser.",
@@ -12689,6 +12694,13 @@ class MainWindow(QMainWindow):
 
     def check_updates(self, manual: bool = True) -> None:
         """Z menu sa výsledok ukáže vždy; pri štarte najviac raz za deň a len pri novšej verzii."""
+        if IN_FLATPAK:
+            # Flathub môže byť za GitHubom o pár dní pozadu: ponuka novej verzie by viedla mimo balíka.
+            if manual:
+                box = QMessageBox(QMessageBox.Icon.Information, "Rsync Commander", T("Aktualizácie inštaluje Flathub"), parent=self)
+                box.setInformativeText(T("Máte verziu %s. Rsync Commander z Flathubu aktualizuje Discover alebo Softvér, prípadne príkaz flatpak update.") % VERSION)
+                box.exec()
+            return
         if not manual:
             if not Prefs.flag("checkForUpdates"):
                 return

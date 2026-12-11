@@ -1270,5 +1270,7 @@
  "konzola": "konsola",
  "sériovú konzolu": "Konsola szeregowa",
  "✓ Konzola je otvorená (%@ b/s).": "✓ Konsola jest otwarta (%@ b/s).",
- "✓ Rýchlosť %@ b/s": "✓ Prędkość %@ b/s"
+ "✓ Rýchlosť %@ b/s": "✓ Prędkość %@ b/s",
+ "Aktualizácie inštaluje Flathub": "Aktualizacje instaluje Flathub",
+ "Máte verziu %@. Rsync Commander z Flathubu aktualizuje Discover alebo Softvér, prípadne príkaz flatpak update.": "Masz wersję %@. Rsync Commander z Flathuba aktualizuje Discover lub Oprogramowanie albo polecenie flatpak update."
 }

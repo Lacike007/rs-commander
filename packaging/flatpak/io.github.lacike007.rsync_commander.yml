@@ -1,0 +1,88 @@
+# Flatpak (Flathub) – Rsync Commander: okno v Qt (PySide6), jadro vo Swifte a rsync zostavený zo zdrojov.
+# Lokálne zostavenie a spustenie: ./scripts/linux/flatpak.sh  (pozri tam)
+id: io.github.lacike007.rsync_commander
+runtime: org.kde.Platform
+runtime-version: '6.11'
+sdk: org.kde.Sdk
+base: io.qt.PySide.BaseApp
+base-version: '6.11'
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.swift6
+command: rsync-commander
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  # servery cez SSH, kontrola aktualizácií, AI, TFTP
+  - --share=network
+  # správca súborov: celý disk vrátane pripojených diskov
+  - --filesystem=host
+  # kľúče z ssh-agenta
+  - --socket=ssh-auth
+  # ikona v lište (StatusNotifier) a heslá v peňaženke systému
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --talk-name=org.freedesktop.secrets
+  - --talk-name=org.kde.kwalletd6
+  # sieťové disky (SMB/NFS) cez gio a GVfs
+  - --talk-name=org.gtk.vfs.*
+  - --filesystem=xdg-run/gvfsd
+  # sériová konzola: USB kábel (/dev/ttyUSB*, /dev/ttyACM*)
+  - --device=all
+cleanup-commands:
+  - /app/cleanup-BaseApp.sh
+modules:
+  - name: rsync
+    buildsystem: autotools
+    config-opts:
+      - --disable-xxhash
+      - --disable-md2man
+      - --with-included-popt
+      - --with-included-zlib
+    sources:
+      - type: archive
+        url: https://download.samba.org/pub/rsync/src/rsync-3.5.2.tar.gz
+        sha256: a10d591825251e070f74c98df3daad195def4ed81b4a2de16169026aea33f6c8
+    cleanup:
+      - /share/man
+
+  # Šifrovaný export obľúbených (AES-GCM) – v runtime nie je. Kolesá z PyPI s pevnou verziou a SHA-256.
+  - name: python3-cryptography
+    buildsystem: simple
+    build-commands:
+      - pip3 install --verbose --exists-action=i --no-index --find-links="file://${PWD}" --prefix=${FLATPAK_DEST} --no-build-isolation cryptography
+    sources:
+      - type: file
+        url: https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl
+        sha256: a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e
+      - type: file
+        url: https://files.pythonhosted.org/packages/95/95/86342356ff5953b3fb06f7ef7c5bee212d45e770abc7218d451b9148313c/cffi-2.1.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+        sha256: a931079504ecc49efed7744c476a5c343a92fabf66dec2db95edb1b2fdc770e2
+      - type: file
+        url: https://files.pythonhosted.org/packages/58/f5/f32332f6ed7c4938c234a69c8a67bb6392fc9923374a7ebc05a405f96d4b/cryptography-51.0.1-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+        sha256: aed7bd2c5880af4e8dca50e56433c2f796a024fd6320f6eec904e228fccecae9
+
+  - name: rsync-commander
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/swift6/bin
+      prepend-ld-library-path: /usr/lib/sdk/swift6/lib
+    build-commands:
+      - swift build -c release --static-swift-stdlib
+      - install -Dm755 "$(swift build -c release --static-swift-stdlib --show-bin-path)/RsyncCommander" /app/lib/rsync-commander/rsynccommander
+      - install -Dm644 linux/rsync_commander.py /app/lib/rsync-commander/rsync_commander.py
+      - install -Dm644 linux/l10n.json /app/lib/rsync-commander/l10n.json
+      - install -d /app/lib/rsync-commander/emoji
+      - install -m644 Resources/Emoji/*.png Resources/Emoji/LICENSE /app/lib/rsync-commander/emoji/
+      - install -Dm644 docs/icon.png /app/share/icons/hicolor/512x512/apps/io.github.lacike007.rsync_commander.png
+      - install -Dm644 packaging/flatpak/io.github.lacike007.rsync_commander.desktop /app/share/applications/io.github.lacike007.rsync_commander.desktop
+      - sed -e 's|<id>io.github.lacike007.rsynccommander</id>|<id>io.github.lacike007.rsync_commander</id>|' -e 's|<launchable type="desktop-id">rsync-commander.desktop</launchable>|<launchable type="desktop-id">io.github.lacike007.rsync_commander.desktop</launchable>|' -e 's|<icon type="stock">rsync-commander</icon>|<icon type="stock">io.github.lacike007.rsync_commander</icon>|' linux/rsync-commander.metainfo.xml > io.github.lacike007.rsync_commander.metainfo.xml
+      - install -Dm644 io.github.lacike007.rsync_commander.metainfo.xml /app/share/metainfo/io.github.lacike007.rsync_commander.metainfo.xml
+      - install -Dm755 packaging/flatpak/rsync-commander.sh /app/bin/rsync-commander
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - .build
+          - build
+          - dist
+          - .git
