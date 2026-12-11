@@ -30,6 +30,13 @@ finish-args:
   - --device=all
 cleanup-commands:
   - /app/cleanup-BaseApp.sh
+  # Zo základu PySide okno potrebuje len QtCore, QtGui, QtWidgets (a voliteľne QtPdf). Preč ide Chromium
+  # (QtWebEngine), kompilátor LLVM/clang pre generátor väzieb, numpy, PyOpenGL a nástroje pre vývojárov.
+  - rm -rf /app/lib/libLLVM* /app/lib/libclang* /app/lib/libexec/QtWebEngineProcess /app/lib/libexec/webenginedriver
+  - rm -rf /app/lib/x86_64-linux-gnu/libQt6WebEngine* /app/lib/x86_64-linux-gnu/libQt6WebView* /app/lib/x86_64-linux-gnu/libQt6PdfQuick*
+  - rm -rf /app/resources /app/qtwebengine_dictionaries /app/translations/qtwebengine_locales
+  - cd /app/lib/python3*/site-packages && rm -rf numpy numpy.libs numpy-* OpenGL PyOpenGL* shiboken6_generator
+  - cd /app/lib/python3*/site-packages/PySide6 && rm -rf QtWebEngine* QtWebView* QtOpenGL* Qt3D* QtQuick3D* assistant designer linguist lupdate lrelease qmlformat qmlls qmllint qmlcachegen qmltyperegistrar balsam* svgtoqml rcc uic
 modules:
   - name: rsync
     buildsystem: autotools
