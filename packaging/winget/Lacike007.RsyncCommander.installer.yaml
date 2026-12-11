@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: Lacike007.RsyncCommander
+PackageVersion: @VERSION@
+InstallerType: inno
+UpgradeBehavior: install
+ReleaseDate: @DATE@
+ProductCode: '{6B2F3D0A-4C1E-4E57-9A53-0D1C6E8B7A42}_is1'
+AppsAndFeaturesEntries:
+- DisplayName: Rsync Commander
+  Publisher: Rsync Commander
+  ProductCode: '{6B2F3D0A-4C1E-4E57-9A53-0D1C6E8B7A42}_is1'
+Installers:
+- Architecture: x64
+  Scope: user
+  InstallerUrl: https://github.com/Lacike007/rsync-commander/releases/download/v@VERSION@/rsync-commander-@VERSION@-windows-x64-setup.exe
+  InstallerSha256: @SHA256@
+  InstallerSwitches:
+    Custom: /CURRENTUSER
+- Architecture: x64
+  Scope: machine
+  InstallerUrl: https://github.com/Lacike007/rsync-commander/releases/download/v@VERSION@/rsync-commander-@VERSION@-windows-x64-setup.exe
+  InstallerSha256: @SHA256@
+  InstallerSwitches:
+    Custom: /ALLUSERS
+  ElevationRequirement: elevationRequired
+ManifestType: installer
+ManifestVersion: 1.28.0
