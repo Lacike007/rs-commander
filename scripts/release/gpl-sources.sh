@@ -8,8 +8,10 @@
 # do artefaktu rsync-commander-windows-setup), alebo z cesty v druhom argumente.
 # Výsledok: <priečinok vydania>/sources/*.src.tar.zst a sources/SHA256SUMS-sources.txt. Ktorýkoľvek chýbajúci
 # archív skript zastaví (kód 1) – vydanie bez zdrojov nevydávať.
-# Nahratie (GitHub vydanie nemá podpriečinky):
-#   gh release upload v<verzia> <priečinok vydania>/sources/*
+# Nahratie: do samostatného repozitára Lacike007/rsync-commander-sources (vydanie appky ostáva prehľadné,
+# GPL dovoľuje zdroje na inom mieste, ak je pri inštalátore jasný odkaz – ten ide do poznámok vydania):
+#   gh release create v<verzia> -R Lacike007/rsync-commander-sources --title "Sources for Rsync Commander <verzia>" \
+#       --notes "…" <priečinok vydania>/sources/*
 set -eu
 DIR="${1:?použitie / usage: gpl-sources.sh <priečinok vydania> [VERSIONS.txt]}"
 LIST="${2:-$DIR/rsync-commander-windows-packages.txt}"
@@ -47,4 +49,4 @@ if [ -n "$FAILED" ]; then
 fi
 (cd "$OUT" && $SHA -- *.src.tar.zst > SHA256SUMS-sources.txt)
 echo "Hotovo: $(echo "$URLS" | wc -l | tr -d ' ') archívov v $OUT, súčty v $OUT/SHA256SUMS-sources.txt"
-echo "Nahrať / upload:  gh release upload v<verzia> \"$OUT\"/*"
+echo "Nahrať / upload:  gh release create v<verzia> -R Lacike007/rsync-commander-sources --title \"Sources for Rsync Commander <verzia>\" --notes \"…\" \"$OUT\"/*"

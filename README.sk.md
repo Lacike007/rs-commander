@@ -490,8 +490,9 @@ License v3), libxml2 (MIT), libcurl (licencia curl) a zlib, runtime Microsoft Vi
 (`rm.exe`) a msys2-runtime s ich knižnicami (rsync, bash, coreutils a msys2-runtime sú GPL-3.0; libiconv,
 libintl, libidn2 a gcc-libs sú (L)GPL). V nainštalovanom priečinku je každý z nich s verziou, textom
 licencie a adresou zdrojového kódu (`THIRD-PARTY-NOTICES.txt`, `licenses`, `engine\tools\VERSIONS.txt`).
-Presné zdrojové archívy pribalených balíkov MSYS2 sú priložené ku každému
-[vydaniu](https://github.com/Lacike007/rsync-commander/releases) vedľa inštalátora (a zverejnené na
+Presné zdrojové archívy pribalených balíkov MSYS2 sú ku každej verzii zverejnené v
+[rsync-commander-sources](https://github.com/Lacike007/rsync-commander-sources/releases), odkaz je pri každom
+vydaní (a zverejnené aj na
 [repo.msys2.org](https://repo.msys2.org/msys/sources/)); najmenej tri roky od posledného šírenia danej
 verzie je úplný zodpovedajúci zdrojový kód týchto súčastí pod GPL/LGPL k dispozícii aj na požiadanie cez
 issue, za cenu nepresahujúcu náklady na jeho poskytnutie. Kodek HEVC v ňom nie je: fotky

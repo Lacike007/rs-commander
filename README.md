@@ -499,8 +499,9 @@ bsdtar, bash (`sh.exe`), coreutils (`rm.exe`) and the msys2-runtime with their l
 coreutils and msys2-runtime are GPL-3.0; libiconv, libintl, libidn2 and gcc-libs are (L)GPL). The
 installed folder lists each of them with its version, license text and the address of its source code
 (`THIRD-PARTY-NOTICES.txt`, `licenses`, `engine\tools\VERSIONS.txt`). The exact MSYS2 source archives
-of the bundled packages are attached to each [release](https://github.com/Lacike007/rsync-commander/releases)
-next to the installer (and published at [repo.msys2.org](https://repo.msys2.org/msys/sources/)); for at
+of the bundled packages are published for each version in
+[rsync-commander-sources](https://github.com/Lacike007/rsync-commander-sources/releases), linked from every
+release (and published at [repo.msys2.org](https://repo.msys2.org/msys/sources/)); for at
 least three years after a version was last distributed, the complete corresponding source code of these
 GPL/LGPL components is also available on request through an issue, for no more than the cost of
 providing it. It contains no HEVC codec: HEIC photos are read by Windows' own extensions. Every build takes the latest rsync and
