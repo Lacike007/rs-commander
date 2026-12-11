@@ -88,8 +88,11 @@ def main(app: Path) -> None:
         "  libxml2 – MIT (licenses/libxml2-Copyright.txt) – https://gitlab.gnome.org/GNOME/libxml2",
         "  libcurl – curl license (licenses/curl-COPYING.txt) – https://curl.se",
         "  zlib – zlib license (licenses/zlib-LICENSE.txt) – https://zlib.net",
-        "Microsoft Visual C++ runtime (msvcp140*.dll, vcruntime140*.dll, concrt140.dll, vccorlib140.dll) –",
-        "  redistributable under the Microsoft Visual Studio license terms",
+        "Microsoft Visual C++ runtime (msvcp140*.dll, vcruntime140*.dll, concrt140.dll, vccorlib140.dll) and",
+        "  Universal C Runtime (ucrtbase.dll, api-ms-win-*.dll) – redistributable under the Microsoft Visual",
+        "  Studio / Windows SDK license terms",
+        "OpenSSL (libcrypto-3*.dll, libssl-3*.dll) and libffi (libffi-8.dll), shipped with Python – Apache-2.0 and",
+        "  MIT, texts in licenses/Python-PSF.txt",
     ]
     libraries = sorted({p.name for ext in ("*.dll", "*.pyd") for p in (app / "_internal").rglob(ext)}, key=str.lower)
     if any(name.lower().startswith("d3dcompiler") for name in libraries):
