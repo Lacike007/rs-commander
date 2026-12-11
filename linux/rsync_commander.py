@@ -44,7 +44,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from xml.etree import ElementTree
 
-from PySide6.QtCore import (QAbstractTableModel, QPoint, QDateTime, QFile, QFileInfo, QFileSystemWatcher, QLocale, QMimeData, QMimeDatabase,
+from PySide6.QtCore import (QAbstractTableModel, QEvent, QPoint, QDateTime, QFile, QFileInfo, QFileSystemWatcher, QLocale, QMimeData, QMimeDatabase,
                             QModelIndex, QObject, QProcess, QProcessEnvironment, QSettings, QSize, QSocketNotifier, QStandardPaths, QStorageInfo,
                             Qt, QTimer,
                             QUrl, Signal)
@@ -54,7 +54,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QBoxLayout, QChe
                                QDialogButtonBox, QGridLayout,
                                QDateTimeEdit, QDoubleSpinBox, QFileDialog, QFileIconProvider, QFormLayout, QHBoxLayout, QHeaderView,
                                QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu,
-                               QMessageBox, QPlainTextEdit, QProgressBar, QTextEdit, QProgressDialog, QPushButton, QSplitter, QStyle, QTableView,
+                               QMessageBox, QPlainTextEdit, QProgressBar, QTextEdit, QProgressDialog, QPushButton, QSizePolicy, QSpacerItem, QSplitter, QStyle, QTableView,
                                QSystemTrayIcon, QTableWidget, QTableWidgetItem, QTabBar, QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
 VERSION = "2.7.6"
@@ -2597,6 +2597,39 @@ def apply_language() -> None:
 
 _SETUP_MUTEX = None
 _SYSTEM_PALETTE: QPalette | None = None
+
+
+class MessageBoxFit(QObject):
+    """Každé okno so správou (QMessageBox) dostane pri dlhšom texte rozumnú šírku a výšku podľa zalomeného textu:
+    Qt mu nastavuje pevnú veľkosť a výšku zalomeného textu občas spočíta pre inú šírku, takže posledný riadok
+    odreže (videné na KDE s Breeze)."""
+    WIDTH = 420
+
+    def eventFilter(self, watched, event) -> bool:  # noqa: N802
+        if event.type() == QEvent.Type.Show and isinstance(watched, _QtMessageBox):
+            labels = [label for label in watched.findChildren(_QtLabel)
+                      if label.objectName() in ("qt_msgbox_label", "qt_msgbox_informativelabel") and label.text()]
+            layout = watched.layout()
+            if (isinstance(layout, QGridLayout) and not watched.property("rscFitted")
+                    and sum(len(label.text()) for label in labels) > 120):
+                watched.setProperty("rscFitted", True)
+                screen = watched.screen().availableGeometry().width() if watched.screen() else 1280
+                # Distančný prvok cez celú šírku: jediná šírka, ktorú QMessageBox pri výpočte veľkosti rešpektuje.
+                layout.addItem(QSpacerItem(min(self.WIDTH, max(240, screen // 2 - 200)), 0,
+                                           QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Minimum),
+                               layout.rowCount(), 0, 1, layout.columnCount())
+            QTimer.singleShot(0, lambda box=watched, labels=labels: self._fit(box, labels))
+        return False
+
+    @staticmethod
+    def _fit(box: QMessageBox, labels: list) -> None:
+        try:
+            missing = sum(max(0, label.heightForWidth(label.width()) - label.height())
+                          for label in labels if label.wordWrap())
+            if missing > 0:
+                box.setFixedSize(box.width(), box.height() + missing)
+        except RuntimeError:  # okno sa medzitým zavrelo
+            pass
 
 
 def apply_appearance() -> None:
@@ -14126,6 +14159,8 @@ def main() -> int:
         # (zoznam sa najprv ukáže celý a až potom sa odvíja).
         app.setEffectEnabled(Qt.UIEffect.UI_AnimateCombo, False)
     app.aboutToQuit.connect(release_clipboard)
+    app.message_box_fit = MessageBoxFit(app)
+    app.installEventFilter(app.message_box_fit)
     if ON_WINDOWS:
         clean_stale_scripts()
     apply_language()

@@ -721,6 +721,27 @@ check(pw.index == 0 and pw.kind == "image", "náhľad: šípka doľava späť")
 window.toggle_preview()
 
 # Naposledy použité ciele: počet podľa Nastavení, vypnutie, vymazanie
+# Okno so správou: dlhší text dostane šírku a nikdy nie je orezaný na výšku.
+_fit = rc.MessageBoxFit(app)
+app.installEventFilter(_fit)
+_box = rc.QMessageBox(rc.QMessageBox.Icon.Information, "Rsync Commander", "V cieli už všetko je")
+_box.setInformativeText("Všetky súbory z výberu sú v cieli „/home/niekto/Downloads“ s rovnakou veľkosťou aj časom zmeny, "
+                        "preto sa nič nekopíruje a nie je ani čo prepísať.\n\nAk chcete istotu, že sa zhoduje aj obsah, "
+                        "dajte ho overiť kontrolnými súčtami.")
+_box.show()
+for _ in range(5):
+    app.processEvents()
+_info = _box.findChild(rc._QtLabel, "qt_msgbox_informativelabel")
+check(bool(_box.property("rscFitted")) and _box.width() >= 240, f"okno so správou: dlhý text má šírku ({_box.width()})")
+check(_info.height() >= _info.heightForWidth(_info.width()), "okno so správou: text nie je orezaný na výšku")
+_short = rc.QMessageBox(rc.QMessageBox.Icon.Information, "Rsync Commander", "Hotovo")
+_short.show()
+app.processEvents()
+check(not _short.property("rscFitted") and _short.width() < _box.width(), f"okno so správou: krátky text ostáva malý ({_short.width()})")
+_box.close()
+_short.close()
+app.removeEventFilter(_fit)
+
 rc.Recents.clear()
 rc.Recents.set_limit(5)
 for i in range(8):
