@@ -426,7 +426,7 @@ EN = {
     "Nová karta": "New Tab", "Ďalšia karta": "Next Tab", "Predošlá karta": "Previous Tab",
     "Zavrieť kartu alebo okno": "Close Tab or Window",
     "Porovnať priečinky…": "Compare Folders…", "Spočítať veľkosť priečinkov": "Calculate Folder Sizes",
-    "Otvoriť Terminál v tomto priečinku": "Open a terminal in this folder",
+    "Otvoriť Terminál v tomto priečinku": "Open Terminal in This Folder",
     "Aktualizovať teraz": "Update Now", "Aktualizácia": "Update", "Sťahujem Rsync Commander %s…": "Downloading Rsync Commander %s…",
     "Máte verziu %s. Aktualizovať teraz stiahne inštalátor z GitHubu, overí jeho podpis, nainštaluje ho a Rsync Commander znova spustí.":
         "You have version %s. Update now downloads the installer from GitHub, checks its signature, installs it and starts Rsync Commander again.",

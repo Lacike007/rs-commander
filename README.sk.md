@@ -11,6 +11,14 @@ menu Findera a priebehom v menu lište), **[Linux](#linux-kde-a-iné-prostredia)
 bezpečný presun, záloha zrkadlením, overenie, SSH, obľúbené, riešenie problémov. Ten istý
 návod otvára tlačidlo **?** v okne appky.
 
+![Rsync Commander: dva panely, päť fotiek označených na zálohu](docs/screenshots/sk/main.png)
+<sub>Linux (KDE), tmavý vzhľad; okno na macOS a Windowse má rovnaké rozloženie.</sub>
+
+**Novinky v 3.0:** **sériová konzola** pre switche a routery (nájde USB kábel, sama zistí rýchlosť linky),
+**TFTP**, **kontrolné súčty**, **hľadanie duplicít**, **čo zaberá miesto**, **porovnanie súborov**, hromadná
+zmena **dátumu a atribútov**, **AI** (otázky k súborom, AI agent v priečinku, vlastný kľúč API),
+**naposledy použité ciele** a štyri ďalšie jazyky. [Poznámky k vydaniu](https://github.com/Lacike007/rsync-commander/releases/latest)
+
 - kopírovanie, presun, zrkadlenie (`--delete`) a overenie kontrolnými súčtami
 - pred prepísaním sa opýta: ukáže súbory, ktoré v cieli už sú a líšia sa, s veľkosťami na oboch stranách
 - limit rýchlosti, ktorý sa dá meniť aj počas prenosu
@@ -23,9 +31,24 @@ návod otvára tlačidlo **?** v okne appky.
 - karty v paneloch, história späť/vpred, rýchly filter, veľkosť priečinkov, hľadanie súborov, hromadné premenovanie, Terminál alebo SSH v otvorenom priečinku
 - svetlý a tmavý vzhľad, alebo podľa systému; téma Norton / Volkov Commander (modré panely, žlté hlavičky, dvojitý rámik) a vlastné farby
 - otváranie súborov v predvolených aplikáciách, náhľad medzerníkom (Quick Look), úprava v editore cez F4 – aj súborov na serveri
-- slovenčina a angličtina, prepínateľné za behu
+- slovenčina, angličtina, čeština, francúzština, španielčina a poľština, prepínateľné za behu
 - servery cez SSH: prehliadanie priamo v paneli, nahrávanie aj sťahovanie, kľúčové súbory, heslá v Kľúčenke macOS, import miest z FileZilly; sieťové disky SMB/AFP/NFS
 - voliteľne bez ikony v menu lište – ako bežná appka v Docku
+- **Nástroje:** porovnanie priečinkov aj súborov, hľadanie súborov a duplicít, hromadné premenovanie, zmena
+  dátumu a atribútov, kontrolné súčty (SHA-256, SHA-1, MD5, SHA-512, CRC32), veľkosť priečinkov a čo zaberá
+  miesto – aj na serveroch cez SSH
+- **Pre sieťové zariadenia:** sériová konzola cez USB kábel a TFTP na nahratie či stiahnutie (firmvér, konfigurácie)
+- **AI:** otázky k označeným súborom pre Claude, ChatGPT alebo Gemini, AI agent (Claude Code, Gemini CLI,
+  Codex) v priečinku, alebo vlastný kľúč API a odpovede priamo v appke
+
+| | |
+|---|---|
+| ![Ponuka Nástroje](docs/screenshots/sk/tools.png) | ![Porovnanie priečinkov](docs/screenshots/sk/compare.png) |
+| **Ponuka Nástroje** | **Porovnanie priečinkov** – smer pri každom súbore |
+| ![Čo zaberá miesto](docs/screenshots/sk/space.png) | ![Hľadanie duplicít](docs/screenshots/sk/duplicates.png) |
+| **Čo zaberá miesto** | **Hľadanie duplicít** podľa obsahu |
+
+![Sériová konzola](docs/screenshots/sk/serial.png)
 
 ## Čo je potrebné
 

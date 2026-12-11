@@ -12,6 +12,14 @@ English · **[Slovensky](README.sk.md)**
 safe moves, mirror backups, verification, SSH, favorites, troubleshooting. The same guide
 opens from the **?** button in the app window.
 
+![Rsync Commander: two panes, five photos selected for backup](docs/screenshots/en/main.png)
+<sub>Linux (KDE), dark appearance; the macOS and Windows windows have the same layout.</sub>
+
+**New in 3.0:** a **serial console** for switches and routers (finds the USB cable, detects the line speed),
+**TFTP**, **checksums**, **duplicate finder**, **what takes up space**, **compare files**, bulk **date and
+attributes**, **AI** (ask about files, AI agent in the folder, your own API key), **recent destinations** and
+four more languages. [Release notes](https://github.com/Lacike007/rsync-commander/releases/latest)
+
 - copy, move, mirror (`--delete`) and checksum verification
 - asks before overwriting: lists the files that already exist in the destination and differ, with sizes on both sides
 - a speed limit you can change while a transfer is running
@@ -27,6 +35,20 @@ opens from the **?** button in the app window.
 - servers over SSH: browse right in a pane, upload and download, key files, passwords in the macOS Keychain, import of FileZilla sites; SMB/AFP/NFS network shares
 - optionally without the menu bar icon – as a regular Dock app
 - Interface in English, Slovak, Czech, French, Spanish and Polish, switchable at runtime
+- **Tools:** compare folders and files, find files and duplicates, batch rename, change date and attributes,
+  checksums (SHA-256, SHA-1, MD5, SHA-512, CRC32), folder sizes and what takes up space – also on servers over SSH
+- **For network devices:** serial console over a USB cable and TFTP upload/download (firmware, configurations)
+- **AI:** ask Claude, ChatGPT or Gemini about selected files, open an AI agent (Claude Code, Gemini CLI, Codex)
+  in the folder, or use your own API key for answers right in the app
+
+| | |
+|---|---|
+| ![Tools menu](docs/screenshots/en/tools.png) | ![Folder comparison](docs/screenshots/en/compare.png) |
+| **Tools menu** | **Folder comparison** – choose the direction for each file |
+| ![What takes up space](docs/screenshots/en/space.png) | ![Find duplicates](docs/screenshots/en/duplicates.png) |
+| **What takes up space** | **Find duplicates** by content |
+
+![Serial console](docs/screenshots/en/serial.png)
 
 ## Requirements
 
