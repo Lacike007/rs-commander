@@ -707,9 +707,18 @@ def enable_windows_ansi() -> None:
         pass
 
 
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+
+
+def safe(text) -> str:
+    """Názvy a texty zo servera alebo z jadra do terminálu: riadiace znaky (ESC a ďalšie) ako viditeľné \\xNN,
+    aby podvrhnutý názov súboru nemohol ovládať terminál (meniť farby, nadpis okna, prepisovať výstup)."""
+    return _CONTROL.sub(lambda m: f"\\x{ord(m.group()):02x}", str(text))
+
+
 def fail(message: str) -> None:
     sys.stdout.flush()
-    sys.stderr.write("rscc: " + message + "\n")
+    sys.stderr.write("rscc: " + safe(message) + "\n")
     sys.stderr.flush()
 
 
@@ -878,7 +887,7 @@ def drive_engine(engine: str, engine_args: list[str], mode: str, out: Out, json_
                 file = event.get("file") or ""
                 if STATS_LINE.match(file):
                     file = ""
-                shown = text + (f"  {file}" if file and phase == "transfer" else "")
+                shown = safe(text) + (f"  {safe(file)}" if file and phase == "transfer" else "")
                 if phase == "verify" and event.get("state") == "running":
                     out.status(verify_mark + shown, "verify")
                 else:
@@ -887,7 +896,7 @@ def drive_engine(engine: str, engine_args: list[str], mode: str, out: Out, json_
                 # Do logu (cron) len začiatok každej fázy, nie každé percento.
                 head = phase or text
                 if head != last_phase_line and event.get("state") == "running":
-                    out.status(text.split(" · ")[0])
+                    out.status(safe(text.split(" · ")[0]))
                     last_phase_line = head
         process.wait()
     finally:
@@ -902,7 +911,7 @@ def drive_engine(engine: str, engine_args: list[str], mode: str, out: Out, json_
     differences = result.get("differences") or []
     ok = bool(result.get("ok"))
     if not json_mode:
-        text = result.get("text", "")
+        text = safe(result.get("text", ""))
         if ok and mode == "verify" and differences:
             out.line(text, "warn")
         elif ok:
@@ -912,7 +921,7 @@ def drive_engine(engine: str, engine_args: list[str], mode: str, out: Out, json_
         if differences:
             out.line(T("Rozdiely (%d):") % len(differences), "bold")
             for line in differences[:50]:
-                out.line("  " + line)
+                out.line("  " + safe(line))
             if len(differences) > 50:
                 out.line("  " + T("… a ďalšie, celý zoznam je v logu"), "dim")
         if result.get("missingRsync"):
@@ -920,7 +929,7 @@ def drive_engine(engine: str, engine_args: list[str], mode: str, out: Out, json_
         elif result.get("rsyncStatus") in CONNECTION_STATUSES:
             out.line(T("Spojenie so serverom alebo prihlásenie zlyhalo. Skontrolujte adresu, sieť a heslo alebo kľúč (heslo sa dá uložiť v appke)."), "warn")
         if result.get("log") and (not ok or differences or not out.tty):
-            out.line(T("Log: %s") % result["log"], "dim")
+            out.line(T("Log: %s") % safe(result["log"]), "dim")
     if ok:
         return EXIT_DIFFERENCES if mode == "verify" and differences else EXIT_OK
     if differences:
@@ -973,11 +982,11 @@ def cmd_ls(args: list[str]) -> int:
             continue
         out = Out()
         if len(targets) > 1:
-            out.line(path + ":", "bold")
+            out.line(safe(path) + ":", "bold")
         entries = sorted(data["entries"], key=lambda e: (not e.get("dir"), e.get("name", "").lower()))
         for entry in entries:
             when = time.strftime("%Y-%m-%d %H:%M", time.localtime(entry["mtime"])) if entry.get("mtime") else " " * 16
-            name = entry["name"] + ("/" if entry.get("dir") else "")
+            name = safe(entry.get("name", "")) + ("/" if entry.get("dir") else "")
             size = "" if entry.get("dir") else human_size(entry.get("size"))
             print(f"{size:>10}  {when}  {out.paint(name, 'bold') if entry.get('dir') else name}")
     return status
@@ -1015,10 +1024,10 @@ def cmd_compare(args: list[str]) -> int:
         if not items:
             out.line(T("Priečinky sa zhodujú."), "ok")
         for item in items:
-            label, arrow = kinds.get(item.get("kind", ""), (item.get("kind", ""), "?"))
+            label, arrow = kinds.get(item.get("kind", ""), (safe(item.get("kind", "")), "?"))
             if not out.unicode:
                 arrow = {"←": "<", "→": ">", "≠": "!"}.get(arrow, arrow)
-            print(f"{arrow}  {T(label):<22}  {item.get('path', '')}")
+            print(f"{arrow}  {T(label):<22}  {safe(item.get('path', ''))}")
         if items:
             out.line(T("Rozdielov: %d") % len(items), "warn")
     return EXIT_DIFFERENCES if items else EXIT_OK
@@ -1061,7 +1070,7 @@ def cmd_sum(args: list[str]) -> int:
             status = EXIT_USAGE
             continue
         try:
-            print(f"{file_digest(path, algorithm)}  {argument}")
+            print(f"{file_digest(path, algorithm)}  {safe(argument)}")
         except OSError as error:
             fail(T("Nedá sa prečítať %s: %s") % (argument, error.strerror or error))
             status = EXIT_FAILED
@@ -1099,13 +1108,13 @@ def check_sums(listing: str, forced: str | None, out: Out) -> int:
         try:
             actual = file_digest(path, algorithm)
         except OSError:
-            out.line(T("%s: chýba") % name, "error")
+            out.line(T("%s: chýba") % safe(name), "error")
             continue
         if actual == expected:
             matched += 1
-            out.line(T("%s: v poriadku") % name, "ok")
+            out.line(T("%s: v poriadku") % safe(name), "ok")
         else:
-            out.line(T("%s: LÍŠI SA") % name, "error")
+            out.line(T("%s: LÍŠI SA") % safe(name), "error")
     if not checked:
         fail(T("V súbore %s sa nenašiel žiadny súčet.") % listing)
         return EXIT_FAILED
@@ -1128,7 +1137,7 @@ def cmd_fav(args: list[str]) -> int:
     width = min(30, max(len(Favorites.title(i)) for i in items) + 1)
     out = Out()
     for item in items:
-        print(f"{out.paint(('+' + Favorites.title(item)).ljust(width + 1), 'bold')}  {item['path']}")
+        print(f"{out.paint(('+' + safe(Favorites.title(item))).ljust(width + 1), 'bold')}  {safe(item['path'])}")
     return EXIT_OK
 
 
