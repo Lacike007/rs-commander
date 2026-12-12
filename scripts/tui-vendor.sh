@@ -16,7 +16,11 @@ PYTHON="$(command -v python3 || command -v python)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 # Vlastné venv len pre pip: systémový Python (Homebrew, Debian) inštaláciu cez pip inak odmietne (PEP 668).
-"$PYTHON" -m venv "$WORK/venv"
+"$PYTHON" -m venv "$WORK/venv" > "$WORK/venv.log" 2>&1 || {
+    cat "$WORK/venv.log" >&2
+    echo "Python venv sa nedá vytvoriť – na Debiane/Ubuntu: sudo apt install python3-venv" >&2
+    exit 1
+}
 "$WORK/venv/bin/python" -m pip install --quiet --disable-pip-version-check --no-deps --only-binary=:all: \
     --require-hashes --no-compile --target "$WORK/vendor" -r "$REQUIREMENTS" 2> "$WORK/pip.log" || {
     # Windows venv má python v Scripts\
