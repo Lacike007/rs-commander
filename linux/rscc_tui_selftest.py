@@ -238,6 +238,90 @@ async def main() -> int:
             check(isinstance(app.screen, rscc_tui.Viewer) and expected in app.screen.data.decode(), "kontrolné súčty SHA-256")
             await pilot.press("escape")
 
+            # archív ako priečinok: Enter, náhľad, F5 von (dočasné sa zmaže), len na čítanie, rozbaliť, zbaliť
+            import zipfile
+            with zipfile.ZipFile(left / "balik.zip", "w") as bundle:
+                bundle.writestr("docs/readme.txt", "vnútri archívu\n")
+                bundle.writestr("top.txt", "hore\n")
+            await app.run_action("refresh")
+            await wait_for(pilot, lambda: "balik.zip" in names(lp) and not lp.loading)
+            lp.table.move_cursor(row=names(lp).index("balik.zip"))
+            await pilot.press("enter")
+            await wait_for(pilot, lambda: lp.archive is not None and not lp.loading and "docs" in names(lp))
+            check(lp.archive and set(names(lp)) >= {"..", "docs", "top.txt"}, "Enter otvorí archív ako priečinok")
+            lp.table.move_cursor(row=names(lp).index("docs"))
+            await pilot.press("enter")
+            await wait_for(pilot, lambda: lp.inner == "docs" and not lp.loading)
+            lp.table.move_cursor(row=names(lp).index("readme.txt"))
+            await pilot.press("f3")
+            await wait_for(pilot, lambda: isinstance(app.screen, rscc_tui.Viewer))
+            check(isinstance(app.screen, rscc_tui.Viewer) and b"vn" in app.screen.data, "F3 ukáže súbor z archívu")
+            await pilot.press("escape")
+            await pilot.press("f8")
+            await pilot.pause()
+            check(not isinstance(app.screen, rscc_tui.Confirm), "archív je len na čítanie (F8 nič nezmaže)")
+            temp_before = set(Path(tempfile.gettempdir()).glob("rsc-archive-*"))
+            await pilot.press("f5")
+            await pilot.pause()
+            await pilot.press("enter")
+            await wait_for(pilot, lambda: (right / "readme.txt").exists() and not any(j.active for j in app.jobs), 60)
+            check((right / "readme.txt").read_text(encoding="utf-8") == "vnútri archívu\n", "F5 skopíruje súbor z archívu von")
+            await pilot.pause(0.3)
+            check(not set(Path(tempfile.gettempdir()).glob("rsc-archive-*")) - temp_before, "dočasné rozbalené súbory sa zmazali")
+            await pilot.press("backspace")
+            await wait_for(pilot, lambda: lp.inner == "" and not lp.loading)
+            await pilot.press("backspace")
+            await wait_for(pilot, lambda: lp.archive is None and not lp.loading)
+            check(lp.current_name() == "balik.zip", "Backspace z archívu späť, kurzor na archíve")
+            await app.run_action("unpack")
+            await wait_for(pilot, lambda: (right / "balik" / "docs" / "readme.txt").exists() and not any(j.active for j in app.jobs), 60)
+            check((right / "balik" / "top.txt").exists(), "rozbaliť celý archív do druhého panela")
+            lp.table.move_cursor(row=names(lp).index("x3.txt"))
+            await app.run_action("pack")
+            await pilot.pause()
+            app.screen.query_one(rscc_tui.Input).value = "zbalene.zip"
+            await pilot.press("enter")
+            await wait_for(pilot, lambda: (right / "zbalene.zip").exists(), 30)
+            await pilot.pause(0.3)
+            with zipfile.ZipFile(right / "zbalene.zip") as bundle:
+                check(bundle.namelist() == ["x3.txt"] and bundle.read("x3.txt") == b"3", "zbaliť do ZIP v druhom paneli")
+
+            # porovnanie v paneloch a Ctrl+D
+            await app.run_action("refresh")
+            await wait_for(pilot, lambda: not lp.loading and not rp.loading)
+            await app.run_action("compare")
+            await wait_for(pilot, lambda: bool(lp.marks) or bool(rp.marks), 30)
+            check(lp.marks.get("x3.txt") == "only" and rp.marks.get("zbalene.zip") == "only"
+                  and "Photos" not in lp.marks, f"porovnanie vyfarbí rozdiely {lp.marks}")
+            await pilot.press("ctrl+d")
+            check("x3.txt" in lp.selected and "Photos" not in lp.selected, "Ctrl+D označí rozdiely")
+            lp.selected.clear()
+            lp.populate()
+
+            # uložené úlohy z appky (formát okna Qt aj macOS)
+            (left / "job-src").mkdir()
+            (left / "job-src" / "j.txt").write_text("úloha", encoding="utf-8")
+            qt_job = {"name": "Úloha Qt", "mode": "copy", "sources": [str(left / "job-src")], "destination": str(right),
+                      "contents": False, "flags": ["--no-verify", "--evil-flag", "--bw", "5"]}
+            mac_job = {"id": "x", "name": "Úloha Mac", "options": {"mode": "mirror", "sources": [str(left)], "destination": "/x",
+                       "contentsOnly": True, "verifyAfter": False, "bwlimitMB": 2.5, "excludes": "*.tmp"}}
+            original_value = rscc.Settings.value
+            rscc.Settings.value = staticmethod(lambda key: json.dumps([qt_job, mac_job]) if key == "savedJobs" else None)
+            jobs = app.saved_jobs()
+            check([j["name"] for j in jobs] == ["Úloha Qt", "Úloha Mac"] and "--evil-flag" not in jobs[0]["flags"]
+                  and jobs[0]["flags"] == ["--no-verify", "--bw", "5"], f"uložené úlohy z okna Qt {jobs[0]['flags']}")
+            check(jobs[1]["mode"] == "mirror" and jobs[1]["flags"][:2] == ["--contents", "--no-verify"]
+                  and "--excludes" in jobs[1]["flags"], f"uložené úlohy z macOS {jobs[1]['flags']}")
+            await app.run_action("saved_jobs")
+            await pilot.pause()
+            app.screen.query_one(rscc_tui.OptionList).highlighted = 0
+            await pilot.press("enter")
+            await pilot.pause()
+            app.screen.query_one("#yes", rscc_tui.Button).press()
+            await wait_for(pilot, lambda: (right / "job-src" / "j.txt").exists() and not any(j.active for j in app.jobs), 60)
+            check((right / "job-src" / "j.txt").exists(), "uložená úloha sa spustí z panelov")
+            rscc.Settings.value = original_value
+
             # téma
             before = app.theme
             await app.run_action("theme")

@@ -176,6 +176,36 @@ EN = {
     "Počítajú sa kontrolné súčty…": "Calculating checksums…",
     "Chyba: %s": "Error: %s",
     "Ukončiť": "Quit",
+    "Archív je len na čítanie – položky z neho skopírujete von cez F5.": "Archives are read-only – copy items out with F5.",
+    "Rozbaľuje sa…": "Extracting…",
+    "Medzi dvoma servermi sa porovnávať nedá.": "Two servers cannot be compared with each other.",
+    "Porovnanie zlyhalo.": "The comparison failed.",
+    "Rozdielov: %d vľavo, %d vpravo · Ctrl+D označí rozdiely v aktívnom paneli, F5 ich prenesie.":
+        "Differences: %d on the left, %d on the right · Ctrl+D selects them in the active pane, F5 transfers them.",
+    "Najprv porovnajte panely (F9 → Porovnať panely).": "Compare the panes first (F9 → Compare panes).",
+    "Označiť rozdiely (Ctrl+D)": "Select differences (Ctrl+D)",
+    "Uložené úlohy…": "Saved jobs…",
+    "Uložené úlohy": "Saved jobs",
+    "Rozbaliť do druhého panela": "Extract to the other pane",
+    "Zbaliť do ZIP…": "Compress to ZIP…",
+    "Zbaliť do ZIP": "Compress to ZIP",
+    "Príkazový riadok tu (Ctrl+O)": "Command line here (Ctrl+O)",
+    "Príkazový riadok v %s – späť do panelov: exit": "Command line in %s – back to the panes: exit",
+    "Zdroj úlohy sa nenašiel: %s": "The job's source was not found: %s",
+    "Spustiť úlohu „%s“?": "Run the job “%s”?",
+    "Spustiť": "Run",
+    "Žiadne uložené úlohy – uložíte ich v okne appky (Úlohy → Uložiť ako úlohu).":
+        "No saved jobs – save them in the app window (Jobs → Save as Job).",
+    "Postavte kurzor na archív (zip, tar, 7z …) alebo otvorte archív a označte v ňom položky.":
+        "Put the cursor on an archive (zip, tar, 7z …) or open an archive and select items in it.",
+    "Rozbaliť": "Extract",
+    "Zbaliť sa dajú súbory na tomto počítači do priečinka na tomto počítači.":
+        "Only files on this computer can be compressed, into a folder on this computer.",
+    "Názov archívu v druhom paneli:": "Name of the archive in the other pane:",
+    "Zbaliť": "Compress",
+    "Balí sa…": "Compressing…",
+    "Archív %s už existuje.": "The archive %s already exists.",
+    "Zbalené: %s": "Compressed: %s",
     "Prenosy ešte bežia alebo čakajú (%d). Ukončiť a zrušiť ich?": "Transfers are still running or waiting (%d). Quit and cancel them?",
 }
 
@@ -197,6 +227,9 @@ HELP_SK = """Rsync Commander v termináli – dva panely
   Ctrl+F3 F4 F5 F6  triediť podľa mena, prípony, dátumu, veľkosti (znova = obrátene)
   Ctrl+F         filter (napr. *.jpg)       Ctrl+Medzera   veľkosť priečinkov
   Ctrl+T         prenosy: fronta, pozastaviť (P), zrušiť (Delete)
+  Enter na archíve  otvorí zip/tar/7z ako priečinok (len na čítanie; F5 skopíruje von)
+  Ctrl+D         po porovnaní (F9) označí rozdiely – potom F5
+  Ctrl+O         príkazový riadok v priečinku (na serveri cez ssh), exit sa vráti
   Esc a číslica  namiesto F1–F10 (Esc 5 = F5), keď terminál F-klávesy neposiela
 
 Kopíruje a presúva sa do priečinka v druhom paneli; obsah sa po prenose overí kontrolnými súčtami.
@@ -220,6 +253,9 @@ HELP_EN = """Rsync Commander in the terminal – two panes
   Ctrl+F3 F4 F5 F6  sort by name, extension, date, size (again = reversed)
   Ctrl+F         filter (e.g. *.jpg)        Ctrl+Space     folder sizes
   Ctrl+T         transfers: queue, pause (P), cancel (Delete)
+  Enter on archive  opens zip/tar/7z as a folder (read-only; F5 copies out)
+  Ctrl+D         after comparing (F9) selects the differences – then F5
+  Ctrl+O         command line in the folder (over ssh on a server), exit returns
   Esc and a digit  instead of F1–F10 (Esc 5 = F5) when the terminal does not send F keys
 
 Copy and move go to the folder in the other pane; the contents are verified with checksums afterwards.
@@ -324,6 +360,55 @@ def list_remote(path: str, hidden: bool, env: dict) -> list[dict]:
         raise OSError(data.get("error") or done.stderr.strip() or f"exit {done.returncode}")
     return [{"name": e.get("name", ""), "dir": bool(e.get("dir")), "size": e.get("size"), "mtime": e.get("mtime")}
             for e in data["entries"] if e.get("name") not in ("", ".", "..")]
+
+
+# MARK: - Archívy (čítanie a rozbaľovanie robí jadro: --archive-list, --archive-extract) -------------
+
+ARCHIVE_SUFFIXES = (".zip", ".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz", ".tar.zst", ".7z",
+                    ".rar", ".jar", ".iso", ".cpio", ".xar")
+
+
+def is_archive_name(name: str) -> bool:
+    return name.lower().endswith(ARCHIVE_SUFFIXES)
+
+
+def list_archive(archive: str, inner: str, env: dict) -> list[dict]:
+    """Priečinok vnútri archívu. Riadky jadra: „d|- veľkosť dátum meno“ (meno môže obsahovať medzery)."""
+    command = [core.engine_or_exit(), "-language", core.LANG_CODE, "--archive-list",
+               archive + ("/" + inner if inner else "")]
+    done = subprocess.run(command, capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL,
+                          encoding="utf-8", errors="replace", **NO_WINDOW)
+    lines = done.stdout.splitlines()
+    if done.returncode != 0 or (lines and lines[0].startswith("chyba")):
+        raise OSError((lines[0].partition(": ")[2] if lines else "") or done.stderr.strip() or f"exit {done.returncode}")
+    entries = []
+    for line in lines:
+        parts = line.split(" ", 3)
+        if len(parts) != 4 or parts[3] in ("", ".", ".."):
+            continue
+        kind, size, _date, name = parts
+        entries.append({"name": name, "dir": kind == "d",
+                        "size": None if kind == "d" or not size.lstrip("-").isdigit() or int(size) < 0 else int(size),
+                        "mtime": None})
+    return entries
+
+
+def extract_archive(paths: list[str], env: dict) -> tuple[list[str], str | None]:
+    """Rozbalí položky („archív/vnútri/meno“) do dočasného priečinka jadra. Vráti (cesty, priečinok na zmazanie)."""
+    command = [core.engine_or_exit(), "-language", core.LANG_CODE, "--archive-extract", *paths]
+    done = subprocess.run(command, capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL,
+                          encoding="utf-8", errors="replace", **NO_WINDOW)
+    lines = [line for line in done.stdout.splitlines() if line.strip()]
+    if done.returncode != 0 or not lines or lines[0].startswith("chyba"):
+        raise OSError((lines[0].partition(": ")[2] if lines else "") or done.stderr.strip() or f"exit {done.returncode}")
+    # Jadro rozbaľuje do <temp>/rsc-archive-XXXXXX/<uuid>/…; zmaže sa celý jeho priečinok rsc-archive-*.
+    cleanup = None
+    probe = Path(lines[0])
+    for folder in probe.parents:
+        if folder.name.startswith("rsc-archive-"):
+            cleanup = str(folder)
+            break
+    return lines, cleanup
 
 
 # MARK: - Príkazy na serveri (ssh) -----------------------------------------------------------------
@@ -646,6 +731,7 @@ class Job:
         self.percent = 0.0
         self.process: subprocess.Popen | None = None
         self.result: dict = {}
+        self.cleanup: list[str] = []   # dočasné priečinky (rozbalené z archívu), zmažú sa po prenose
 
     @property
     def active(self) -> bool:
@@ -789,6 +875,9 @@ class Pane(Vertical):
         self.search = ""                       # rýchle hľadanie písaním
         self.search_at = 0.0
         self.dir_sizes: dict[str, int] = {}    # vypočítané veľkosti priečinkov (Ctrl+Medzera)
+        self.archive: str | None = None        # otvorený archív (len na čítanie) a priečinok v ňom
+        self.inner = ""
+        self.marks: dict[str, str] = {}        # porovnanie panelov: meno → only / newer / older
 
     def compose(self) -> ComposeResult:
         yield Static(Text(""), classes="path")
@@ -810,12 +899,15 @@ class Pane(Vertical):
     def on_resize(self, _event: events.Resize) -> None:
         self.populate(keep=True)
 
-    def load(self, path: str | None = None, focus_name: str | None = None) -> None:
-        if path is not None and path != self.path:
+    def load(self, path: str | None = None, focus_name: str | None = None, archive: str | None = None,
+             inner: str = "") -> None:
+        if path is not None and (path != self.path or archive != self.archive):
             self.selected.clear()
             self.dir_sizes.clear()
+            self.marks.clear()
             self.end_search()
             self.path = path
+            self.archive, self.inner = archive, inner
         self.loading = True
         self.error = ""
         self.query_one(".path", Static).update(shown(display_path(self.path)))
@@ -826,7 +918,9 @@ class Pane(Vertical):
     def _load(self, path: str, focus_name: str | None) -> None:
         hidden = self.app_.show_hidden
         try:
-            if is_remote(path):
+            if self.archive:
+                entries, free = list_archive(self.archive, self.inner, self.app_.env), ""
+            elif is_remote(path):
                 entries, free = list_remote(path, hidden, self.app_.env), ""
             else:
                 entries = list_local(path, hidden)
@@ -907,12 +1001,14 @@ class Pane(Vertical):
             table.columns[next(iter(table.columns))].auto_width = False
         table.clear()
         colors = self.app_.colors
-        if parent(self.path) != self.path:
+        if self.archive or parent(self.path) != self.path:
             table.add_row(Text("..", style=colors["dir"]), Text(""), Text(""), key="..")
         for entry in self.entries:
             name = core.safe(entry["name"])
             label = name + ("/" if entry["dir"] else "")
-            style = colors["selected"] if entry["name"] in self.selected else (colors["dir"] if entry["dir"] else "")
+            mark = self.marks.get(entry["name"])
+            style = colors["selected"] if entry["name"] in self.selected else (
+                colors["cmp_" + mark] if mark else colors["dir"] if entry["dir"] else "")
             if len(label) > width:
                 label = label[:max(1, width - 1)] + "…"
             when = time.strftime("%Y-%m-%d %H:%M", time.localtime(entry["mtime"])) if entry.get("mtime") else ""
@@ -976,12 +1072,26 @@ class Pane(Vertical):
             self.go_up()
         elif name is not None:
             entry = self.current_entry()
-            if entry and entry["dir"]:
+            if entry and entry["dir"] and self.archive:
+                inner = posixpath.join(self.inner, name) if self.inner else name
+                self.load(self.archive + "/" + inner, archive=self.archive, inner=inner)
+            elif entry and entry["dir"]:
                 self.load(join(self.path, name))
+            elif entry and not self.archive and not is_remote(self.path) and is_archive_name(name):
+                archive = join(self.path, name)
+                self.load(archive, archive=archive, inner="")
             elif entry:
                 self.app_.action_view()
 
     def go_up(self) -> None:
+        if self.archive:
+            if self.inner:
+                head, name = posixpath.split(self.inner)
+                self.load(self.archive + ("/" + head if head else ""), focus_name=name, archive=self.archive, inner=head)
+            else:
+                archive = self.archive
+                self.load(os.path.dirname(archive), focus_name=os.path.basename(archive))
+            return
         up = parent(self.path)
         if up != self.path:
             if is_remote(self.path):
@@ -1114,14 +1224,14 @@ class FKey(Static):
 # MARK: - Aplikácia --------------------------------------------------------------------------------
 
 THEMES = {
-    "modern": {"theme": "rscc-modern", "dir": "bold #61afef", "selected": "bold #e5c07b",
+    "modern": {"cmp_only": "bold #98c379", "cmp_newer": "bold #98c379", "cmp_older": "#d19a66", "theme": "rscc-modern", "dir": "bold #61afef", "selected": "bold #e5c07b",
                "key_number": "#7f848e", "key_label": "#c8ccd4 on #343a46", "key_hover": "#ffffff on #44506a"},
-    "classic": {"theme": "rscc-classic", "dir": "bold white", "selected": "bold yellow",
+    "classic": {"cmp_only": "bold #55ff55", "cmp_newer": "bold #55ff55", "cmp_older": "#ff55ff", "theme": "rscc-classic", "dir": "bold white", "selected": "bold yellow",
                 "key_number": "#ffffff on #000000", "key_label": "#000000 on #00aaaa", "key_hover": "#000000 on #55ffff"},
     # Ako „Zelený terminál“ a „Jantárový terminál“ v okne appky (Theme.swift).
-    "green": {"theme": "rscc-green", "dir": "bold #aaffbb", "selected": "bold #ffff55",
+    "green": {"cmp_only": "bold #ffffff", "cmp_newer": "bold #ffffff", "cmp_older": "#22aa44", "theme": "rscc-green", "dir": "bold #aaffbb", "selected": "bold #ffff55",
               "key_number": "#22aa44", "key_label": "#000000 on #22aa44", "key_hover": "#000000 on #33ff66"},
-    "amber": {"theme": "rscc-amber", "dir": "bold #ffd060", "selected": "bold #ffffff",
+    "amber": {"cmp_only": "bold #ffffff", "cmp_newer": "bold #ffffff", "cmp_older": "#b37b00", "theme": "rscc-amber", "dir": "bold #ffd060", "selected": "bold #ffffff",
               "key_number": "#b37b00", "key_label": "#1a1000 on #b37b00", "key_hover": "#1a1000 on #ffb000"},
 }
 
@@ -1169,6 +1279,8 @@ class Commander(App):
         Binding("ctrl+f", "filter", show=False),
         Binding("ctrl+t", "transfers", show=False),
         Binding("ctrl+space,ctrl+@", "dir_size", show=False),
+        Binding("ctrl+d", "select_differences", show=False),
+        Binding("ctrl+o", "shell", show=False),
     ]
 
     def __init__(self, left: str, right: str):
@@ -1417,7 +1529,10 @@ class Commander(App):
         running = sum(1 for j in self.jobs if j.active)
         options = [("transfers", T("Prenosy…") + (f"  ({running})" if running else "")),
                    ("mirror", T("Zrkadliť do druhého panela…")), ("verify", T("Overiť voči druhému panelu")),
-                   ("compare", T("Porovnať panely")), ("dir_size", T("Veľkosť priečinkov")),
+                   ("compare", T("Porovnať panely")), ("select_differences", T("Označiť rozdiely (Ctrl+D)")),
+                   ("saved_jobs", T("Uložené úlohy…")), ("unpack", T("Rozbaliť do druhého panela")),
+                   ("pack", T("Zbaliť do ZIP…")), ("shell", T("Príkazový riadok tu (Ctrl+O)")),
+                   ("dir_size", T("Veľkosť priečinkov")),
                    ("checksums", T("Kontrolné súčty…")), ("sort_menu", T("Triediť…")), ("filter", T("Filter…")),
                    ("same", T("Rovnaký priečinok v druhom paneli")),
                    ("swap", T("Vymeniť panely")), ("goto", T("Ísť na cestu…")),
@@ -1447,11 +1562,30 @@ class Commander(App):
 
     # --- súbory ---
     def action_view(self) -> None:
-        entry = self.active.current_entry()
+        pane = self.active
+        entry = pane.current_entry()
         if not entry or entry["dir"]:
             return
-        path = join(self.active.path, entry["name"])
+        if pane.archive:
+            inner = posixpath.join(pane.inner, entry["name"]) if pane.inner else entry["name"]
+            self._view_archived(pane.archive + "/" + inner, entry["name"])
+            return
+        path = join(pane.path, entry["name"])
         self._view(path)
+
+    @work(thread=True)
+    def _view_archived(self, inner_path: str, name: str) -> None:
+        try:
+            paths, cleanup = extract_archive([inner_path], self.env)
+            with open(paths[0], "rb") as handle:
+                data = handle.read(Viewer.LIMIT + 1)
+        except OSError as problem:
+            self.call_from_thread(self.notify, core.safe(str(problem)), severity="error", markup=False)
+            return
+        finally:
+            if "cleanup" in locals() and cleanup:
+                shutil.rmtree(cleanup, ignore_errors=True)
+        self.call_from_thread(self.push_screen, Viewer(display_path(inner_path), data[:Viewer.LIMIT], len(data) > Viewer.LIMIT))
 
     @work(thread=True)
     def _view(self, path: str) -> None:
@@ -1475,7 +1609,17 @@ class Commander(App):
             return
         self.call_from_thread(self.push_screen, Viewer(display_path(path), data[:limit], len(data) > limit))
 
+    def read_only(self, *panes: Pane) -> bool:
+        """Archív je len na čítanie: do neho sa nič nezapíše, z neho sa dá len kopírovať von."""
+        if any(pane.archive for pane in panes):
+            self.notify(T("Archív je len na čítanie – položky z neho skopírujete von cez F5."), severity="warning",
+                        markup=False)
+            return True
+        return False
+
     def action_edit(self) -> None:
+        if self.read_only(self.active):
+            return
         entry = self.active.current_entry()
         if not entry or entry["dir"]:
             return
@@ -1493,6 +1637,8 @@ class Commander(App):
 
     def action_mkdir(self) -> None:
         pane = self.active
+        if self.read_only(pane):
+            return
 
         def create(name) -> None:
             if not name:
@@ -1505,6 +1651,8 @@ class Commander(App):
 
     def action_rename(self) -> None:
         pane = self.active
+        if self.read_only(pane):
+            return
         entry = pane.current_entry()
         if not entry:
             return
@@ -1520,6 +1668,8 @@ class Commander(App):
 
     def action_delete(self) -> None:
         pane = self.active
+        if self.read_only(pane):
+            return
         items = pane.chosen()
         if not items:
             return
@@ -1582,6 +1732,8 @@ class Commander(App):
 
     def _ask_transfer(self, mode: str) -> None:
         source = self.active
+        if self.read_only(self.other) or (mode == "move" and self.read_only(source)):
+            return
         items = source.chosen()
         if not items:
             self.notify(T("Nič nie je vybraté."), severity="warning", markup=False)
@@ -1598,6 +1750,9 @@ class Commander(App):
             except core.UsageError as problem:
                 self.notify(str(problem), severity="error", markup=False)
                 return
+            if source.archive:
+                inner_paths = [source.archive + "/" + (posixpath.join(source.inner, e["name"]) if source.inner else e["name"])
+                               for e in items]
             sources = [join(source.path, e["name"]) for e in items]
             source.selected.clear()
             source.populate(keep=True)
@@ -1607,12 +1762,30 @@ class Commander(App):
                 extra += ["--bw", f"{answer['bw']:g}"]
             if answer["exclude"]:
                 extra += ["--excludes", "\n".join(answer["exclude"])]
-            self.run_transfer(mode, sources, destination, extra=extra,
-                              title=f"{title}: {what} → {display_path(destination)}"
-                              + (" · " + T("nanečisto") if answer["dry"] else ""))
+            job_title = f"{title}: {what} → {display_path(destination)}" + (" · " + T("nanečisto") if answer["dry"] else "")
+            if source.archive:
+                self._copy_from_archive(inner_paths, destination, extra, job_title)
+            else:
+                self.run_transfer(mode, sources, destination, extra=extra, title=job_title)
         self.push_screen(TransferDialog(title, label, self.other.path, title), go)
 
+    @work(thread=True)
+    def _copy_from_archive(self, inner_paths: list[str], destination: str, extra: list[str], title: str) -> None:
+        """Z archívu: jadro položky rozbalí do dočasného priečinka, odtiaľ idú bežným prenosom (s overením)."""
+        self.call_from_thread(self.status, T("Rozbaľuje sa…"))
+        try:
+            paths, cleanup = extract_archive(inner_paths, self.env)
+        except OSError as problem:
+            self.call_from_thread(self.notify, core.safe(str(problem)), severity="error", markup=False)
+            self.call_from_thread(self.status, "")
+            return
+        self.call_from_thread(self.status, "")
+        self.call_from_thread(self.run_transfer, "copy", paths, destination, False, extra, title,
+                              [cleanup] if cleanup else [])
+
     def action_mirror(self) -> None:
+        if self.read_only(self.active, self.other):
+            return
         source, target = self.active.path, self.other.path
         message = Text(T("Zrkadliť „%s“ do „%s“?") % (core.safe(display_path(source)), core.safe(display_path(target)))
                        + "\n\n" + T("Cieľ bude presnou kópiou zdroja: čo v cieli je a v zdroji nie, sa ZMAŽE."))
@@ -1624,11 +1797,21 @@ class Commander(App):
         self.push_screen(Confirm(T("Zrkadliť"), message, T("Zrkadliť"), danger=True), go)
 
     def action_verify(self) -> None:
+        if self.read_only(self.active, self.other):
+            return
         self.run_transfer("verify", [self.active.path], self.other.path, contents=True,
                           title=f"{T('Overiť')}: {display_path(self.active.path)} ↔ {display_path(self.other.path)}")
 
     def action_compare(self) -> None:
-        self._compare(self.active.path, self.other.path)
+        """Porovnanie priamo v paneloch: rozdiely sa vyfarbia (zelené = len tu alebo novšie tu, iná farba = novšie
+        v druhom paneli); Ctrl+D ich v aktívnom paneli označí a F5 ich prenesie."""
+        if self.read_only(self.active, self.other):
+            return
+        left, right = self.query_one("#left", Pane), self.query_one("#right", Pane)
+        if is_remote(left.path) and is_remote(right.path):
+            self.notify(T("Medzi dvoma servermi sa porovnávať nedá."), severity="warning", markup=False)
+            return
+        self._compare(left.path, right.path)
 
     @work(thread=True)
     def _compare(self, left: str, right: str) -> None:
@@ -1640,24 +1823,270 @@ class Commander(App):
             data = json.loads(done.stdout.strip().splitlines()[-1]) if done.stdout.strip() else {}
         except ValueError:
             data = {}
-        lines = []
-        for key, value in data.items():
-            if isinstance(value, list):
-                lines.append(f"{key}: {len(value)}")
-                lines += ["  " + (v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)) for v in value[:500]]
-        text = "\n".join(lines) or (data.get("error") or done.stderr.strip() or T("Žiadne rozdiely."))
+        self.call_from_thread(self._compared, left, right, data, done.stderr.strip())
+
+    def _compared(self, left: str, right: str, data: dict, error: str) -> None:
+        self.status("")
+        lp, rp = self.query_one("#left", Pane), self.query_one("#right", Pane)
+        if "items" not in data:
+            self.notify(core.safe(data.get("error") or error or T("Porovnanie zlyhalo.")), severity="error", markup=False)
+            return
+        if lp.path != left or rp.path != right:
+            return
+        lp.marks, rp.marks = {}, {}
+        ranks = {"only": 2, "newer": 1, "older": 0}
+
+        def mark(pane: Pane, name: str, kind: str) -> None:
+            if ranks[kind] > ranks.get(pane.marks.get(name, ""), -1):
+                pane.marks[name] = kind
+        for item in data["items"]:
+            path = str(item.get("path", ""))
+            name = path.split("/", 1)[0]
+            nested = "/" in path
+            kind = item.get("kind")
+            if kind == "onlyLeft":
+                mark(lp, name, "newer" if nested else "only")
+            elif kind == "onlyRight":
+                mark(rp, name, "newer" if nested else "only")
+            elif kind == "newerLeft":
+                mark(lp, name, "newer")
+                mark(rp, name, "older")
+            elif kind == "newerRight":
+                mark(rp, name, "newer")
+                mark(lp, name, "older")
+            else:   # rovnaký čas, iný obsah – obe strany
+                mark(lp, name, "newer")
+                mark(rp, name, "newer")
+        lp.populate(keep=True)
+        rp.populate(keep=True)
+        if not data["items"]:
+            self.notify(T("Žiadne rozdiely."), markup=False)
+        else:
+            self.notify(T("Rozdielov: %d vľavo, %d vpravo · Ctrl+D označí rozdiely v aktívnom paneli, F5 ich prenesie.")
+                        % (sum(1 for k in lp.marks.values() if k != "older"), sum(1 for k in rp.marks.values() if k != "older")),
+                        markup=False, timeout=10)
+
+    def action_select_differences(self) -> None:
+        pane = self.active
+        if not pane.marks:
+            self.notify(T("Najprv porovnajte panely (F9 → Porovnať panely)."), severity="warning", markup=False)
+            return
+        pane.selected = {name for name, kind in pane.marks.items() if kind in ("only", "newer")}
+        pane.populate(keep=True)
+
+    # --- shell a uložené úlohy ---
+    def action_shell(self) -> None:
+        """Ctrl+O: panely sa skryjú a v aktuálnom priečinku sa otvorí shell (na serveri cez ssh); exit sa vráti."""
+        pane = self.active
+        if pane.archive:
+            folder = os.path.dirname(pane.archive)
+        else:
+            folder = pane.path
+        if is_remote(folder):
+            host, inner = split_remote(folder)
+            command = [ssh_tool(), "-t", *ssh_options(host), "--", host,
+                       ("cd -- " + remote_arg(inner) + " && " if inner else "") + 'exec "${SHELL:-/bin/sh}" -l']
+            cwd = None
+        else:
+            shell = os.environ.get("COMSPEC", "cmd.exe") if core.ON_WINDOWS else os.environ.get("SHELL") or "/bin/sh"
+            command, cwd = [shell], folder
+        with self.suspend():
+            print(T("Príkazový riadok v %s – späť do panelov: exit") % core.safe(display_path(folder)), flush=True)
+            try:
+                subprocess.call(command, cwd=cwd)
+            except OSError as problem:
+                print(core.safe(str(problem)))
+        self.action_refresh()
+
+    @staticmethod
+    def saved_jobs() -> list[dict]:
+        """Uložené úlohy z okna appky: na macOS JSON so štruktúrou JobOptions, inde zoznam {name, mode, sources,
+        destination, contents, flags}. Vráti [{name, mode, sources, destination, flags}] s prepínačmi jadra."""
+        result = []
+        raw = core.Settings.value("savedJobs")
+        try:
+            items = json.loads(raw) if isinstance(raw, (str, bytes)) else []
+        except ValueError:
+            items = []
+        allowed = {"--contents", "--no-verify", "--compress", "--checksum-compare", "--skip-existing", "--update-only",
+                   "--xattrs", "--no-partial", "--no-archive", "--keep-ds-store", "--via-ssh"}
+        for item in items if isinstance(items, list) else []:
+            if not isinstance(item, dict):
+                continue
+            options = item.get("options") if isinstance(item.get("options"), dict) else item
+            mode, sources, destination = options.get("mode"), options.get("sources"), options.get("destination")
+            if mode not in ("copy", "move", "mirror", "verify") or not isinstance(sources, list) or not isinstance(destination, str):
+                continue
+            flags: list[str] = []
+            if "options" in item:   # macOS
+                if options.get("contentsOnly"):
+                    flags.append("--contents")
+                if options.get("verifyAfter") is False:
+                    flags.append("--no-verify")
+                for key, flag in (("compress", "--compress"), ("checksumCompare", "--checksum-compare"),
+                                  ("ignoreExisting", "--skip-existing"), ("updateOnly", "--update-only"), ("xattrs", "--xattrs")):
+                    if options.get(key):
+                        flags.append(flag)
+                if options.get("excludeDSStore") is False:
+                    flags.append("--keep-ds-store")
+                if isinstance(options.get("bwlimitMB"), (int, float)) and options["bwlimitMB"] > 0:
+                    flags += ["--bw", f"{options['bwlimitMB']:g}"]
+                if isinstance(options.get("excludes"), str) and options["excludes"].strip():
+                    flags += ["--excludes", options["excludes"]]
+            else:                   # okno Qt (Linux, Windows)
+                if item.get("contents"):
+                    flags.append("--contents")
+                raw_flags = [f for f in item.get("flags") or [] if isinstance(f, str)]
+                index = 0
+                while index < len(raw_flags):
+                    flag = raw_flags[index]
+                    if flag in ("--bw", "--excludes") and index + 1 < len(raw_flags):
+                        flags += [flag, raw_flags[index + 1]]
+                        index += 2
+                        continue
+                    if flag in allowed:
+                        flags.append(flag)
+                    index += 1
+            result.append({"name": str(item.get("name") or f"{mode}: {destination}"), "mode": mode,
+                           "sources": [s for s in sources if isinstance(s, str)], "destination": destination, "flags": flags})
+        return result
+
+    def action_saved_jobs(self) -> None:
+        jobs = self.saved_jobs()
+        options = [(str(i), Text.assemble(core.safe(job["name"]),
+                                          ("  " + core.safe(f"{job['mode']}: {', '.join(job['sources'][:2])} → {job['destination']}"), "dim")))
+                   for i, job in enumerate(jobs)]
+
+        def picked(key) -> None:
+            if key is None:
+                return
+            job = jobs[int(key)]
+            missing = next((s for s in job["sources"] if not is_remote(s) and not os.path.lexists(s)), None)
+            if missing:
+                self.notify(T("Zdroj úlohy sa nenašiel: %s") % core.safe(missing), severity="error", markup=False)
+                return
+            contents = "--contents" in job["flags"]
+            extra = [f for f in job["flags"] if f != "--contents"]
+            message = Text(core.safe(f"{job['mode']}: {', '.join(job['sources'])} → {job['destination']}"))
+            if job["mode"] == "mirror":
+                message.append("\n\n" + T("Cieľ bude presnou kópiou zdroja: čo v cieli je a v zdroji nie, sa ZMAŽE."))
+            self.push_screen(Confirm(T("Spustiť úlohu „%s“?") % core.safe(job["name"]), message, T("Spustiť"),
+                                     danger=job["mode"] in ("mirror", "move")),
+                             lambda yes: yes and self.run_transfer(job["mode"], job["sources"], job["destination"],
+                                                                   contents, extra, "⏵ " + job["name"]))
+        self.push_screen(Choose(T("Uložené úlohy"), options, T("Žiadne uložené úlohy – uložíte ich v okne appky (Úlohy → Uložiť ako úlohu).")),
+                         picked)
+
+    # --- archívy: rozbaliť a zbaliť ---
+    def action_unpack(self) -> None:
+        pane, target = self.active, self.other
+        if self.read_only(target):
+            return
+        if pane.archive:
+            names = [e["name"] for e in pane.chosen()]
+            paths = [pane.archive + "/" + (posixpath.join(pane.inner, n) if pane.inner else n) for n in names]
+            self._unpack(paths, target.path, os.path.basename(pane.archive), None)
+            return
+        entry = pane.current_entry()
+        if not entry or entry["dir"] or is_remote(pane.path) or not is_archive_name(entry["name"]):
+            self.notify(T("Postavte kurzor na archív (zip, tar, 7z …) alebo otvorte archív a označte v ňom položky."),
+                        severity="warning", markup=False)
+            return
+        archive = join(pane.path, entry["name"])
+        stem = entry["name"]
+        for suffix in sorted(ARCHIVE_SUFFIXES, key=len, reverse=True):
+            if stem.lower().endswith(suffix):
+                stem = stem[:-len(suffix)] or stem
+                break
+        self._unpack(None, join(target.path, stem), entry["name"], archive)
+
+    @work(thread=True)
+    def _unpack(self, paths: list[str] | None, destination: str, label: str, archive: str | None) -> None:
+        self.call_from_thread(self.status, T("Rozbaľuje sa…"))
+        try:
+            if paths is None:
+                paths = [archive + "/" + e["name"] for e in list_archive(archive, "", self.env)]
+            extracted, cleanup = extract_archive(paths, self.env)
+        except OSError as problem:
+            self.call_from_thread(self.notify, core.safe(str(problem)), severity="error", markup=False)
+            self.call_from_thread(self.status, "")
+            return
         self.call_from_thread(self.status, "")
-        self.call_from_thread(self.push_screen, Viewer(T("Porovnanie") + f": {display_path(left)} ↔ {display_path(right)}",
-                                                       text.encode("utf-8"), False))
+        self.call_from_thread(self.run_transfer, "copy", extracted, destination, False, [],
+                              f"{T('Rozbaliť')}: {label} → {display_path(destination)}", [cleanup] if cleanup else [])
+
+    def action_pack(self) -> None:
+        pane, target = self.active, self.other
+        if self.read_only(pane, target):
+            return
+        if is_remote(pane.path) or is_remote(target.path):
+            self.notify(T("Zbaliť sa dajú súbory na tomto počítači do priečinka na tomto počítači."), severity="warning",
+                        markup=False)
+            return
+        items = pane.chosen()
+        if not items:
+            self.notify(T("Nič nie je vybraté."), severity="warning", markup=False)
+            return
+        default = (items[0]["name"] if len(items) == 1 else os.path.basename(pane.path.rstrip("\\/")) or "archiv") + ".zip"
+
+        def go(name) -> None:
+            if not name:
+                return
+            name = name.strip()
+            if not name.lower().endswith(".zip"):
+                name += ".zip"
+            if "/" in name or "\\" in name:
+                self.notify(T("Názov nesmie obsahovať lomku."), severity="error", markup=False)
+                return
+            self._pack([join(pane.path, e["name"]) for e in items], join(target.path, name))
+        self.push_screen(Ask(T("Zbaliť do ZIP"), T("Názov archívu v druhom paneli:"), default, T("Zbaliť")), go)
+
+    @work(thread=True)
+    def _pack(self, paths: list[str], archive: str) -> None:
+        import zipfile
+        self.call_from_thread(self.status, T("Balí sa…"))
+        error = ""
+        if os.path.lexists(archive):
+            error = T("Archív %s už existuje.") % archive
+        else:
+            try:
+                with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as bundle:
+                    for path in paths:
+                        base = os.path.dirname(path.rstrip("\\/"))
+                        if os.path.isdir(path) and not os.path.islink(path):
+                            for folder, dirs, files in os.walk(path):
+                                dirs[:] = [d for d in dirs if not os.path.islink(os.path.join(folder, d))]
+                                relative = os.path.relpath(folder, base)
+                                if not files and not dirs:
+                                    bundle.writestr(relative.replace(os.sep, "/") + "/", "")
+                                for file in files:
+                                    full = os.path.join(folder, file)
+                                    if not os.path.islink(full):
+                                        bundle.write(full, os.path.relpath(full, base))
+                        elif not os.path.islink(path):
+                            bundle.write(path, os.path.basename(path))
+            except OSError as problem:
+                error = str(problem)
+                try:
+                    os.remove(archive)
+                except OSError:
+                    pass
+        self.call_from_thread(self.status, "")
+        if error:
+            self.call_from_thread(self.notify, core.safe(error), severity="error", markup=False)
+        else:
+            self.call_from_thread(self.notify, T("Zbalené: %s") % core.safe(display_path(archive)), markup=False)
+        self.call_from_thread(self.action_refresh)
 
     def run_transfer(self, mode: str, sources: list[str], destination: str, contents: bool = False,
-                     extra: list[str] | None = None, title: str = "") -> None:
+                     extra: list[str] | None = None, title: str = "", cleanup: list[str] | None = None) -> None:
         """Prenos do fronty; ďalší sa spustí, keď predošlý skončí."""
         arguments = ["--headless", mode, destination, *sources]
         if contents:
             arguments.append("--contents")
         arguments += extra or []
         job = Job(mode, sources, destination, arguments, title or f"{mode}: {display_path(destination)}")
+        job.cleanup = cleanup or []
         self.jobs.append(job)
         if any(j.state == "running" for j in self.jobs):
             self.notify(T("Prenos je vo fronte – spustí sa po tom, ktorý práve beží (Ctrl+T)."), markup=False)
@@ -1732,6 +2161,9 @@ class Commander(App):
         self.show_progress()
 
     def _transfer_done(self, job: Job, result: dict) -> None:
+        for folder in job.cleanup:
+            if Path(folder).name.startswith("rsc-archive-"):
+                shutil.rmtree(folder, ignore_errors=True)
         cancelled = job.state == "cancelled"
         job.result = result
         job.process = None
@@ -1792,6 +2224,8 @@ class Commander(App):
     # --- veľkosť priečinkov a kontrolné súčty ---
     def action_dir_size(self) -> None:
         pane = self.active
+        if pane.archive:
+            return
         if pane.selected:
             names = [e["name"] for e in pane.entries if e["name"] in pane.selected and e["dir"]]
         elif pane.current_name() == "..":
@@ -1850,6 +2284,8 @@ class Commander(App):
 
     def action_checksums(self) -> None:
         pane = self.active
+        if self.read_only(pane):
+            return
         files = [e for e in pane.chosen() if not e["dir"]]
         if not files:
             self.notify(T("Vyberte súbory (priečinky sa nepočítajú)."), severity="warning", markup=False)
