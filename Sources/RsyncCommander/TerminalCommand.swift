@@ -40,7 +40,9 @@ enum TerminalCommand {
         let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
         let process = Process()
         process.executableURL = URL(fileURLWithPath: shell)
-        process.arguments = ["-l", "-i", "-c", "printf %s \"$PATH\""]
+        // Značky okolo PATH: interaktívny shell môže vypísať aj svoje veci (napr. riadiace znaky integrácie
+        // iTermu priamo pred výstupom), tie sa nesmú prilepiť k prvej položke.
+        process.arguments = ["-l", "-i", "-c", "printf '\\n<rscc-path>%s</rscc-path>\\n' \"$PATH\""]
         let output = Pipe()
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
@@ -50,7 +52,10 @@ enum TerminalCommand {
         let deadline = Date().addingTimeInterval(5)
         while process.isRunning && Date() < deadline { usleep(50_000) }
         if process.isRunning { process.terminate(); return false }
-        let path = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        guard let start = text.range(of: "<rscc-path>"),
+              let end = text.range(of: "</rscc-path>", range: start.upperBound..<text.endIndex) else { return false }
+        let path = text[start.upperBound..<end.lowerBound]
         return path.split(separator: ":").contains { $0 == binFolder.path || $0 == binFolder.path + "/" }
     }
 
