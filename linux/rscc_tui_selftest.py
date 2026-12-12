@@ -62,8 +62,10 @@ async def main() -> int:
     (left / "notes.txt").write_text("hello\n", encoding="utf-8")
     (left / "[bold red]x[link=x]y").write_text("markup\n", encoding="utf-8")
     try:
+        # Nastavenia rozhrania len v testovacom súbore – už pri vytvorení appky (nie skutočné používateľa).
+        rscc_tui.Commander.settings_file = staticmethod(lambda: work / "rscc-tui.json")
         app = rscc_tui.Commander(str(left), str(right))
-        app.settings_file = lambda: work / "rscc-tui.json"  # type: ignore[method-assign]
+        rscc.panes_preference = lambda: None   # nie skutočná predvoľba používateľa (na macOS mimo XDG)
         async with app.run_test(size=(120, 36)) as pilot:
             lp, rp = app.query_one("#left", rscc_tui.Pane), app.query_one("#right", rscc_tui.Pane)
             await wait_for(pilot, lambda: not lp.loading and not rp.loading)
@@ -416,7 +418,9 @@ async def main() -> int:
             check(bad.poll() == 1 and not isinstance(app.screen, rscc_tui.Ask), "askpass so zlým tokenom nič nedostane")
 
             await pilot.press("f10")
-        check(json.loads((work / "rscc-tui.json").read_text())["theme"] == "classic", "nastavenia sa uložia")
+        saved = json.loads((work / "rscc-tui.json").read_text())
+        check(saved["theme"] == "classic", "nastavenia sa uložia")
+        check("default" not in saved, "panely nevymyslia predvoľbu „samotné rscc otvorí panely“ (otázka ostane)")
     finally:
         shutil.rmtree(work, ignore_errors=True)
     print()

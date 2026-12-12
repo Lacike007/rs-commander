@@ -1723,7 +1723,12 @@ class Commander(App):
     def save_settings(self) -> None:
         left, right = self.query_one("#left", Pane), self.query_one("#right", Pane)
         data = {"theme": self.theme_key, "hidden": self.show_hidden, "left": left.path, "right": right.path,
-                "default": core.panes_by_default(), "sort": [self.active.sort_key, self.active.sort_reverse]}
+                "sort": [self.active.sort_key, self.active.sort_reverse]}
+        # Predvoľbu „samotné rscc otvorí panely“ rozhranie nevymýšľa: kým sa používateľ nerozhodol (otázka pri
+        # prvom samotnom rscc), kľúč v súbore nie je.
+        preference = core.panes_preference()
+        if preference is not None:
+            data["default"] = preference
         try:
             self.settings_file().parent.mkdir(parents=True, exist_ok=True)
             self.settings_file().write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
