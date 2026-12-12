@@ -153,8 +153,7 @@ final class SavedJobsEditor: NSObject, NSTableViewDataSource, NSTableViewDelegat
         let alert = NSAlert()
         alert.messageText = L("Premenovať úlohu")
         alert.informativeText = SavedJobs.summary(job.options)
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
-        field.stringValue = job.name
+        let field = NSTextField.singleLine(job.name, width: 420)
         alert.accessoryView = field
         alert.addButton(withTitle: L("Premenovať"))
         alert.addButton(withTitle: L("Zrušiť"))

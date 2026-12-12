@@ -3,6 +3,9 @@ import AppKit
 #else
 import Foundation
 #endif
+#if os(Windows)
+import WinSDK
+#endif
 
 enum JobMode: String, CaseIterable, Codable, Identifiable {
     case copy, move, mirror, verify
@@ -39,7 +42,15 @@ enum JobMode: String, CaseIterable, Codable, Identifiable {
 enum PasswordPolicy {
     static var file: String {
         #if os(Windows)
-        return (ProcessInfo.processInfo.environment["ProgramData"] ?? "C:\\ProgramData") + "\\Rsync Commander\\policy.conf"
+        // ProgramData od Windowsu, nie z premennej prostredia (tú si používateľ nastaví sám a obišiel by zákaz).
+        var raw: PWSTR?
+        var programData = "C:\\ProgramData"
+        var folder = FOLDERID_ProgramData
+        if SHGetKnownFolderPath(&folder, 0, nil, &raw) == S_OK, let raw {
+            programData = String(decodingCString: raw, as: UTF16.self)
+            CoTaskMemFree(raw)
+        }
+        return programData + "\\Rsync Commander\\policy.conf"
         #else
         return "/etc/rsync-commander/policy.conf"
         #endif

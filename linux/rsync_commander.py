@@ -2979,8 +2979,28 @@ class WindowsCredentials:
 PASSWORD_OFF = ("off", "no", "false", "0", "never")
 
 
+def windows_program_data() -> Path:
+    """%ProgramData% priamo od Windowsu (SHGetKnownFolderPath), nie z premennej prostredia – tú si môže bežný
+    používateľ nastaviť sám a obísť tak zákaz správcu alebo podstrčiť cestu do príkazu so správcovskými právami."""
+    try:
+        import ctypes
+        import uuid as _uuid
+        from ctypes import wintypes
+        folder_id = (ctypes.c_byte * 16).from_buffer_copy(_uuid.UUID("62AB5D82-FDC1-4DC3-A9DD-070D1D495D97").bytes_le)
+        path = ctypes.c_wchar_p()
+        shell32 = ctypes.WinDLL("shell32")
+        shell32.SHGetKnownFolderPath.argtypes = [ctypes.c_void_p, wintypes.DWORD, wintypes.HANDLE, ctypes.POINTER(ctypes.c_wchar_p)]
+        if shell32.SHGetKnownFolderPath(ctypes.byref(folder_id), 0, None, ctypes.byref(path)) == 0 and path.value:
+            result = Path(path.value)
+            ctypes.windll.ole32.CoTaskMemFree(path)
+            return result
+    except (OSError, AttributeError, ValueError):
+        pass
+    return Path(r"C:\ProgramData")
+
+
 def policy_path() -> Path:
-    return (Path(os.environ.get("ProgramData") or r"C:\ProgramData") / "Rsync Commander" / "policy.conf") if ON_WINDOWS \
+    return (windows_program_data() / "Rsync Commander" / "policy.conf") if ON_WINDOWS \
         else Path("/etc/rsync-commander/policy.conf")
 
 
@@ -3015,7 +3035,7 @@ def set_machine_passwords(allowed: bool) -> str | None:
     Vráti None pri úspechu, inak text chyby ("" = používateľ zrušil)."""
     value = "on" if allowed else "off"
     if ON_WINDOWS:
-        folder = str(policy_path().parent)
+        folder = str(policy_path().parent).replace("'", "''")   # PowerShell: apostrof v reťazci sa zdvojí
         # Do ProgramData môžu bežne zapisovať všetci: priečinok dostane práva len pre správcov a SYSTEM (čítať môžu
         # všetci). SID namiesto mien skupín – fungujú v každom jazyku Windowsu.
         script = (f"$d='{folder}'; New-Item -ItemType Directory -Force $d | Out-Null; "

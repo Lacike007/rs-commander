@@ -586,10 +586,30 @@ class Servers:
 
 # MARK: - Heslá -----------------------------------------------------------------------------------
 
+def windows_program_data() -> Path:
+    """%ProgramData% priamo od Windowsu (SHGetKnownFolderPath), nie z premennej prostredia – tú si môže bežný
+    používateľ nastaviť sám a obísť tak zákaz správcu alebo podstrčiť cestu do príkazu so správcovskými právami."""
+    try:
+        import ctypes
+        import uuid as _uuid
+        from ctypes import wintypes
+        folder_id = (ctypes.c_byte * 16).from_buffer_copy(_uuid.UUID("62AB5D82-FDC1-4DC3-A9DD-070D1D495D97").bytes_le)
+        path = ctypes.c_wchar_p()
+        shell32 = ctypes.WinDLL("shell32")
+        shell32.SHGetKnownFolderPath.argtypes = [ctypes.c_void_p, wintypes.DWORD, wintypes.HANDLE, ctypes.POINTER(ctypes.c_wchar_p)]
+        if shell32.SHGetKnownFolderPath(ctypes.byref(folder_id), 0, None, ctypes.byref(path)) == 0 and path.value:
+            result = Path(path.value)
+            ctypes.windll.ole32.CoTaskMemFree(path)
+            return result
+    except (OSError, AttributeError, ValueError):
+        pass
+    return Path(r"C:\ProgramData")
+
+
 def policy_file() -> Path:
     """Nastavenie správcu pre celý počítač (patrí rootovi / správcovi, bežný používateľ ho nezmení)."""
     if ON_WINDOWS:
-        return Path(os.environ.get("ProgramData") or r"C:\ProgramData") / "Rsync Commander" / "policy.conf"
+        return windows_program_data() / "Rsync Commander" / "policy.conf"
     return Path("/etc/rsync-commander/policy.conf")
 
 

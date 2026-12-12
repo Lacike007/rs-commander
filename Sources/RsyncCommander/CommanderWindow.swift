@@ -12,6 +12,19 @@ enum WindowCommand: Int {
     case connect, preview, checksums, askAI, aiAgent, diffFiles, duplicates, tftp, serialConsole, attributes, spaceUsage
 }
 
+extension NSTextField {
+    /// Jednoriadkové pole do dialógu: dlhý text sa nezalamuje, ale posúva (ako pri premenovaní vo Finderi).
+    static func singleLine(_ text: String, width: CGFloat) -> NSTextField {
+        let field = NSTextField(string: text)
+        field.frame = NSRect(x: 0, y: 0, width: width, height: 24)
+        field.usesSingleLineMode = true
+        field.lineBreakMode = .byClipping
+        field.cell?.wraps = false
+        field.cell?.isScrollable = true
+        return field
+    }
+}
+
 /// Dvojpanelové okno: aktívny panel je zdroj, druhý panel je cieľ.
 final class CommanderWindowController: NSObject, NSWindowDelegate {
     let window: NSWindow
@@ -1224,8 +1237,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         let alert = NSAlert()
         alert.messageText = L("Nový priečinok")
         alert.informativeText = L("Vytvorí sa v: \(pane.path)")
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
-        field.stringValue = L("Nový priečinok")
+        let field = NSTextField.singleLine(L("Nový priečinok"), width: 420)
         alert.accessoryView = field
         alert.addButton(withTitle: L("Vytvoriť"))
         alert.addButton(withTitle: L("Zrušiť"))
@@ -1278,12 +1290,17 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         let alert = NSAlert()
         alert.messageText = L("Premenovať „\(oldName)“")
         alert.informativeText = L("V priečinku: \(pane.path)")
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 340, height: 24))
-        field.stringValue = oldName
+        let field = NSTextField.singleLine(oldName, width: 420)
         alert.accessoryView = field
         alert.addButton(withTitle: L("Premenovať"))
         alert.addButton(withTitle: L("Zrušiť"))
         alert.window.initialFirstResponder = field
+        // Ako vo Finderi: označí sa meno bez prípony, aby sa dalo hneď písať.
+        DispatchQueue.main.async {
+            let stem = (oldName as NSString).deletingPathExtension
+            let length = (stem.isEmpty || oldName.hasPrefix(".") && !oldName.dropFirst().contains(".")) ? oldName.utf16.count : stem.utf16.count
+            field.currentEditor()?.selectedRange = NSRange(location: 0, length: length)
+        }
         alert.beginKeyedSheet(for: window) { [weak self] response in
             guard let self, response == .alertFirstButtonReturn else { return }
             let name = field.stringValue.trimmingCharacters(in: .whitespaces)
