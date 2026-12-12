@@ -1,4 +1,4 @@
-"""rscc – dvojpanelové rozhranie v termináli (Textual). Spúšťa ho `rscc` bez príkazu (rscc.py → run()).
+"""rscc – dvojpanelové rozhranie v termináli (Textual). Spúšťa ho `rscc ui [ĽAVÝ [PRAVÝ]]` (rscc.py → run()).
 
 Prenosy robí to isté jadro ako okno appky a príkazy rscc (`--headless … --json --control`), priečinky na serveri
 vypisuje jadro (`--list-json`), nový priečinok, premenovanie a mazanie na serveri idú cez ssh tak ako v okne.
@@ -84,6 +84,10 @@ EN = {
     "Skryté súbory: zobraziť / skryť": "Hidden files: show / hide",
     "Téma: moderná / klasická modrá": "Theme: modern / classic blue",
     "Obnoviť": "Refresh",
+    "Spúšťať panely samotným rscc": "Open the panes with plain rscc",
+    "Samotné rscc teraz otvorí dva panely.": "Plain rscc now opens the two panes.",
+    "Samotné rscc teraz vypíše prehľad príkazov (dva panely: rscc ui).":
+        "Plain rscc now prints the overview of commands (two panes: rscc ui).",
     "Zrušiť prenos": "Cancel the transfer",
     "Ísť na cestu…": "Go to path…",
     "Cesta (aj server:/cesta alebo +obľúbená):": "Path (also server:/path or +favorite):",
@@ -730,14 +734,31 @@ class Pane(Vertical):
 # MARK: - Spodná lišta s F-klávesami ---------------------------------------------------------------
 
 class FKey(Static):
+    """Jedno pole lišty ako v mc: číslo a za ním súvislé farebné pole cez celú šírku bunky."""
     DEFAULT_CSS = """
     FKey { width: 1fr; height: 1; }
-    FKey:hover { background: $primary-darken-1; }
     """
 
     def __init__(self, number: int, label: str, action: str):
-        super().__init__(Text.assemble((f"{number}", "bold"), (label, "reverse")))
-        self.action = action
+        super().__init__()
+        self.number, self.label, self.action = number, label, action
+        self.hovered = False
+
+    def render(self) -> Text:
+        colors = self.app.colors  # type: ignore[attr-defined]
+        number = str(self.number)
+        width = max(len(number) + 1, self.size.width)
+        label = (self.label + " " * width)[:width - len(number) - 1]
+        return Text.assemble((number, colors["key_number"]),
+                             (label, colors["key_hover"] if self.hovered else colors["key_label"]), (" ", ""))
+
+    def on_enter(self, _event: events.Enter) -> None:
+        self.hovered = True
+        self.refresh()
+
+    def on_leave(self, _event: events.Leave) -> None:
+        self.hovered = False
+        self.refresh()
 
     def on_click(self) -> None:
         self.app.call_later(self.app.run_action, self.action)
@@ -746,8 +767,10 @@ class FKey(Static):
 # MARK: - Aplikácia --------------------------------------------------------------------------------
 
 THEMES = {
-    "modern": {"theme": "rscc-modern", "dir": "bold #61afef", "selected": "bold #e5c07b"},
-    "classic": {"theme": "rscc-classic", "dir": "bold white", "selected": "bold yellow"},
+    "modern": {"theme": "rscc-modern", "dir": "bold #61afef", "selected": "bold #e5c07b",
+               "key_number": "#7f848e", "key_label": "#c8ccd4 on #343a46", "key_hover": "#ffffff on #44506a"},
+    "classic": {"theme": "rscc-classic", "dir": "bold white", "selected": "bold yellow",
+                "key_number": "#ffffff on #000000", "key_label": "#000000 on #00aaaa", "key_hover": "#000000 on #55ffff"},
 }
 
 
@@ -821,7 +844,8 @@ class Commander(App):
 
     def save_settings(self) -> None:
         left, right = self.query_one("#left", Pane), self.query_one("#right", Pane)
-        data = {"theme": self.theme_key, "hidden": self.show_hidden, "left": left.path, "right": right.path}
+        data = {"theme": self.theme_key, "hidden": self.show_hidden, "left": left.path, "right": right.path,
+                "default": core.panes_by_default()}
         try:
             self.settings_file().parent.mkdir(parents=True, exist_ok=True)
             self.settings_file().write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
@@ -931,6 +955,8 @@ class Commander(App):
         self.theme = self.colors["theme"]
         for pane in self.query(Pane):
             pane.populate(keep=True)
+        for key in self.query(FKey):
+            key.refresh()
 
     def action_help(self) -> None:
         self.push_screen(HelpScreen())
@@ -966,6 +992,7 @@ class Commander(App):
                    ("compare", T("Porovnať panely")), ("same", T("Rovnaký priečinok v druhom paneli")),
                    ("swap", T("Vymeniť panely")), ("goto", T("Ísť na cestu…")),
                    ("hidden", T("Skryté súbory: zobraziť / skryť")), ("theme", T("Téma: moderná / klasická modrá")),
+                   ("default", ("✓ " if core.panes_by_default() else "  ") + T("Spúšťať panely samotným rscc")),
                    ("refresh", T("Obnoviť"))]
         if self.transfer is not None:
             options.insert(0, ("cancel", T("Zrušiť prenos")))
@@ -975,6 +1002,15 @@ class Commander(App):
                 self.other.load(self.active.path)
             elif key == "cancel":
                 self.cancel_transfer()
+            elif key == "default":
+                enabled = not core.panes_by_default()
+                try:
+                    core.set_panes_by_default(enabled)
+                except OSError as problem:
+                    self.notify(core.safe(str(problem)), severity="error", markup=False)
+                    return
+                self.notify(T("Samotné rscc teraz otvorí dva panely.") if enabled
+                            else T("Samotné rscc teraz vypíše prehľad príkazov (dva panely: rscc ui)."), markup=False)
             elif key:
                 self.call_later(self.run_action, key)
         self.push_screen(Choose(T("Ponuka"), options), picked)

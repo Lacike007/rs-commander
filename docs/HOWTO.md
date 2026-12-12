@@ -825,6 +825,12 @@ app. Use it on a server without a desktop, in a script, or in a scheduled backup
   macOS does not ship: `brew install python`, or `xcode-select --install` (Command Line Tools).
 - **Windows:** the installer puts `rscc` on PATH; it works in PowerShell and in Windows Terminal.
 
+**Two panes like mc:** `rscc ui` (or `rscc ui ~/Documents +backup`). Tab switches the pane, F5 copies and F6
+moves to the other pane (verified with checksums), F7 new folder, F8 delete, F9 menu (mirror, verify, compare,
+theme), F10 quits, F1 lists all keys; Esc and a digit stand in for the F keys (Esc 5 = F5). Plain `rscc`
+prints the overview of commands; after `rscc ui --default` (or F9 → Open the panes with plain rscc) it opens
+the panes instead – only in a terminal, scripts and cron are not affected. `rscc ui --no-default` switches back.
+
 **Everyday commands** (`rscc --help`, `rscc copy --help`, `man rscc`):
 
 ```sh

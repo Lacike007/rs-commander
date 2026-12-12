@@ -2063,6 +2063,8 @@ enum Translations {
             "✓ The console is open (%@ bps).",
         "Terminálová verzia…":
             "Terminal Version…",
+        "Dva panely ako v mc (F5 kopírovať, F10 koniec):":
+            "Two panes like mc (F5 copy, F10 quit):",
         "Terminálová verzia (rscc)":
             "Terminal version (rscc)",
         "V Termináli môžete kopírovať, presúvať, zrkadliť a overovať aj bez okna – s tými istými obľúbenými a servermi, napríklad:":
@@ -3124,6 +3126,8 @@ enum Translations {
         "Zdroj a cieľ sa po prenose zhodujú (overené kontrolnými súčtami).": "La source et la destination sont identiques après le transfert (vérifié par sommes de contrôle).",
         "Terminálová verzia…":
             "Version Terminal…",
+        "Dva panely ako v mc (F5 kopírovať, F10 koniec):":
+            "Deux panneaux comme dans mc (F5 copier, F10 quitter) :",
         "Terminálová verzia (rscc)":
             "Version Terminal (rscc)",
         "V Termináli môžete kopírovať, presúvať, zrkadliť a overovať aj bez okna – s tými istými obľúbenými a servermi, napríklad:":
@@ -4185,6 +4189,8 @@ enum Translations {
         "Zdroj a cieľ sa po prenose zhodujú (overené kontrolnými súčtami).": "El origen y el destino coinciden tras la transferencia (verificado con sumas de comprobación).",
         "Terminálová verzia…":
             "Versión de Terminal…",
+        "Dva panely ako v mc (F5 kopírovať, F10 koniec):":
+            "Dos paneles como en mc (F5 copiar, F10 salir):",
         "Terminálová verzia (rscc)":
             "Versión de Terminal (rscc)",
         "V Termináli môžete kopírovať, presúvať, zrkadliť a overovať aj bez okna – s tými istými obľúbenými a servermi, napríklad:":
@@ -5246,6 +5252,8 @@ enum Translations {
         "Zdroj a cieľ sa po prenose zhodujú (overené kontrolnými súčtami).": "Zdroj a cíl se po přenosu shodují (ověřeno kontrolními součty).",
         "Terminálová verzia…":
             "Verze pro Terminál…",
+        "Dva panely ako v mc (F5 kopírovať, F10 koniec):":
+            "Dva panely jako v mc (F5 kopírovat, F10 konec):",
         "Terminálová verzia (rscc)":
             "Verze pro Terminál (rscc)",
         "V Termináli môžete kopírovať, presúvať, zrkadliť a overovať aj bez okna – s tými istými obľúbenými a servermi, napríklad:":
@@ -6307,6 +6315,8 @@ enum Translations {
         "Zdroj a cieľ sa po prenose zhodujú (overené kontrolnými súčtami).": "Źródło i cel są zgodne po przesłaniu (zweryfikowano sumami kontrolnymi).",
         "Terminálová verzia…":
             "Wersja terminalowa…",
+        "Dva panely ako v mc (F5 kopírovať, F10 koniec):":
+            "Dwa panele jak w mc (F5 kopiuj, F10 zakończ):",
         "Terminálová verzia (rscc)":
             "Wersja terminalowa (rscc)",
         "V Termináli môžete kopírovať, presúvať, zrkadliť a overovať aj bez okna – s tými istými obľúbenými a servermi, napríklad:":

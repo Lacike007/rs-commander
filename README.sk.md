@@ -42,7 +42,7 @@ zmena **dátumu a atribútov**, **AI** (otázky k súborom, AI agent v priečink
   Codex) v priečinku, alebo vlastný kľúč API a odpovede priamo v appke
 - **V termináli:** `rscc` (na Linuxových serveroch balík `rsync-commander-cli`) – kopírovanie, presun, zrkadlenie a
   overenie zo skriptu alebo z cronu, s tým istým jadrom, obľúbenými položkami a heslami ako okno, napr.
-  `rscc copy ~/Foto +zaloha`. Pozri [Terminál a skripty](docs/HOWTO.sk.md#terminál-a-skripty-rscc) a `man rscc`
+  `rscc copy ~/Foto +zaloha`; `rscc ui` otvorí dva panely ako v mc. Pozri [Terminál a skripty](docs/HOWTO.sk.md#terminál-a-skripty-rscc) a `man rscc`
 
 | | |
 |---|---|

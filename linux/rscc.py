@@ -139,6 +139,11 @@ EN = {
     "Dvojpanelové rozhranie potrebuje terminál. Príkazy bez rozhrania: rscc --help":
         "The two-pane interface needs a terminal. Commands without the interface: rscc --help",
     "Chyba: %s": "Error: %s",
+    "Použitie: rscc ui [ĽAVÝ [PRAVÝ]]": "Usage: rscc ui [LEFT [RIGHT]]",
+    "Dva panely: rscc ui · aby sa spúšťali samotným rscc: rscc ui --default":
+        "Two panes: rscc ui · to open them with plain rscc: rscc ui --default",
+    "Samotné rscc teraz otvorí dva panely.": "Plain rscc now opens the two panes.",
+    "Samotné rscc teraz vypíše prehľad príkazov.": "Plain rscc now prints the overview of commands.",
     "Textual je súčasťou balíkov Rsync Commandera; pri vlastnej inštalácii: python3 -m pip install textual":
         "Textual comes with the Rsync Commander packages; for your own setup: python3 -m pip install textual",
     "Heslo pre %s: ": "Password for %s: ",
@@ -1217,6 +1222,7 @@ Použitie:
   rscc ls [CESTA…]           výpis priečinka (aj server:/cesta)
   rscc sum SÚBOR…            kontrolné súčty (--sha256, --md5, --sha1, --sha512, --crc32, --check SÚBOR)
   rscc fav                   obľúbené položky z appky
+  rscc ui [ĽAVÝ [PRAVÝ]]     dva panely ako v mc (F5 kopírovať, F6 presunúť, F10 koniec)
 
 Cesty:
   /miestna/cesta  ~/Foto  C:\\Data      súbory na tomto počítači
@@ -1264,6 +1270,12 @@ Vypíše kontrolné súčty (predvolene SHA-256) vo formáte sha256sum, alebo ov
 súboru so súčtami (formát sha256sum aj BSD). Pri nezhode vráti kód 2.""",
         "fav": """rscc fav [--json]
 Obľúbené priečinky a servery z appky Rsync Commander. V príkazoch sa dajú použiť ako +meno.""",
+        "ui": """rscc ui [ĽAVÝ [PRAVÝ]]
+Dva panely ako v mc. Bez ciest sa otvoria priečinky z minula. Cesty: miestne, server:/cesta, +meno.
+Tab panel, Enter otvoriť, F5 kopírovať, F6 presunúť, F7 nový priečinok, F8 zmazať, F9 ponuka,
+F10 koniec, F1 všetky klávesy. Keď terminál F-klávesy neposiela: Esc a číslica (Esc 5 = F5).
+rscc ui --default     samotné rscc odteraz otvorí dva panely (v skriptoch a v crone nie)
+rscc ui --no-default  samotné rscc znova vypíše prehľad príkazov""",
     },
     "en": {
         "main": """rscc {version} – Rsync Commander in the terminal
@@ -1277,6 +1289,7 @@ Usage:
   rscc ls [PATH…]            list a folder (also server:/path)
   rscc sum FILE…             checksums (--sha256, --md5, --sha1, --sha512, --crc32, --check FILE)
   rscc fav                   favorites from the app
+  rscc ui [LEFT [RIGHT]]     two panes like mc (F5 copy, F6 move, F10 quit)
 
 Paths:
   /local/path  ~/Photos  C:\\Data         files on this computer
@@ -1324,6 +1337,12 @@ Prints checksums (SHA-256 by default) in sha256sum format, or verifies files aga
 checksum file (sha256sum or BSD format). Returns 2 when something does not match.""",
         "fav": """rscc fav [--json]
 Favorite folders and servers from the Rsync Commander app. Use them in commands as +name.""",
+        "ui": """rscc ui [LEFT [RIGHT]]
+Two panes like mc. Without paths the folders from last time open. Paths: local, server:/path, +name.
+Tab pane, Enter open, F5 copy, F6 move, F7 new folder, F8 delete, F9 menu, F10 quit, F1 all keys.
+When the terminal does not send F keys: Esc and a digit (Esc 5 = F5).
+rscc ui --default     plain rscc opens the two panes from now on (not in scripts or cron)
+rscc ui --no-default  plain rscc prints the overview of commands again""",
     },
 }
 
@@ -1339,8 +1358,31 @@ def help_text(topic: str = "main") -> str:
 
 # MARK: - Spustenie -------------------------------------------------------------------------------
 
-COMMANDS = {"copy": None, "move": None, "mirror": None, "verify": None,
+COMMANDS = {"ui": None, "copy": None, "move": None, "mirror": None, "verify": None,
             "ls": cmd_ls, "compare": cmd_compare, "sum": cmd_sum, "fav": cmd_fav}
+
+
+def tui_settings_file() -> Path:
+    return data_dir() / "rscc-tui.json"
+
+
+def panes_by_default() -> bool:
+    """Používateľ si zapol (rscc ui --default alebo F9 v paneloch), že samotné rscc otvorí dva panely."""
+    try:
+        return json.loads(tui_settings_file().read_text(encoding="utf-8")).get("default") is True
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def set_panes_by_default(enabled: bool) -> None:
+    try:
+        data = json.loads(tui_settings_file().read_text(encoding="utf-8"))
+        data = data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        data = {}
+    data["default"] = enabled
+    tui_settings_file().parent.mkdir(parents=True, exist_ok=True)
+    tui_settings_file().write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
 
 def use_vendored_textual() -> None:
@@ -1401,11 +1443,29 @@ def main(argv: list[str]) -> int:
         if not argv or argv[0] not in COMMANDS:
             if argv and argv[0].startswith("-"):
                 raise UsageError(T("Neznámy príkaz „%s“. Zoznam príkazov: rscc --help") % argv[0])
-            if argv and len(argv) <= 2 and all(not a.startswith("-") for a in argv):
-                return start_interface(argv)
             if argv:
                 raise UsageError(T("Neznámy príkaz „%s“. Zoznam príkazov: rscc --help") % argv[0])
-            return start_interface([])
+            # Samotné rscc: prehľad príkazov, alebo dva panely, ak si to používateľ zapol (len v termináli –
+            # skript či cron dostane vždy prehľad).
+            if panes_by_default() and sys.stdin.isatty() and sys.stdout.isatty():
+                return start_interface([])
+            print(help_text())
+            print()
+            print(T("Dva panely: rscc ui · aby sa spúšťali samotným rscc: rscc ui --default"))
+            return EXIT_OK
+        if argv[0] == "ui":
+            rest = argv[1:]
+            if rest[:1] in (["--help"], ["-h"]):
+                print(help_text("ui"))
+                return EXIT_OK
+            if rest in (["--default"], ["--no-default"]):
+                set_panes_by_default(rest[0] == "--default")
+                print(T("Samotné rscc teraz otvorí dva panely.") if rest[0] == "--default"
+                      else T("Samotné rscc teraz vypíše prehľad príkazov."))
+                return EXIT_OK
+            if len(rest) > 2 or any(a.startswith("-") for a in rest):
+                raise UsageError(T("Použitie: rscc ui [ĽAVÝ [PRAVÝ]]"))
+            return start_interface(rest)
         command, rest = argv[0], argv[1:]
         handler = COMMANDS[command]
         return run_transfer(command, rest) if handler is None else handler(rest)

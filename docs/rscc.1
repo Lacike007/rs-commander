@@ -47,6 +47,10 @@ rscc, rsync-commander-cli \- Rsync Commander in the terminal
 .B rscc fav
 .RB [ \-\-json ]
 .br
+.B rscc ui
+.RI [ LEFT
+.RI [ RIGHT ]]
+.br
 .B rscc
 .RB [ \-\-help " | " \-\-version ]
 .SH DESCRIPTION
@@ -57,7 +61,8 @@ is the same program under a longer name; on Linux it is also the name of the pac
 only the terminal version (no Qt, meant for servers).
 .PP
 The commands that need no interface (copy, move, mirror, verify, compare, ls, sum, fav) require only
-Python 3.9 or newer and the engine of the Rsync Commander application.
+Python 3.9 or newer and the engine of the Rsync Commander application. The two-pane interface
+(\fBrscc ui\fR) also uses the Textual library, which comes with the packages.
 Transfers are done by the same engine as in the application window, so
 copying, moving, mirroring and the checksum verification behave identically.
 Favorites, SSH ports and key files, and stored passwords are taken from the same places as in
@@ -106,6 +111,18 @@ verify files against a file of checksums (sha256sum and BSD formats). Exit statu
 .B fav
 List the favorite folders and servers of the application. They can be used in paths as
 .BR +name .
+.TP
+.B ui \fR[\fILEFT\fR [\fIRIGHT\fR]]
+Open the two-pane interface (like Midnight Commander). Without paths the folders from the last
+session open. Keys: Tab switches the pane, Enter opens a folder, Backspace goes up, Insert or Space
+selects, F2 favorites, F3 view, F4 edit (\fB$EDITOR\fR), F5 copy and F6 move to the other pane (with
+checksum verification), Shift+F6 rename, F7 new folder, F8 delete, F9 menu (mirror, verify, compare,
+theme, hidden files), F10 quit, F1 all keys. Terminals that do not send function keys: Esc followed by a
+digit (Esc 5 = F5). SSH passwords are asked in a dialog of the interface.
+.IP
+Plain \fBrscc\fR without a command prints the overview of commands. After \fBrscc ui \-\-default\fR (or
+F9 \(-> "Open the panes with plain rscc") it opens the two panes instead, but only in an interactive
+terminal; scripts and cron always get the overview. \fBrscc ui \-\-no\-default\fR switches back.
 .SH OPTIONS
 .SS copy, move, mirror, verify
 .TP
@@ -342,7 +359,8 @@ rscc sum \-\-check SHA256SUMS
 .SH SECURITY
 File names, paths and messages that come from a server or from the engine are not trusted. Before they are
 printed, control characters in them are escaped as \exNN, so a crafted file name cannot drive the terminal
-(move the cursor, change the title, or hide text with escape sequences).
+(move the cursor, change the title, or hide text with escape sequences). In the two-pane interface names
+are shown as plain text, never as Rich/Textual markup, so a name like "[bold]x" is displayed literally.
 .PP
 Mirroring deletes files in the destination, so it asks for confirmation, and it refuses to run without a
 terminal unless

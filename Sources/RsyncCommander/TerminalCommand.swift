@@ -85,6 +85,7 @@ enum TerminalCommand {
         alert.messageText = L("Terminálová verzia (rscc)")
         var text = L("V Termináli môžete kopírovať, presúvať, zrkadliť a overovať aj bez okna – s tými istými obľúbenými a servermi, napríklad:")
             + "\n\n    rscc copy ~/Documents +backup\n    rscc verify ~/Pictures server:/backup/Pictures\n\n"
+            + L("Dva panely ako v mc (F5 kopírovať, F10 koniec):") + "\n\n    rscc ui\n\n"
             + L("Príkaz má dve mená: rscc a rsync-commander-cli. Celý návod: man rscc alebo rscc --help.")
         let python = python()
         if python == nil {

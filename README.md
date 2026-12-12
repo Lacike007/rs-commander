@@ -41,7 +41,8 @@ four more languages. [Release notes](https://github.com/Lacike007/rsync-commande
 - **AI:** ask Claude, ChatGPT or Gemini about selected files, open an AI agent (Claude Code, Gemini CLI, Codex)
   in the folder, or use your own API key for answers right in the app
 - **In the terminal:** `rscc` (package `rsync-commander-cli` on Linux servers) – copy, move, mirror and verify from
-  a script or cron, with the same engine, favorites and passwords as the window, e.g. `rscc copy ~/Photos +backup`.
+  a script or cron, with the same engine, favorites and passwords as the window, e.g. `rscc copy ~/Photos +backup`;
+  `rscc ui` opens two panes like mc.
   See [Terminal and scripts](docs/HOWTO.md#terminal-and-scripts-rscc) and `man rscc`
 
 | | |
