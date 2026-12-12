@@ -14,6 +14,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let confirmToggle = NSButton(checkboxWithTitle: L("Pred použitím uloženého hesla žiadať Touch ID alebo heslo k Macu"), target: nil, action: nil)
     private let updateToggle = NSButton(checkboxWithTitle: L("Raz denne skontrolovať, či vyšla nová verzia"), target: nil, action: nil)
     private let toolsButton = NSButton(title: L("Pomocné nástroje…"), target: nil, action: nil)
+    private let panesToggle = NSButton(checkboxWithTitle: L("Terminál: samotné rscc otvorí dva panely (inak len príkazy; panely vždy cez rscc ui)"), target: nil, action: nil)
     private let queueToggle = NSButton(checkboxWithTitle: L("Prenosy spúšťať po jednom (fronta)"), target: nil, action: nil)
     private let folderToggle = NSButton(checkboxWithTitle: L("„Ukázať vo Finderi“ otvárať v Rsync Commanderi"), target: nil, action: nil)
     private let appearances = ["system", "light", "dark"]
@@ -116,6 +117,11 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         folderToggle.state = FolderHandler.isDefault ? .on : .off
         folderToggle.toolTip = L("„Ukázať vo Finderi“ v iných aplikáciách (napr. stiahnuté súbory v prehliadači) otvorí priečinok v paneli tejto appky a položku v ňom označí. Vo Finderi samotnom sa priečinky otvárajú ďalej vo Finderi a príkaz open v Termináli ich tiež pošle Finderu – macOS iné nastavenie pre priečinky nedovolí. Vypnutím sa vráti Finder.")
 
+        panesToggle.target = self
+        panesToggle.action = #selector(panesToggled)
+        panesToggle.state = TerminalCommand.panesByDefault ? .on : .off
+        panesToggle.toolTip = L("Platí pre príkaz rscc v Termináli. Zapnuté: samotné rscc otvorí dvojpanelové rozhranie. Vypnuté: vypíše prehľad príkazov. Príkazy ako rscc copy, skripty a cron sa správajú vždy rovnako. To isté nastavíte aj príkazom rscc ui --default / --no-default alebo v paneloch cez F9.")
+
         updateToggle.target = self
         updateToggle.action = #selector(updateToggled)
         updateToggle.state = Preferences.checkForUpdates ? .on : .off
@@ -159,7 +165,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         version.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
         version.textColor = .secondaryLabelColor
         version.isSelectable = true
-        let column = NSStackView(views: [iconToggle, note, languageRow, appearanceRow, themeRow, customBox, editorRow, recentRow, overwriteToggle, queueToggle, folderToggle, confirmToggle, updateToggle, toolsButton, version])
+        let column = NSStackView(views: [iconToggle, note, languageRow, appearanceRow, themeRow, customBox, editorRow, recentRow, overwriteToggle, queueToggle, folderToggle, confirmToggle, updateToggle, panesToggle, toolsButton, version])
         column.orientation = .vertical
         column.alignment = .leading
         column.spacing = 10
@@ -364,6 +370,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
                 _ = alert.runKeyed()
             }
         }
+    }
+
+    @objc private func panesToggled() {
+        TerminalCommand.panesByDefault = panesToggle.state == .on
     }
 
     @objc private func updateToggled() {

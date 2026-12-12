@@ -105,6 +105,29 @@ def data_dir() -> Path:
     return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "rsync-commander"
 
 
+def rscc_panes_by_default() -> bool:
+    """Predvoľba príkazu rscc v termináli (data_dir()/rscc-tui.json, kľúč default)."""
+    try:
+        return json.loads((data_dir() / "rscc-tui.json").read_text(encoding="utf-8")).get("default") is True
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def set_rscc_panes_by_default(enabled: bool) -> None:
+    path = data_dir() / "rscc-tui.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data = data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        data = {}
+    data["default"] = enabled
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
+
+
 def config_dir() -> Path:
     """Súbory, ktoré si používateľ upravuje sám (vlastné príklady premenovania)."""
     if ON_WINDOWS:
@@ -1069,6 +1092,9 @@ EN = {
     "Na sériovú konzolu treba PuTTY": "The serial console needs PuTTY",
     "Nainštalovať ho teraz cez winget? Potom znova kliknite na „Otvoriť konzolu“.": "Install it now with winget? Then click “Open Console” again.",
     "Stiahnite ho z putty.org a nainštalujte.": "Download it from putty.org and install it.",
+    "Terminál: samotné rscc otvorí dva panely (inak len príkazy; panely vždy cez rscc ui)": "Terminal: plain rscc opens the two panes (otherwise it only lists the commands; the panes always open with rscc ui)",
+    "Platí pre príkaz rscc v Termináli. Zapnuté: samotné rscc otvorí dvojpanelové rozhranie. Vypnuté: vypíše prehľad príkazov. Príkazy ako rscc copy, skripty a cron sa správajú vždy rovnako. To isté nastavíte aj príkazom rscc ui --default / --no-default alebo v paneloch cez F9.":
+        "Applies to the rscc command in Terminal. On: plain rscc opens the two-pane interface. Off: it prints the list of commands. Commands such as rscc copy, scripts and cron always behave the same. You can also change this with rscc ui --default / --no-default, or in the panes with F9.",
 }
 
 
@@ -11768,6 +11794,12 @@ class SettingsDialog(QDialog):
         layout.addWidget(self.overwrite)
         layout.addWidget(self.queue)
         layout.addWidget(self.updates)
+        # Príkaz rscc v termináli: samotné rscc otvorí dva panely (súbor rscc-tui.json, ten istý ako číta rscc).
+        self.panes_box = QCheckBox(T("Terminál: samotné rscc otvorí dva panely (inak len príkazy; panely vždy cez rscc ui)"))
+        self.panes_box.setToolTip(T("Platí pre príkaz rscc v Termináli. Zapnuté: samotné rscc otvorí dvojpanelové rozhranie. Vypnuté: vypíše prehľad príkazov. Príkazy ako rscc copy, skripty a cron sa správajú vždy rovnako. To isté nastavíte aj príkazom rscc ui --default / --no-default alebo v paneloch cez F9."))
+        self.panes_box.setChecked(rscc_panes_by_default())
+        self.panes_box.clicked.connect(lambda on: set_rscc_panes_by_default(bool(on)))
+        layout.addWidget(self.panes_box)
         layout.addLayout(row)
         # Verzia nainštalovanej appky, malým písmom pod nastaveniami.
         version = QLabel(f"Rsync Commander {VERSION}")

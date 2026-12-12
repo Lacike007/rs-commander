@@ -996,7 +996,9 @@
 "✓ zhoduje sa": "✓ concorde",
 "✓ „%@“ už je medzi obľúbenými": "✓ « %@ » est déjà dans les favoris",
 "✗ %@ sa nepodarilo nahrať na server": "✗ Impossible d’envoyer %@ vers le serveur",
-"✗ nezhoduje sa": "✗ ne concorde pas"
+"✗ nezhoduje sa": "✗ ne concorde pas",
+"Terminál: samotné rscc otvorí dva panely (inak len príkazy; panely vždy cez rscc ui)": "Terminal : rscc seul ouvre les deux panneaux (sinon il n’affiche que les commandes ; les panneaux s’ouvrent toujours avec rscc ui)",
+"Platí pre príkaz rscc v Termináli. Zapnuté: samotné rscc otvorí dvojpanelové rozhranie. Vypnuté: vypíše prehľad príkazov. Príkazy ako rscc copy, skripty a cron sa správajú vždy rovnako. To isté nastavíte aj príkazom rscc ui --default / --no-default alebo v paneloch cez F9.": "Concerne la commande rscc dans le Terminal. Activé : rscc seul ouvre l’interface à deux panneaux. Désactivé : il affiche la liste des commandes. Les commandes comme rscc copy, les scripts et cron se comportent toujours de la même façon. Vous pouvez aussi le régler avec rscc ui --default / --no-default, ou dans les panneaux avec F9."
 },
 "es": {
 "\n\nZdroj sa zmaže hneď po úspešnom prenose.": "\n\nEl origen se elimina justo después de una transferencia correcta.",
@@ -1995,7 +1997,9 @@
 "✓ zhoduje sa": "✓ coincide",
 "✓ „%@“ už je medzi obľúbenými": "✓ “%@” ya está en Favoritos",
 "✗ %@ sa nepodarilo nahrať na server": "✗ No se ha podido subir %@ al servidor",
-"✗ nezhoduje sa": "✗ no coincide"
+"✗ nezhoduje sa": "✗ no coincide",
+"Terminál: samotné rscc otvorí dva panely (inak len príkazy; panely vždy cez rscc ui)": "Terminal: rscc solo abre los dos paneles (si no, solo muestra los comandos; los paneles siempre se abren con rscc ui)",
+"Platí pre príkaz rscc v Termináli. Zapnuté: samotné rscc otvorí dvojpanelové rozhranie. Vypnuté: vypíše prehľad príkazov. Príkazy ako rscc copy, skripty a cron sa správajú vždy rovnako. To isté nastavíte aj príkazom rscc ui --default / --no-default alebo v paneloch cez F9.": "Se aplica al comando rscc en Terminal. Activado: rscc solo abre la interfaz de dos paneles. Desactivado: muestra la lista de comandos. Comandos como rscc copy, los scripts y cron se comportan siempre igual. También puede cambiarlo con rscc ui --default / --no-default, o en los paneles con F9."
 },
 "cs": {
 "\n\nZdroj sa zmaže hneď po úspešnom prenose.": "\n\nZdroj se smaže ihned po úspěšném přenosu.",
@@ -2994,7 +2998,9 @@
 "✓ zhoduje sa": "✓ shoduje se",
 "✓ „%@“ už je medzi obľúbenými": "✓ „%@“ už je mezi oblíbenými",
 "✗ %@ sa nepodarilo nahrať na server": "✗ %@ se nepodařilo nahrát na server",
-"✗ nezhoduje sa": "✗ neshoduje se"
+"✗ nezhoduje sa": "✗ neshoduje se",
+"Terminál: samotné rscc otvorí dva panely (inak len príkazy; panely vždy cez rscc ui)": "Terminál: samotné rscc otevře dva panely (jinak jen příkazy; panely vždy přes rscc ui)",
+"Platí pre príkaz rscc v Termináli. Zapnuté: samotné rscc otvorí dvojpanelové rozhranie. Vypnuté: vypíše prehľad príkazov. Príkazy ako rscc copy, skripty a cron sa správajú vždy rovnako. To isté nastavíte aj príkazom rscc ui --default / --no-default alebo v paneloch cez F9.": "Platí pro příkaz rscc v Terminálu. Zapnuto: samotné rscc otevře dvoupanelové rozhraní. Vypnuto: vypíše přehled příkazů. Příkazy jako rscc copy, skripty a cron se chovají vždy stejně. Totéž nastavíte i příkazem rscc ui --default / --no-default nebo v panelech klávesou F9."
 },
 "pl": {
 "\n\nZdroj sa zmaže hneď po úspešnom prenose.": "\n\nŹródło zostanie usunięte zaraz po udanym transferze.",
@@ -3993,6 +3999,8 @@
 "✓ zhoduje sa": "✓ zgodne",
 "✓ „%@“ už je medzi obľúbenými": "✓ „%@” jest już w Ulubionych",
 "✗ %@ sa nepodarilo nahrať na server": "✗ Nie można wysłać %@ na serwer",
-"✗ nezhoduje sa": "✗ niezgodne"
+"✗ nezhoduje sa": "✗ niezgodne",
+"Terminál: samotné rscc otvorí dva panely (inak len príkazy; panely vždy cez rscc ui)": "Terminal: samo rscc otwiera dwa panele (w przeciwnym razie tylko wypisuje polecenia; panele zawsze otwiera rscc ui)",
+"Platí pre príkaz rscc v Termináli. Zapnuté: samotné rscc otvorí dvojpanelové rozhranie. Vypnuté: vypíše prehľad príkazov. Príkazy ako rscc copy, skripty a cron sa správajú vždy rovnako. To isté nastavíte aj príkazom rscc ui --default / --no-default alebo v paneloch cez F9.": "Dotyczy polecenia rscc w Terminalu. Włączone: samo rscc otwiera interfejs dwóch paneli. Wyłączone: wypisuje listę poleceń. Polecenia takie jak rscc copy, skrypty i cron zawsze działają tak samo. To samo ustawisz poleceniem rscc ui --default / --no-default albo w panelach klawiszem F9."
 }
 }

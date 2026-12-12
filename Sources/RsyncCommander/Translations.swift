@@ -2093,6 +2093,10 @@ enum Translations {
             "The folder ~/.local/bin is not in PATH yet. Add this line to ~/.zprofile and open a new Terminal window:",
         "Nezabudnite ešte nainštalovať Python 3 (brew install python alebo xcode-select --install).":
             "Remember to install Python 3 as well (brew install python or xcode-select --install).",
+        "Terminál: samotné rscc otvorí dva panely (inak len príkazy; panely vždy cez rscc ui)":
+            "Terminal: plain rscc opens the two panes (otherwise it only lists the commands; the panes always open with rscc ui)",
+        "Platí pre príkaz rscc v Termináli. Zapnuté: samotné rscc otvorí dvojpanelové rozhranie. Vypnuté: vypíše prehľad príkazov. Príkazy ako rscc copy, skripty a cron sa správajú vždy rovnako. To isté nastavíte aj príkazom rscc ui --default / --no-default alebo v paneloch cez F9.":
+            "Applies to the rscc command in Terminal. On: plain rscc opens the two-pane interface. Off: it prints the list of commands. Commands such as rscc copy, scripts and cron always behave the same. You can also change this with rscc ui --default / --no-default, or in the panes with F9.",
     ]
     static let fr: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nCertains volumes n’ont pas de Corbeille – essayez Supprimer définitivement.",
@@ -3156,6 +3160,10 @@ enum Translations {
             "Le dossier ~/.local/bin n’est pas encore dans PATH. Ajoutez cette ligne à ~/.zprofile et ouvrez une nouvelle fenêtre Terminal :",
         "Nezabudnite ešte nainštalovať Python 3 (brew install python alebo xcode-select --install).":
             "N’oubliez pas d’installer aussi Python 3 (brew install python ou xcode-select --install).",
+        "Terminál: samotné rscc otvorí dva panely (inak len príkazy; panely vždy cez rscc ui)":
+            "Terminal : rscc seul ouvre les deux panneaux (sinon il n’affiche que les commandes ; les panneaux s’ouvrent toujours avec rscc ui)",
+        "Platí pre príkaz rscc v Termináli. Zapnuté: samotné rscc otvorí dvojpanelové rozhranie. Vypnuté: vypíše prehľad príkazov. Príkazy ako rscc copy, skripty a cron sa správajú vždy rovnako. To isté nastavíte aj príkazom rscc ui --default / --no-default alebo v paneloch cez F9.":
+            "Concerne la commande rscc dans le Terminal. Activé : rscc seul ouvre l’interface à deux panneaux. Désactivé : il affiche la liste des commandes. Les commandes comme rscc copy, les scripts et cron se comportent toujours de la même façon. Vous pouvez aussi le régler avec rscc ui --default / --no-default, ou dans les panneaux avec F9.",
     ]
     static let es: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nAlgunos volúmenes no tienen Papelera; prueba Eliminar permanentemente.",
@@ -4219,6 +4227,10 @@ enum Translations {
             "La carpeta ~/.local/bin aún no está en PATH. Añada esta línea a ~/.zprofile y abra una nueva ventana de Terminal:",
         "Nezabudnite ešte nainštalovať Python 3 (brew install python alebo xcode-select --install).":
             "No olvide instalar también Python 3 (brew install python o xcode-select --install).",
+        "Terminál: samotné rscc otvorí dva panely (inak len príkazy; panely vždy cez rscc ui)":
+            "Terminal: rscc solo abre los dos paneles (si no, solo muestra los comandos; los paneles siempre se abren con rscc ui)",
+        "Platí pre príkaz rscc v Termináli. Zapnuté: samotné rscc otvorí dvojpanelové rozhranie. Vypnuté: vypíše prehľad príkazov. Príkazy ako rscc copy, skripty a cron sa správajú vždy rovnako. To isté nastavíte aj príkazom rscc ui --default / --no-default alebo v paneloch cez F9.":
+            "Se aplica al comando rscc en Terminal. Activado: rscc solo abre la interfaz de dos paneles. Desactivado: muestra la lista de comandos. Comandos como rscc copy, los scripts y cron se comportan siempre igual. También puede cambiarlo con rscc ui --default / --no-default, o en los paneles con F9.",
     ]
     static let cs: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nNěkteré disky Koš nemají – zkuste Smazat natrvalo.",
@@ -5282,6 +5294,10 @@ enum Translations {
             "Složka ~/.local/bin ještě není v PATH. Přidejte do ~/.zprofile tento řádek a otevřete nové okno Terminálu:",
         "Nezabudnite ešte nainštalovať Python 3 (brew install python alebo xcode-select --install).":
             "Nezapomeňte ještě nainstalovat Python 3 (brew install python nebo xcode-select --install).",
+        "Terminál: samotné rscc otvorí dva panely (inak len príkazy; panely vždy cez rscc ui)":
+            "Terminál: samotné rscc otevře dva panely (jinak jen příkazy; panely vždy přes rscc ui)",
+        "Platí pre príkaz rscc v Termináli. Zapnuté: samotné rscc otvorí dvojpanelové rozhranie. Vypnuté: vypíše prehľad príkazov. Príkazy ako rscc copy, skripty a cron sa správajú vždy rovnako. To isté nastavíte aj príkazom rscc ui --default / --no-default alebo v paneloch cez F9.":
+            "Platí pro příkaz rscc v Terminálu. Zapnuto: samotné rscc otevře dvoupanelové rozhraní. Vypnuto: vypíše přehled příkazů. Příkazy jako rscc copy, skripty a cron se chovají vždy stejně. Totéž nastavíte i příkazem rscc ui --default / --no-default nebo v panelech klávesou F9.",
     ]
     static let pl: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nNiektóre woluminy nie mają kosza – spróbuj Usuń trwale.",
@@ -6345,6 +6361,10 @@ enum Translations {
             "Folderu ~/.local/bin nie ma jeszcze w PATH. Dodaj do ~/.zprofile tę linię i otwórz nowe okno aplikacji Terminal:",
         "Nezabudnite ešte nainštalovať Python 3 (brew install python alebo xcode-select --install).":
             "Pamiętaj, aby zainstalować też Python 3 (brew install python lub xcode-select --install).",
+        "Terminál: samotné rscc otvorí dva panely (inak len príkazy; panely vždy cez rscc ui)":
+            "Terminal: samo rscc otwiera dwa panele (w przeciwnym razie tylko wypisuje polecenia; panele zawsze otwiera rscc ui)",
+        "Platí pre príkaz rscc v Termináli. Zapnuté: samotné rscc otvorí dvojpanelové rozhranie. Vypnuté: vypíše prehľad príkazov. Príkazy ako rscc copy, skripty a cron sa správajú vždy rovnako. To isté nastavíte aj príkazom rscc ui --default / --no-default alebo v paneloch cez F9.":
+            "Dotyczy polecenia rscc w Terminalu. Włączone: samo rscc otwiera interfejs dwóch paneli. Wyłączone: wypisuje listę poleceń. Polecenia takie jak rscc copy, skrypty i cron zawsze działają tak samo. To samo ustawisz poleceniem rscc ui --default / --no-default albo w panelach klawiszem F9.",
     ]
 
     static func table(_ language: String) -> [String: String] {

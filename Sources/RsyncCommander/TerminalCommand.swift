@@ -6,6 +6,32 @@ import AppKit
 enum TerminalCommand {
     static let names = ["rscc", "rsync-commander-cli"]
 
+    /// Predvoľba príkazu rscc: samotné `rscc` otvorí dva panely (súbor rscc-tui.json, ten istý, ktorý číta a píše rscc).
+    static var settingsFile: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/RsyncCommander/rscc-tui.json")
+    }
+
+    static var panesByDefault: Bool {
+        get {
+            guard let data = try? Data(contentsOf: settingsFile),
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+            return json["default"] as? Bool ?? false
+        }
+        set {
+            var json: [String: Any] = [:]
+            if let data = try? Data(contentsOf: settingsFile),
+               let existing = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                json = existing
+            }
+            json["default"] = newValue
+            try? FileManager.default.createDirectory(at: settingsFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if let data = try? JSONSerialization.data(withJSONObject: json) {
+                try? data.write(to: settingsFile, options: .atomic)
+            }
+        }
+    }
+
     static var binFolder: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin") }
     static var manFolder: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/share/man/man1") }
     static var script: URL? { Bundle.main.url(forResource: "rscc", withExtension: "py") }
