@@ -206,6 +206,11 @@ final class ScheduledRow: NSView {
             parts.append(L("Už sa nespustí"))
         }
         if item.schedule.kind != .once { parts.append(item.schedule.summary) }
+        switch item.backup?.style {
+        case .versions?: parts.append(L("staré verzie v _verzie"))
+        case .snapshots?: parts.append(L("snímky \(item.backup?.snapshots.count ?? 0)/\(item.backup?.keep ?? 0)"))
+        default: break
+        }
         if let result = item.lastResult, !result.isEmpty {
             parts.append((item.lastSucceeded == true ? "✓ " : "✗ ") + result)
         }

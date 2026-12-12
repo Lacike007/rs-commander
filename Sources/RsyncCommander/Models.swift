@@ -65,6 +65,29 @@ struct JobOptions: Codable, Equatable {
     var skipListPath: String?
     /// Server nemá rsync: prenos cez tar a ssh (bez overenia, súbory v cieli sa prepíšu).
     var viaSSH: Bool?
+    /// Zálohy so starými verziami: prepísané a zmazané súbory sa presunú do tohto priečinka v cieli
+    /// (relatívna cesta, napr. „_verzie/2026-12-12_1500“; rsync --backup --backup-dir).
+    var backupDir: String?
+    /// Zálohy do nového priečinka pri každom behu: nezmenené súbory sa len prepoja s predošlou zálohou
+    /// („../2026-12-11_1500“, rsync --link-dest), takže nezaberajú miesto znova.
+    var linkDest: String?
+
+    /// Priečinok verzií: len bezpečná relatívna cesta (písmená, číslice, . _ -, bez „..“) – hodnota môže prísť
+    /// z uložených nastavení alebo z iného programu a ide rovno do príkazu rsyncu.
+    static func isSafeBackupDir(_ value: String) -> Bool {
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "._-/"))
+        let parts = value.split(separator: "/", omittingEmptySubsequences: false)
+        return !value.isEmpty && value.count <= 200 && !value.hasPrefix("/") && !value.hasPrefix("-")
+            && value.unicodeScalars.allSatisfy { allowed.contains($0) && $0.isASCII }
+            && parts.allSatisfy { !$0.isEmpty && $0 != "." && $0 != ".." }
+    }
+
+    /// Predošlá záloha pre --link-dest: presne „../meno“ (sused v tom istom priečinku záloh).
+    static func isSafeLinkDest(_ value: String) -> Bool {
+        guard value.hasPrefix("../") else { return false }
+        let name = String(value.dropFirst(3))
+        return !name.contains("/") && isSafeBackupDir(name)
+    }
 
     var excludePatterns: [String] {
         var list = excludes

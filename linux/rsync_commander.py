@@ -20,6 +20,7 @@ import math
 import html
 import json
 import os
+import posixpath
 import re
 import shlex
 import shutil
@@ -33,6 +34,7 @@ import tempfile
 import threading
 import time
 import uuid
+import datetime
 import unicodedata
 import tarfile
 import zipfile
@@ -52,7 +54,7 @@ from PySide6.QtGui import (QAction, QColor, QDesktopServices, QFontDatabase, QIc
                            QPixmap, QShortcut)
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QBoxLayout, QCheckBox, QColorDialog, QComboBox, QDialog,
                                QDialogButtonBox, QGridLayout,
-                               QDateTimeEdit, QDoubleSpinBox, QFileDialog, QFileIconProvider, QFormLayout, QHBoxLayout, QHeaderView,
+                               QDateTimeEdit, QDoubleSpinBox, QSpinBox, QFileDialog, QFileIconProvider, QFormLayout, QHBoxLayout, QHeaderView,
                                QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu,
                                QMessageBox, QPlainTextEdit, QProgressBar, QTextEdit, QProgressDialog, QPushButton, QSizePolicy, QSpacerItem, QSplitter, QStyle, QTableView,
                                QSystemTrayIcon, QTableWidget, QTableWidgetItem, QTabBar, QTabWidget, QToolButton, QVBoxLayout, QWidget)
@@ -1095,6 +1097,81 @@ EN = {
     "Terminál: samotné rscc otvorí dva panely (inak len príkazy; panely vždy cez rscc ui)": "Terminal: plain rscc opens the two panes (otherwise it only lists the commands; the panes always open with rscc ui)",
     "Platí pre príkaz rscc v Termináli. Zapnuté: samotné rscc otvorí dvojpanelové rozhranie. Vypnuté: vypíše prehľad príkazov. Príkazy ako rscc copy, skripty a cron sa správajú vždy rovnako. To isté nastavíte aj príkazom rscc ui --default / --no-default alebo v paneloch cez F9.":
         "Applies to the rscc command in Terminal. On: plain rscc opens the two-pane interface. Off: it prints the list of commands. Commands such as rscc copy, scripts and cron always behave the same. You can also change this with rscc ui --default / --no-default, or in the panes with F9.",
+    "Ako ukladať:": "How to save:",
+    "Appka musí v tom čase bežať (stačí ikona v oznamovacej oblasti). Kým je niečo naplánované, počítač neprejde do spánku sám od seba – obrazovka zhasnúť môže, zatvorenie veka notebooku ho však uspí. Keď spojenie so serverom zlyhá alebo disk nie je pripojený, appka to skúsi znova 3-krát po 5 minútach.": "The app must be running at that time (the icon in the tray/notification area is enough). While something is scheduled, the computer will not go to sleep on its own – the screen may turn off, but closing the laptop lid will put it to sleep. If the connection to the server fails or a disk is not mounted, the app retries 3 times at 5-minute intervals.",
+    "Disk %s nie je pripojený.": "Disk %s is not mounted.",
+    "Dni:": "Days:",
+    "Je naplánovaný prenos": "Transfer is scheduled",
+    "Každých:": "Every:",
+    "Kedy:": "When:",
+    "Kým je appka vypnutá, naplánované prenosy sa nespustia. Najbližší: „%s“ %s. Po ďalšom spustení sa appka na zmeškané opýta.": "While the app is not running, scheduled transfers will not start. Next: “%s” %s. The next time the app starts, it will ask about missed ones.",
+    "Mal sa spustiť %s, keď appka nebežala.": "It was due to run %s while the app was not running.",
+    "Naplánované na %s": "Scheduled for %s",
+    "Naplánované prenosy (%d)": "Scheduled Transfers (%d)",
+    "Naplánované: „%s“ %s – vidno ho v okne Prenosy.": "Scheduled: “%s” %s – you can see it in the Transfers window.",
+    "Naplánovaný prenos": "Scheduled transfer",
+    "Naplánovaný prenos „%s“ je hotový": "Scheduled transfer “%s” is done",
+    "Naplánovaný prenos „%s“ zlyhal": "Scheduled transfer “%s” failed",
+    "Naplánovať": "Schedule",
+    "Naplánovať prenos": "Schedule Transfer",
+    "Naplánovať…": "Schedule…",
+    "Nechať": "Keep",
+    "Neprepisovať súbory, ktoré v cieli už sú": "Do not overwrite files that already exist at the destination",
+    "O:": "In:",
+    "Po prenose overiť obsah kontrolnými súčtami": "After transfer, verify content with checksums",
+    "Pokus %d zo %d: %s": "Attempt %d of %d: %s",
+    "Ponechať:": "Keep:",
+    "Prenos sa spustí o 2 minúty": "The transfer starts in 2 minutes",
+    "Prenos „%s“ zlyhal – skúsim to znova o 5 minút": "Transfer “%s” failed – I will try again in 5 minutes",
+    "Prepísať len staršie súbory (novšie v cieli nechať)": "Overwrite only older files (keep newer ones at the destination)",
+    "Prvé spustenie: %s": "First run: %s",
+    "Práve beží": "Running now",
+    "Spustiť teraz": "Run Now",
+    "Súbory v cieli:": "Files at destination:",
+    "Tento čas už prešiel.": "That time has already passed.",
+    "Ukončiť": "Quit",
+    "Už sa nespustí": "Will not run again",
+    "Vyberte aspoň jeden deň.": "Choose at least one day.",
+    "Zdroj sa nenašiel: %s": "Source not found: %s",
+    "Zmeniť čas": "Change Time",
+    "Zmeniť čas prenosu": "Change Transfer Time",
+    "Zmeškaný prenos „%s“": "Missed transfer “%s”",
+    "Zrkadlenie zmaže v cieli súbory, ktoré v zdroji nie sú – v naplánovanom čase sa už nebude pýtať.": "Mirroring deletes files in the destination that are not in the source – at the scheduled time it will no longer ask.",
+    "Zrušené.": "Cancelled.",
+    "Zrušiť naplánovanie": "Cancel Schedule",
+    "Zrušiť naplánovaný prenos „%s“?": "Cancel scheduled transfer “%s”?",
+    "dnes %s": "today %s",
+    "hodín": "hours",
+    "jednorazovo": "one time",
+    "každý deň o %s": "every day at %s",
+    "každých %d h": "every %d h",
+    "minút": "minutes",
+    "o %s": "at %s",
+    "posledných snímok (staršie sa zmažú)": "latest snapshots (older ones are deleted)",
+    "snímky %d/%d": "snapshots %d/%d",
+    "staré verzie v _verzie": "old versions in _verzie",
+    "zajtra %s": "tomorrow %s",
+    "Čas:": "Time:",
+    "Ďalší pokus %s": "Next attempt %s",
+    "⏰ Naplánované (%d) – najbližší %s…": "⏰ Scheduled (%d) – next %s…",
+    "O chvíľu": "In a moment",
+    "Jednorazovo v čase": "Once at a set time",
+    "Každý deň": "Every Day",
+    "Vo vybrané dni": "On Selected Days",
+    "Opakovane každých N hodín": "Repeat Every N Hours",
+    "Jedna aktuálna kópia – zmenené súbory sa prepíšu": "One current copy – changed files are overwritten",
+    "Kópia + staré verzie bokom (_verzie/dátum)": "Copy + old versions set aside (_verzie/date)",
+    "Každý beh do nového priečinka s dátumom (snímky)": "Each run into a new dated folder (snapshots)",
+    "Cieľ je vždy jedna aktuálna kópia. Zmenené súbory sa prepíšu, nedokončený súbor sa pri ďalšom behu dokončí.": "The destination is always one current copy. Changed files are overwritten; an unfinished file is completed on the next run.",
+    "Pred prepísaním alebo zmazaním sa stará verzia súboru presunie do priečinka _verzie/dátum v cieli – nič sa nestratí. Staré verzie zaberajú miesto; zmazať ich môžete kedykoľvek.": "Before a file is overwritten or deleted, its old version is moved to the _verzie/date folder at the destination – nothing is lost. Old versions take up space; you can delete them at any time.",
+    "Každá záloha je v novom priečinku s dátumom a časom. Nezmenené súbory sa len prepoja s predošlou zálohou (nezaberajú miesto znova). Funguje na diskoch s pevnými odkazmi (APFS, ext4, NTFS) a na serveroch; na FAT/exFAT sa kopíruje všetko.": "Each backup goes into a new folder named with the date and time. Unchanged files are only linked to the previous backup (they do not take up space again). Works on disks with hard links (APFS, ext4, NTFS) and on servers; on FAT/exFAT everything is copied.",
+    "Po": "Mo",
+    "Ut": "Tu",
+    "St": "We",
+    "Št": "Th",
+    "Pi": "Fr",
+    "So": "Sa",
+    "Ne": "Su",
 }
 
 
@@ -6136,17 +6213,105 @@ class TransfersWindow(QDialog):
         buttons.addWidget(clear)
         buttons.addStretch(1)
         buttons.addWidget(logs)
+        # Naplánované prenosy navrchu: „⏰ Naplánované na 12:00“ so Spustiť teraz, Zmeniť čas, Zrušiť.
+        self.scheduled = QWidget()
+        self.scheduled_layout = QVBoxLayout(self.scheduled)
+        self.scheduled_layout.setContentsMargins(0, 0, 0, 0)
+        self.scheduled_layout.setSpacing(0)
         layout = QVBoxLayout(self)
+        layout.addWidget(self.scheduled)
         layout.addWidget(self.empty, 1)
         layout.addWidget(self.list, 1)
         layout.addLayout(buttons)
         self.rows: list[tuple[Job, dict]] = []
         transfers.changed.connect(self.reload)
+        if SCHEDULER is not None:
+            SCHEDULER.changed.connect(self.reload_scheduled)
+        self.reload_scheduled()
         self.reload()
+
+    def reload_scheduled(self) -> None:
+        while self.scheduled_layout.count():
+            widget = self.scheduled_layout.takeAt(0).widget()
+            if widget is not None:
+                widget.deleteLater()
+        items = SCHEDULER.items if SCHEDULER is not None else []
+        items.sort(key=lambda i: i.get("nextRun") or float("inf"))
+        for item in items:
+            self.scheduled_layout.addWidget(self._scheduled_row(item))
+        self.scheduled.setVisible(bool(items))
+        self.empty.setVisible(not self.transfers.jobs and not items)
+
+    def _scheduled_row(self, item: dict) -> QWidget:
+        widget = QWidget()
+        title = QLabel("⏰ " + item.get("name", ""))
+        title.setToolTip(plain(SavedJobs.summary(item["job"])))
+        font = title.font()
+        font.setWeight(font.Weight.Medium)
+        title.setFont(font)
+        running = SCHEDULER.is_running(item["id"])
+        parts = []
+        if running:
+            parts.append(T("Práve beží"))
+        elif item.get("nextRun"):
+            when = describe_when(datetime.datetime.fromtimestamp(item["nextRun"]))
+            parts.append((T("Ďalší pokus %s") if item.get("attempt") else T("Naplánované na %s")) % when)
+        else:
+            parts.append(T("Už sa nespustí"))
+        if item["schedule"].get("kind") != "once":
+            parts.append(schedule_summary(item["schedule"]))
+        backup = item.get("backup") or {}
+        if backup.get("style") == "versions":
+            parts.append(T("staré verzie v _verzie"))
+        elif backup.get("style") == "snapshots":
+            parts.append(T("snímky %d/%d") % (len(backup.get("snapshots") or []), int(backup.get("keep") or 10)))
+        if item.get("lastResult"):
+            parts.append(("✓ " if item.get("lastSucceeded") else "✗ ") + item["lastResult"])
+        status = QLabel(" · ".join(parts))
+        status.setWordWrap(True)
+        status.setStyleSheet("color: #c0392b" if item.get("lastSucceeded") is False else "color: palette(placeholder-text)")
+        run, edit, remove = QToolButton(), QToolButton(), QToolButton()
+        for button, text, tip in ((run, "▶", T("Spustiť teraz")), (edit, "🕑", T("Zmeniť čas")), (remove, "✕", T("Zrušiť naplánovanie"))):
+            button.setText(text)
+            button.setToolTip(tip)
+            button.setAutoRaise(True)
+        run.setEnabled(not running)
+        item_id = item["id"]
+        run.clicked.connect(lambda: SCHEDULER.run(item_id))
+        edit.clicked.connect(lambda: self._edit_schedule(item_id))
+        remove.clicked.connect(lambda: self._remove_schedule(item_id))
+        top = QHBoxLayout()
+        top.addWidget(title, 1)
+        for button in (run, edit, remove):
+            top.addWidget(button)
+        column = QVBoxLayout(widget)
+        column.setContentsMargins(12, 8, 12, 8)
+        column.setSpacing(4)
+        column.addLayout(top)
+        column.addWidget(status)
+        return widget
+
+    def _edit_schedule(self, item_id: str) -> None:
+        item = next((i for i in SCHEDULER.items if i["id"] == item_id), None)
+        if item is not None:
+            self.parent().schedule(item["job"], item.get("name", ""), existing=item)
+
+    def _remove_schedule(self, item_id: str) -> None:
+        item = next((i for i in SCHEDULER.items if i["id"] == item_id), None)
+        if item is None:
+            return
+        box = QMessageBox(QMessageBox.Icon.Question, "Rsync Commander", T("Zrušiť naplánovaný prenos „%s“?") % item.get("name", ""), parent=self)
+        box.setInformativeText(SavedJobs.summary(item["job"]))
+        yes = box.addButton(T("Zrušiť naplánovanie"), QMessageBox.ButtonRole.DestructiveRole)
+        box.addButton(T("Nechať"), QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() is yes:
+            SCHEDULER.remove(item_id)
 
     def reload(self) -> None:
         jobs = list(reversed(self.transfers.jobs))
-        self.empty.setVisible(not jobs)
+        has_scheduled = SCHEDULER is not None and bool(SCHEDULER.items)
+        self.empty.setVisible(not jobs and not has_scheduled)
         self.list.setVisible(bool(jobs))
         if [j for j, _ in self.rows] != jobs:
             # Zoznam sa zmenil: riadky sa postavia nanovo, najnovší prenos navrchu.
@@ -6575,7 +6740,11 @@ class Tray(QObject):
         active = [j for j in jobs if j.state in ("running", "paused")]
         text = self.status_text(jobs)
         first = active[0] if active else None
-        self.icon.setToolTip(plain(f"Rsync Commander – {text}\n{first.title}\n{first.text}") if first else "Rsync Commander")
+        pending = SCHEDULER.pending if SCHEDULER is not None else []
+        clock = ("\n⏰ " + describe_when(datetime.datetime.fromtimestamp(pending[0]["nextRun"])) + " – " + pending[0].get("name", "")) \
+            if pending else ""
+        self.icon.setToolTip(plain(f"Rsync Commander – {text}\n{first.title}\n{first.text}{clock}") if first
+                             else plain("Rsync Commander" + clock))
         known = [j.percent for j in active if j.percent is not None]
         percent = (sum(known) // len(known) if known else 0) if active else None
         if percent == self.shown_percent:
@@ -6605,6 +6774,10 @@ class Tray(QObject):
         menu.clear()
         menu.addAction(T("Otvoriť okno s panelmi…"), window.show_window)
         menu.addAction(T("Prenosy…"), window.show_transfers)
+        pending = SCHEDULER.pending if SCHEDULER is not None else []
+        if pending:
+            first = datetime.datetime.fromtimestamp(pending[0]["nextRun"])
+            menu.addAction(T("⏰ Naplánované (%d) – najbližší %s…") % (len(pending), describe_when(first)), window.show_transfers)
         saved = SavedJobs.load()
         if saved:
             sub = menu.addMenu(T("Uložené úlohy"))
@@ -6666,6 +6839,558 @@ class SavedJobs:
         return f"{T(MODE_TITLES[job['mode']])}: {text} → {job['destination']}"
 
 
+# MARK: - Naplánované prenosy (ako Schedule.swift na macOS) ------------------------------------------
+
+# Dni v týždni podľa datetime.weekday(): 0 = pondelok … 6 = nedeľa.
+WEEKDAY_NAMES = ("Po", "Ut", "St", "Št", "Pi", "So", "Ne")
+SCHEDULE_RETRY_DELAY = 5 * 60   # po zlyhaní spojenia ďalší pokus o 5 minút
+SCHEDULE_MAX_RETRIES = 3
+# Kódy rsyncu/ssh, pri ktorých má zmysel skúsiť to znova (ako rscc a macOS): ssh, prerušené spojenie, protokol,
+# soket, časový limit.
+CONNECTION_STATUSES = {255, 12, 5, 10, 35}
+
+
+def schedule_next(schedule: dict, now: datetime.datetime) -> datetime.datetime | None:
+    """Najbližšie spustenie po `now` (None = jednorazový prenos, ktorého čas už prešiel, alebo žiadny deň)."""
+    try:
+        base = datetime.datetime.fromisoformat(schedule["date"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    kind = schedule.get("kind")
+    if kind == "once":
+        return base if base > now else None
+    if kind == "interval":
+        step = datetime.timedelta(hours=max(1, int(schedule.get("hours") or 1)))
+        if base > now:
+            return base
+        passed = int((now - base) / step) + 1
+        return base + passed * step
+    if kind in ("daily", "weekdays"):
+        days = {int(d) for d in schedule.get("weekdays") or [] if str(d).isdigit()}
+        day = now.date()
+        for _ in range(8):
+            candidate = datetime.datetime.combine(day, datetime.time(base.hour, base.minute))
+            if candidate > now and (kind == "daily" or candidate.weekday() in days):
+                return candidate
+            day += datetime.timedelta(days=1)
+    return None
+
+
+def schedule_summary(schedule: dict) -> str:
+    """„každý deň o 12:00“, „Po, St o 7:30“, „každých 6 h“, „jednorazovo“."""
+    try:
+        time_text = datetime.datetime.fromisoformat(schedule["date"]).strftime("%H:%M")
+    except (KeyError, TypeError, ValueError):
+        time_text = "?"
+    kind = schedule.get("kind")
+    if kind == "daily":
+        return T("každý deň o %s") % time_text
+    if kind == "weekdays":
+        days = sorted(int(d) for d in schedule.get("weekdays") or [])
+        return ", ".join(T(WEEKDAY_NAMES[d]) for d in days if 0 <= d <= 6) + " " + T("o %s") % time_text
+    if kind == "interval":
+        return T("každých %d h") % max(1, int(schedule.get("hours") or 1))
+    return T("jednorazovo")
+
+
+def describe_when(when: datetime.datetime, now: datetime.datetime | None = None) -> str:
+    """„dnes 12:00“, „zajtra 7:30“, inak dátum a čas."""
+    now = now or datetime.datetime.now()
+    clock = when.strftime("%H:%M")
+    if when.date() == now.date():
+        return T("dnes %s") % clock
+    if when.date() == now.date() + datetime.timedelta(days=1):
+        return T("zajtra %s") % clock
+    return when.strftime("%d. %m. %Y %H:%M")
+
+
+class ScheduledTransfers:
+    """Uložené naplánované prenosy (QSettings, kľúč scheduledTransfers, JSON). Každý: id, name, job (mode, sources,
+    destination, contents, flags – ako uložená úloha), schedule (kind, date, weekdays, hours), nextRun (epoch),
+    lastRun, lastResult, lastSucceeded, attempt."""
+
+    @staticmethod
+    def load() -> list[dict]:
+        raw = Favorites.settings().value("scheduledTransfers", "[]")
+        try:
+            items = json.loads(raw) if isinstance(raw, str) else []
+        except json.JSONDecodeError:
+            items = []
+        return [i for i in items if isinstance(i, dict) and isinstance(i.get("job"), dict)
+                and i["job"].get("mode") in MODE_TITLES and isinstance(i.get("schedule"), dict)]
+
+    @staticmethod
+    def save(items: list[dict]) -> None:
+        Favorites.settings().setValue("scheduledTransfers", json.dumps(items, ensure_ascii=False))
+        Favorites.settings().sync()
+
+
+class SleepGuard:
+    """Kým je niečo naplánované, počítač nezaspí pri nečinnosti: na Linuxe zámok logind (systemd-inhibit), vo Windowse
+    SetThreadExecutionState. Obrazovka zhasnúť môže; zatvorenie veka notebooku ho uspí aj tak."""
+
+    def __init__(self) -> None:
+        self.process: subprocess.Popen | None = None
+        self.held = False
+
+    def hold(self, wanted: bool) -> None:
+        if wanted == self.held:
+            return
+        self.held = wanted
+        if ON_WINDOWS:
+            try:
+                import ctypes
+                es_continuous, es_system_required = 0x80000000, 0x00000001
+                ctypes.windll.kernel32.SetThreadExecutionState(es_continuous | (es_system_required if wanted else 0))
+            except (OSError, AttributeError):
+                pass
+            return
+        if wanted and shutil.which("systemd-inhibit"):
+            try:
+                self.process = subprocess.Popen(
+                    ["systemd-inhibit", "--what=idle:sleep", "--who=Rsync Commander", "--mode=block",
+                     "--why=" + T("Naplánovaný prenos"), "sleep", "infinity"],
+                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except OSError:
+                self.process = None
+        elif not wanted and self.process is not None:
+            self.process.terminate()
+            try:
+                self.process.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+            self.process = None
+
+
+class Scheduler(QObject):
+    """Spúšťa naplánované prenosy, kým appka beží (žiadny cron ani Plánovač úloh). Bez otázok – pri počítači nemusí
+    nikto byť; výsledok oznámi a pri zlyhaní spojenia to skúsi znova."""
+
+    changed = Signal()
+
+    def __init__(self, window: "MainWindow") -> None:
+        super().__init__(window)
+        self.window_ = window
+        self.running: dict[int, str] = {}   # id(Job) → id naplánovaného prenosu
+        self.jobs: dict[int, Job] = {}
+        self.announced: set[str] = set()
+        self.guard = SleepGuard()
+        self.timer = QTimer(self)
+        self.timer.setInterval(15000)
+        self.timer.timeout.connect(self.tick)
+
+    @property
+    def items(self) -> list[dict]:
+        return ScheduledTransfers.load()
+
+    @property
+    def pending(self) -> list[dict]:
+        return sorted((i for i in self.items if i.get("nextRun")), key=lambda i: i["nextRun"])
+
+    def is_running(self, item_id: str) -> bool:
+        return item_id in self.running.values()
+
+    def begin(self) -> None:
+        """Pri štarte: zmeškané prenosy (appka vtedy nebežala) sa opýta, potom kontrola každých 15 s."""
+        now = time.time()
+        for item in self.items:
+            when = item.get("nextRun")
+            if not when or when >= now - 60:
+                continue
+            box = QMessageBox(QMessageBox.Icon.Question, "Rsync Commander", T("Zmeškaný prenos „%s“") % item.get("name", ""),
+                              parent=self.window_)
+            box.setInformativeText(T("Mal sa spustiť %s, keď appka nebežala.") % describe_when(datetime.datetime.fromtimestamp(when))
+                                   + "\n\n" + SavedJobs.summary(item["job"]))
+            go = box.addButton(T("Spustiť teraz"), QMessageBox.ButtonRole.AcceptRole)
+            box.addButton(T("Preskočiť"), QMessageBox.ButtonRole.RejectRole)
+            box.exec()
+            if box.clickedButton() is go:
+                self.run(item["id"])
+            else:
+                self.update(item["id"], lambda i: i.update(nextRun=self.next_epoch(i)))
+        self.timer.start()
+        self.refresh()
+
+    @staticmethod
+    def next_epoch(item: dict) -> float | None:
+        when = schedule_next(item["schedule"], datetime.datetime.now())
+        return when.timestamp() if when else None
+
+    def tick(self) -> None:
+        now = time.time()
+        for item in self.items:
+            when = item.get("nextRun")
+            if not when or self.is_running(item["id"]):
+                continue
+            key = f"{item['id']}-{when}"
+            if when <= now:
+                self.run(item["id"])
+            elif when - now <= 120 and not item.get("attempt") and key not in self.announced:
+                self.announced.add(key)
+                self.notify(T("Prenos sa spustí o 2 minúty"), item.get("name", ""))
+
+    def notify(self, title: str, body: str) -> None:
+        tray = getattr(self.window_, "tray", None)
+        if tray is not None:
+            tray.icon.showMessage(title, plain(body), QSystemTrayIcon.MessageIcon.Information, 10000)
+        self.window_.status(f"{title} – {body}")
+
+    def refresh(self) -> None:
+        self.guard.hold(bool(self.pending) or bool(self.running))
+        self.changed.emit()
+        tray = getattr(self.window_, "tray", None)
+        if tray is not None:
+            tray.fill()
+            tray.update()
+
+    def _save_all(self, items: list[dict]) -> None:
+        ScheduledTransfers.save(items)
+        self.refresh()
+
+    def add(self, item: dict) -> None:
+        self._save_all(self.items + [item])
+
+    def replace(self, item: dict) -> None:
+        items = self.items
+        for index, existing in enumerate(items):
+            if existing["id"] == item["id"]:
+                items[index] = item
+                break
+        else:
+            items.append(item)
+        self._save_all(items)
+
+    def remove(self, item_id: str) -> None:
+        self._save_all([i for i in self.items if i["id"] != item_id])
+
+    def update(self, item_id: str, change) -> None:
+        items = self.items
+        for item in items:
+            if item["id"] == item_id:
+                change(item)
+        self._save_all(items)
+
+    @staticmethod
+    def missing_mount(job: dict) -> str | None:
+        """Cieľ alebo zdroj na disku, ktorý nie je pripojený (/media, /run/media, /mnt; vo Windowse písmeno disku)."""
+        for path in [job.get("destination", ""), *job.get("sources", [])]:
+            if not isinstance(path, str) or is_remote(path):
+                continue
+            if ON_WINDOWS:
+                drive = os.path.splitdrive(path)[0]
+                if drive and not os.path.exists(drive + "\\"):
+                    return drive
+                continue
+            # /media/používateľ/disk, /run/media/používateľ/disk, /mnt/disk
+            parts = Path(path).parts
+            for prefix, depth in ((("/", "media"), 4), (("/", "run", "media"), 5), (("/", "mnt"), 3)):
+                if parts[:len(prefix)] == prefix and len(parts) >= depth:
+                    mount = str(Path(*parts[:depth]))
+                    if not os.path.isdir(mount):
+                        return mount
+        return None
+
+    def remove_snapshots(self, base: str, names: list[str]) -> None:
+        """Staré snímky – len tie, ktoré appka sama vytvorila (zoznam v nastaveniach), na disku aj na serveri."""
+        names = [n for n in names if BACKUP_NAME_RE.match(n) and n not in (".", "..")]
+        if not names:
+            return
+        if is_remote(base):
+            host, path = split_remote(base)
+            targets = " ".join(shlex.quote(posixpath.join(path, n) if path else n) for n in names)
+            threading.Thread(target=lambda: self.window_._ssh(host, "rm -rf -- " + targets), daemon=True).start()
+        else:
+            for name in names:
+                shutil.rmtree(os.path.join(base, name), ignore_errors=True)
+
+    def run(self, item_id: str) -> None:
+        """Spustí naplánovaný prenos hneď (aj ručne z okna Prenosy)."""
+        item = next((i for i in self.items if i["id"] == item_id), None)
+        if item is None or self.is_running(item_id):
+            return
+        job = item["job"]
+        mount = self.missing_mount(job)
+        if mount:
+            self.finish(item_id, False, T("Disk %s nie je pripojený.") % mount, retry=True)
+            return
+        missing = next((s for s in job["sources"] if not is_remote(s) and not os.path.lexists(s)), None)
+        if missing:
+            self.finish(item_id, False, T("Zdroj sa nenašiel: %s") % missing, retry=False)
+            return
+        job, extra, snapshot = backup_run(item)
+        flags = (["--contents"] if job.get("contents") else []) + [f for f in job.get("flags", []) if isinstance(f, str)
+                                                                    and f != "--dry-run"] + extra
+        title = "⏰ " + (item.get("name") or SavedJobs.summary(job))
+        transfer = Job(job["mode"], job["destination"], list(job["sources"]), flags, title)
+        self.running[id(transfer)] = item_id
+        self.jobs[id(transfer)] = transfer
+        self.update(item_id, lambda i: i.update(lastRun=time.time(), runningSnapshot=snapshot))
+        self.window_.transfers.add(transfer)
+
+    def job_finished(self, job: Job | None, result: dict) -> bool:
+        """Volá okno po každom prenose. True = prenos spustil plánovač a sám ho vybavil (žiadne okno s chybou)."""
+        if job is None or id(job) not in self.running:
+            return False
+        item_id = self.running.pop(id(job))
+        self.jobs.pop(id(job), None)
+        text = result.get("error") or result.get("text", "")
+        if result.get("state") == "cancelled":
+            self.finish(item_id, False, T("Zrušené."), retry=False)
+        elif result.get("ok"):
+            self.finish(item_id, True, text, retry=False)
+        else:
+            self.finish(item_id, False, text, retry=result.get("rsyncStatus") in CONNECTION_STATUSES)
+        return True
+
+    def finish(self, item_id: str, succeeded: bool, text: str, retry: bool) -> None:
+        item = next((i for i in self.items if i["id"] == item_id), None)
+        if item is None:
+            return
+        name = item.get("name", "")
+        attempt = int(item.get("attempt") or 0)
+        if not succeeded and retry and attempt < SCHEDULE_MAX_RETRIES:
+            self.update(item_id, lambda i: i.update(attempt=attempt + 1, nextRun=time.time() + SCHEDULE_RETRY_DELAY,
+                                                     lastResult=text, lastSucceeded=False))
+            self.notify(T("Prenos „%s“ zlyhal – skúsim to znova o 5 minút") % name,
+                        T("Pokus %d zo %d: %s") % (attempt + 2, SCHEDULE_MAX_RETRIES + 1, text))
+            return
+        outdated: list[str] = []
+
+        def done(i: dict) -> None:
+            i.update(attempt=0, lastResult=text, lastSucceeded=succeeded, nextRun=self.next_epoch(i))
+            # Snímky: aj nedokončená sa eviduje (upratovanie ju neskôr zmaže), prepája sa len z úspešnej.
+            snapshot, backup = i.pop("runningSnapshot", None), i.get("backup")
+            if snapshot and isinstance(backup, dict):
+                names = [n for n in backup.get("snapshots") or [] if isinstance(n, str)]
+                if snapshot not in names:
+                    names.append(snapshot)
+                if succeeded:
+                    backup["lastGood"] = snapshot
+                keep = max(1, int(backup.get("keep") or 10))
+                while len(names) > keep and names[0] != backup.get("lastGood"):
+                    outdated.append(names.pop(0))
+                backup["snapshots"] = names
+        self.update(item_id, done)
+        self.remove_snapshots(item["job"]["destination"], outdated)
+        self.notify((T("Naplánovaný prenos „%s“ je hotový") if succeeded else T("Naplánovaný prenos „%s“ zlyhal")) % name, text)
+
+
+SCHEDULER: Scheduler | None = None
+BACKUP_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+
+
+def backup_run(item: dict, now: datetime.datetime | None = None) -> tuple[dict, list[str], str | None]:
+    """Úloha a ďalšie prepínače jadra pre jeden beh podľa spôsobu zálohy: update (jedna kópia), versions
+    (staré verzie do _verzie/dátum v cieli) alebo snapshots (nový priečinok s prepojením na predošlú snímku).
+    Vráti (úloha, prepínače, názov snímky alebo None)."""
+    job = dict(item["job"])
+    backup = item.get("backup") or {}
+    stamp = (now or datetime.datetime.now()).strftime("%Y-%m-%d_%H%M")
+    if backup.get("style") == "versions":
+        return job, ["--backup-dir", f"_verzie/{stamp}"], None
+    if backup.get("style") == "snapshots":
+        name = stamp if stamp not in (backup.get("snapshots") or []) else f"{stamp}-{int(time.time()) % 100}"
+        base = job["destination"]
+        job["destination"] = base + ("" if base.endswith(("/", "\\")) else "/") + name
+        if job["mode"] == "mirror":
+            job["mode"] = "copy"   # nový priečinok je vždy presná kópia zdroja
+        last = backup.get("lastGood")
+        extra = ["--link-dest", f"../{last}"] if isinstance(last, str) and BACKUP_NAME_RE.match(last) else []
+        return job, extra, name
+    return job, [], None
+
+
+class ScheduleDialog(QDialog):
+    """Naplánovať prenos: o chvíľu, jednorazovo v čase, každý deň, vo vybrané dni, každých N hodín; s ukážkou
+    prvého spustenia a upozornením, že appka musí bežať a počítač nezaspí."""
+
+    KINDS = (("O chvíľu", None), ("Jednorazovo v čase", "once"), ("Každý deň", "daily"),
+             ("Vo vybrané dni", "weekdays"), ("Opakovane každých N hodín", "interval"))
+    STYLES = (("Jedna aktuálna kópia – zmenené súbory sa prepíšu", "update"),
+              ("Kópia + staré verzie bokom (_verzie/dátum)", "versions"),
+              ("Každý beh do nového priečinka s dátumom (snímky)", "snapshots"))
+    STYLE_NOTES = {
+        "update": "Cieľ je vždy jedna aktuálna kópia. Zmenené súbory sa prepíšu, nedokončený súbor sa pri ďalšom behu dokončí.",
+        "versions": "Pred prepísaním alebo zmazaním sa stará verzia súboru presunie do priečinka _verzie/dátum v cieli – nič sa nestratí. Staré verzie zaberajú miesto; zmazať ich môžete kedykoľvek.",
+        "snapshots": "Každá záloha je v novom priečinku s dátumom a časom. Nezmenené súbory sa len prepoja s predošlou zálohou (nezaberajú miesto znova). Funguje na diskoch s pevnými odkazmi (APFS, ext4, NTFS) a na serveroch; na FAT/exFAT sa kopíruje všetko.",
+    }
+
+    def __init__(self, parent: QWidget, job: dict, name: str, existing: dict | None = None) -> None:
+        super().__init__(parent)
+        self.job, self.existing, self.result_item = dict(job), existing, None
+        self.setWindowTitle(T("Zmeniť čas prenosu") if existing else T("Naplánovať prenos"))
+        info = QLabel(SavedJobs.summary(job) + "\n\n" + T(
+            "Appka musí v tom čase bežať (stačí ikona v oznamovacej oblasti). Kým je niečo naplánované, počítač neprejde "
+            "do spánku sám od seba – obrazovka zhasnúť môže, zatvorenie veka notebooku ho však uspí. Keď spojenie so "
+            "serverom zlyhá alebo disk nie je pripojený, appka to skúsi znova 3-krát po 5 minútach.")
+            + ("\n\n" + T("Zrkadlenie zmaže v cieli súbory, ktoré v zdroji nie sú – v naplánovanom čase sa už nebude pýtať.")
+               if job.get("mode") == "mirror" else ""))
+        info.setWordWrap(True)
+        self.name = QLineEdit(existing.get("name", name) if existing else name)
+        self.mode = QComboBox()
+        for key, title in MODE_TITLES.items():
+            self.mode.addItem(T(title), key)
+        self.mode.setCurrentIndex(max(0, self.mode.findData(job.get("mode", "copy"))))
+        self.mode.setEnabled(existing is None)
+        self.kind = QComboBox()
+        for title, _key in self.KINDS:
+            self.kind.addItem(T(title))
+        self.minutes = QSpinBox()
+        self.minutes.setRange(1, 24 * 60)
+        self.minutes.setValue(10)
+        self.minutes.setSuffix(" " + T("minút"))
+        self.when = QDateTimeEdit(QDateTime.currentDateTime().addSecs(3600 - QDateTime.currentDateTime().time().minute() * 60))
+        self.when.setCalendarPopup(True)
+        self.days = []
+        day_row = QHBoxLayout()
+        for index, label in enumerate(WEEKDAY_NAMES):
+            box = QCheckBox(T(label))
+            box.setChecked(index < 5)
+            box.toggled.connect(self.update_preview)
+            self.days.append(box)
+            day_row.addWidget(box)
+        day_row.addStretch(1)
+        self.days_widget = QWidget()
+        self.days_widget.setLayout(day_row)
+        day_row.setContentsMargins(0, 0, 0, 0)
+        self.hours = QSpinBox()
+        self.hours.setRange(1, 24 * 7)
+        self.hours.setValue(6)
+        self.hours.setSuffix(" " + T("hodín"))
+        self.preview = QLabel()
+        self.preview.setStyleSheet("color: palette(placeholder-text)")
+        # Ako zálohovať a čo so súbormi, ktoré v cieli už sú.
+        self.style = QComboBox()
+        for title, key in self.STYLES:
+            self.style.addItem(T(title), key)
+        self.style_note = QLabel()
+        self.style_note.setWordWrap(True)
+        self.style_note.setStyleSheet("color: palette(placeholder-text)")
+        self.keep = QSpinBox()
+        self.keep.setRange(1, 1000)
+        self.keep.setValue(10)
+        self.keep.setSuffix(" " + T("posledných snímok (staršie sa zmažú)"))
+        flags = job.get("flags", [])
+        self.update_only = QCheckBox(T("Prepísať len staršie súbory (novšie v cieli nechať)"))
+        self.update_only.setChecked("--update-only" in flags)
+        self.skip_existing = QCheckBox(T("Neprepisovať súbory, ktoré v cieli už sú"))
+        self.skip_existing.setChecked("--skip-existing" in flags)
+        self.update_only.toggled.connect(lambda on: on and self.skip_existing.setChecked(False))
+        self.skip_existing.toggled.connect(lambda on: on and self.update_only.setChecked(False))
+        self.verify = QCheckBox(T("Po prenose overiť obsah kontrolnými súčtami"))
+        self.verify.setChecked("--no-verify" not in flags)
+        checks = QWidget()
+        checks_layout = QVBoxLayout(checks)
+        checks_layout.setContentsMargins(0, 0, 0, 0)
+        for box in (self.update_only, self.skip_existing, self.verify):
+            checks_layout.addWidget(box)
+        self.form = QFormLayout()
+        self.form.addRow(T("Názov:"), self.name)
+        self.form.addRow(T("Režim:"), self.mode)
+        self.form.addRow(T("Kedy:"), self.kind)
+        self.form.addRow(T("O:"), self.minutes)
+        self.form.addRow(T("Čas:"), self.when)
+        self.form.addRow(T("Dni:"), self.days_widget)
+        self.form.addRow(T("Každých:"), self.hours)
+        self.form.addRow("", self.preview)
+        self.form.addRow(T("Ako ukladať:"), self.style)
+        self.form.addRow("", self.style_note)
+        self.form.addRow(T("Ponechať:"), self.keep)
+        self.form.addRow(T("Súbory v cieli:"), checks)
+        buttons = QDialogButtonBox()
+        self.ok = buttons.addButton(T("Uložiť") if existing else T("Naplánovať"), QDialogButtonBox.ButtonRole.AcceptRole)
+        self.ok.setDefault(True)
+        buttons.addButton(T("Zrušiť"), QDialogButtonBox.ButtonRole.RejectRole).setAutoDefault(False)
+        buttons.accepted.connect(self.finish)
+        buttons.rejected.connect(self.reject)
+        layout = QVBoxLayout(self)
+        layout.addWidget(info)
+        layout.addLayout(self.form)
+        layout.addWidget(buttons)
+        if existing:
+            schedule = existing["schedule"]
+            index = next((n for n, (_t, key) in enumerate(self.KINDS) if key == schedule.get("kind")), 1)
+            self.kind.setCurrentIndex(index)
+            try:
+                self.when.setDateTime(QDateTime.fromString(schedule["date"][:16], "yyyy-MM-ddTHH:mm"))
+            except (KeyError, TypeError):
+                pass
+            self.hours.setValue(int(schedule.get("hours") or 6))
+            for index, box in enumerate(self.days):
+                box.setChecked(index in (schedule.get("weekdays") or []))
+            backup = existing.get("backup") or {}
+            self.style.setCurrentIndex(max(0, self.style.findData(backup.get("style", "update"))))
+            self.keep.setValue(int(backup.get("keep") or 10))
+        for signal_ in (self.kind.currentIndexChanged, self.minutes.valueChanged, self.when.dateTimeChanged,
+                        self.hours.valueChanged, self.style.currentIndexChanged):
+            signal_.connect(self.update_preview)
+        self.resize(560, self.sizeHint().height())
+        self.update_preview()
+
+    def schedule(self) -> dict | None:
+        key = self.KINDS[self.kind.currentIndex()][1]
+        if key is None:
+            start = datetime.datetime.now().replace(second=0, microsecond=0) + datetime.timedelta(minutes=self.minutes.value())
+            return {"kind": "once", "date": start.isoformat(timespec="minutes")}
+        chosen = self.when.dateTime().toString("yyyy-MM-ddTHH:mm")
+        schedule = {"kind": key, "date": chosen}
+        if key == "weekdays":
+            days = [index for index, box in enumerate(self.days) if box.isChecked()]
+            if not days:
+                return None
+            schedule["weekdays"] = days
+        if key == "interval":
+            schedule["hours"] = self.hours.value()
+        return schedule
+
+    def update_preview(self) -> None:
+        key = self.KINDS[self.kind.currentIndex()][1]
+        self.form.setRowVisible(self.minutes, key is None)
+        self.form.setRowVisible(self.when, key is not None)
+        self.form.setRowVisible(self.days_widget, key == "weekdays")
+        self.form.setRowVisible(self.hours, key == "interval")
+        self.when.setDisplayFormat("HH:mm" if key in ("daily", "weekdays") else "d. M. yyyy HH:mm")
+        style = self.style.currentData()
+        self.style_note.setText(T(self.STYLE_NOTES[style]))
+        self.form.setRowVisible(self.keep, style == "snapshots")
+        schedule = self.schedule()
+        first = schedule_next(schedule, datetime.datetime.now()) if schedule else None
+        if first:
+            self.preview.setText(T("Prvé spustenie: %s") % describe_when(first)
+                                 + ("" if schedule["kind"] == "once" else " · " + schedule_summary(schedule)))
+        else:
+            self.preview.setText(T("Vyberte aspoň jeden deň.") if key == "weekdays" else T("Tento čas už prešiel."))
+        self.ok.setEnabled(first is not None)
+
+    def finish(self) -> None:
+        schedule = self.schedule()
+        first = schedule_next(schedule, datetime.datetime.now()) if schedule else None
+        if first is None:
+            return
+        job = dict(self.job)
+        job["mode"] = self.mode.currentData()
+        flags = [f for f in job.get("flags", []) if f not in ("--dry-run", "--update-only", "--skip-existing", "--no-verify")]
+        if self.update_only.isChecked():
+            flags.append("--update-only")
+        if self.skip_existing.isChecked():
+            flags.append("--skip-existing")
+        if not self.verify.isChecked():
+            flags.append("--no-verify")
+        job["flags"] = flags
+        item = dict(self.existing) if self.existing else {"id": uuid.uuid4().hex, "job": job}
+        item["job"] = dict(item["job"], flags=flags) if self.existing else job
+        backup = dict(item.get("backup") or {})
+        backup["style"] = self.style.currentData()
+        backup["keep"] = self.keep.value()
+        item["backup"] = backup
+        item["name"] = self.name.text().strip()[:200] or SavedJobs.summary(job)
+        item["schedule"] = schedule
+        item["nextRun"] = first.timestamp()
+        item["attempt"] = 0
+        self.result_item = item
+        self.accept()
+
+
 class JobsDialog(QDialog):
     """Okno so zoznamom uložených úloh: spustiť, premenovať, odobrať."""
 
@@ -6674,12 +7399,15 @@ class JobsDialog(QDialog):
         self.setWindowTitle(T("Uložené úlohy"))
         self.resize(620, 380)
         self.chosen: dict | None = None
+        self.to_schedule: dict | None = None
         self.jobs = SavedJobs.load()
         self.list = QListWidget()
         self.list.itemDoubleClicked.connect(lambda _: self.run())
         self.list.currentRowChanged.connect(lambda _: self.update_buttons())
         self.run_button = QPushButton(T("Spustiť"))
         self.run_button.clicked.connect(self.run)
+        self.schedule_button = QPushButton(T("Naplánovať…"))
+        self.schedule_button.clicked.connect(self.schedule)
         self.rename_button = QPushButton(T("Premenovať…"))
         self.rename_button.clicked.connect(self.rename)
         self.remove_button = QPushButton(T("Odobrať"))
@@ -6687,7 +7415,7 @@ class JobsDialog(QDialog):
         done = QPushButton(T("Hotovo"))
         done.clicked.connect(self.reject)
         row = QHBoxLayout()
-        for button in (self.run_button, self.rename_button, self.remove_button):
+        for button in (self.run_button, self.schedule_button, self.rename_button, self.remove_button):
             button.setAutoDefault(False)
             row.addWidget(button)
         row.addStretch(1)
@@ -6711,12 +7439,17 @@ class JobsDialog(QDialog):
         return row if 0 <= row < len(self.jobs) else -1
 
     def update_buttons(self) -> None:
-        for button in (self.run_button, self.rename_button, self.remove_button):
+        for button in (self.run_button, self.schedule_button, self.rename_button, self.remove_button):
             button.setEnabled(self.selected() >= 0)
 
     def run(self) -> None:
         if self.selected() >= 0:
             self.chosen = self.jobs[self.selected()]
+            self.accept()
+
+    def schedule(self) -> None:
+        if self.selected() >= 0:
+            self.to_schedule = self.jobs[self.selected()]
             self.accept()
 
     def rename(self) -> None:
@@ -12199,6 +12932,11 @@ class MainWindow(QMainWindow):
         self.remote_editor.failure.connect(self.warn)
         self.transfers = Transfers()
         self.transfers.finishedJob.connect(self.job_finished)
+        global SCHEDULER
+        if SCHEDULER is None:
+            # Jeden plánovač pre celú appku (prvé okno); spustí sa, keď okno stojí.
+            SCHEDULER = Scheduler(self)
+            QTimer.singleShot(1500, SCHEDULER.begin)
         self.transfers.window_button.clicked.connect(self.show_transfers)
         self.transfers_window: TransfersWindow | None = None
         self.transfers.log_toggle.setToolTip(T("Zobraziť alebo skryť výpis rsyncu"))
@@ -12389,6 +13127,8 @@ class MainWindow(QMainWindow):
             item.triggered.connect(lambda _=False: action())
         add("Uložiť ako úlohu…", self.save_job_dialog, "Ctrl+S")
         add("Spravovať úlohy…", self.manage_jobs)
+        add("Naplánovať prenos…", self.schedule_dialog)
+        add("Naplánované prenosy…", self.show_transfers)
         menu.addSeparator()
         add("Pozastaviť alebo pokračovať v prenose", self.transfers.toggle_pause, "Ctrl+P", self.transfers.busy)
         add("Zrušiť prenos", lambda: self.transfers.cancel_clicked(), "Ctrl+.", self.transfers.busy)
@@ -12461,8 +13201,41 @@ class MainWindow(QMainWindow):
 
     def manage_jobs(self) -> None:
         dialog = JobsDialog(self)
-        if dialog.exec() == QDialog.DialogCode.Accepted and dialog.chosen:
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        if dialog.to_schedule:
+            self.schedule(dialog.to_schedule, dialog.to_schedule.get("name") or SavedJobs.summary(dialog.to_schedule))
+        elif dialog.chosen:
             self.run_saved(dialog.chosen)
+
+    def schedule_dialog(self) -> None:
+        """Úlohy → Naplánovať prenos…: označené položky (alebo obsah priečinka) do druhého panela v zvolený čas."""
+        source, target = self.active, self.passive
+        if source.archive or target.archive:
+            self.warn(T("Archív je len na čítanie"))
+            return
+        if not source.path or not target.path:
+            return
+        if source.remote and target.remote:
+            self.warn(T("Medzi dvoma servermi sa prenášať nedá"), T("rsync vie prenášať len medzi týmto počítačom a serverom."))
+            return
+        selection = [e.path for e in source.selected_entries()]
+        job = {"mode": "copy", "sources": selection or [source.path], "destination": target.path, "contents": not selection,
+               "flags": [f for f in self.options.flags() if f != "--dry-run"]}
+        self.schedule(job, f"{Pane.tab_title(source.path)} → {Pane.tab_title(target.path)}")
+
+    def schedule(self, job: dict, name: str, existing: dict | None = None) -> None:
+        job = {k: job[k] for k in ("mode", "sources", "destination", "contents", "flags") if k in job}
+        dialog = ScheduleDialog(self, job, name, existing)
+        if dialog.exec() != QDialog.DialogCode.Accepted or dialog.result_item is None or SCHEDULER is None:
+            return
+        item = dialog.result_item
+        if existing:
+            SCHEDULER.replace(item)
+        else:
+            SCHEDULER.add(item)
+        self.status(T("Naplánované: „%s“ %s – vidno ho v okne Prenosy.")
+                    % (item["name"], describe_when(datetime.datetime.fromtimestamp(item["nextRun"]))))
 
     def run_saved(self, job: dict) -> None:
         """Spustí uloženú úlohu. Zrkadlenie a presun si potvrdenie pýtajú samy."""
@@ -13202,8 +13975,23 @@ class MainWindow(QMainWindow):
             event.ignore()
             self.hide()
             return
+        pending = SCHEDULER.pending if SCHEDULER is not None and SCHEDULER.window_ is self else []
+        if pending and not self.transfers.busy:
+            first = pending[0]
+            box = QMessageBox(QMessageBox.Icon.Question, "Rsync Commander",
+                              T("Je naplánovaný prenos") if len(pending) == 1 else T("Naplánované prenosy (%d)") % len(pending), parent=self)
+            box.setInformativeText(T("Kým je appka vypnutá, naplánované prenosy sa nespustia. Najbližší: „%s“ %s. Po ďalšom spustení sa appka na zmeškané opýta.")
+                                   % (first.get("name", ""), describe_when(datetime.datetime.fromtimestamp(first["nextRun"]))))
+            leave = box.addButton(T("Ukončiť"), QMessageBox.ButtonRole.AcceptRole)
+            box.addButton(T("Nechať bežať"), QMessageBox.ButtonRole.RejectRole)
+            box.exec()
+            if box.clickedButton() is not leave:
+                event.ignore()
+                return
         if self.tray is not None:
             self.tray.icon.hide()
+        if SCHEDULER is not None and SCHEDULER.window_ is self:
+            SCHEDULER.guard.hold(False)
         if self.transfers.busy:
             answer = QMessageBox.question(self, T("Prenos beží"), T("Naozaj skončiť? Prenos sa zruší."))
             if answer != QMessageBox.StandardButton.Yes:
@@ -13583,6 +14371,12 @@ class MainWindow(QMainWindow):
                                job.title + " (SSH)"))
 
     def job_finished(self, job: Job | None, result: dict) -> None:
+        # Naplánovaný prenos vybaví plánovač (oznámenie, opakovanie) – bez okien, na ktoré by nikto neodpovedal.
+        if SCHEDULER is not None and SCHEDULER.job_finished(job, result):
+            for pane in (self.left, self.right):
+                if not pane.remote:
+                    pane.reload()
+            return
         if job is not None and result.get("missingRsync") and "--via-ssh" not in job.flags:
             host = next((split_remote(p)[0] for p in [job.destination, *job.sources] if is_remote(p)), None)
             if host:

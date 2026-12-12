@@ -229,6 +229,12 @@ enum RsyncCommand {
                 args.append("--bwlimit=\(max(1, Int((options.bwlimitMB * 1024).rounded())))")
             }
             if removeSources { args.append("--remove-source-files") }
+            if let dir = options.backupDir, JobOptions.isSafeBackupDir(dir) {
+                args += ["--backup", "--backup-dir=\(dir)"]
+            }
+            if let link = options.linkDest, JobOptions.isSafeLinkDest(link) {
+                args.append("--link-dest=\(link)")
+            }
         case .cleanup:
             return []
         }
@@ -239,6 +245,10 @@ enum RsyncCommand {
         if options.updateOnly == true { args.append("--update") }
         if let list = options.skipListPath { args.append("--exclude-from=\(Platform.toolPath(list))") }
         if options.mode == .mirror { args.append("--delete") }
+        // Priečinok verzií leží v cieli: zrkadlenie ho nesmie zmazať a overenie ho nesmie hlásiť ako rozdiel.
+        if let dir = options.backupDir, JobOptions.isSafeBackupDir(dir), let top = dir.split(separator: "/").first {
+            args.append("--exclude=/\(top)/")
+        }
         for pattern in options.excludePatterns { args.append("--exclude=\(pattern)") }
         if let list = options.filesFromPath { args.append("--files-from=\(Platform.toolPath(list))") }
         // SSH so zdieľaným spojením, aby sa heslo pýtalo raz a nie pri každej fáze.

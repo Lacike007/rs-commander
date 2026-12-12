@@ -356,7 +356,25 @@ if CommandLine.arguments.contains("--schedule-selftest") {
           at(2026, 12, 12, 18, 0), "každých 6 h, prvé spustenie v budúcnosti")
     check(TransferSchedule(kind: .daily, date: at(2020, 1, 1, 2, 30)).next(after: at(2027, 3, 27, 12, 0), calendar: calendar),
           at(2027, 3, 28, 3, 0), "o 2:30 v noc zmeny času (2:30 neexistuje → 3:00, raz za deň)")
-    print(ScheduledTransfers.isConnectionFailure(255) && !ScheduledTransfers.isConnectionFailure(23) ? "ok   kódy spojenia" : "FAIL kódy spojenia")
+    func flag(_ ok: Bool, _ what: String) {
+        if !ok { failed += 1 }
+        print(ok ? "ok  " : "FAIL", what)
+    }
+    flag(ScheduledTransfers.isConnectionFailure(255) && !ScheduledTransfers.isConnectionFailure(23), "kódy spojenia")
+    // Voľby pre jeden beh podľa spôsobu zálohy
+    var item = ScheduledTransfer(name: "t", options: JobOptions(mode: .mirror, sources: ["/a"], destination: "/zaloha"),
+                                 schedule: TransferSchedule(kind: .daily, date: now))
+    let runAt = at(2026, 12, 12, 15, 0)
+    item.backup = BackupSettings(style: .versions)
+    let versions = item.optionsForRun(at: runAt).options
+    flag(versions.backupDir?.hasPrefix("_verzie/2026-12-12_") == true && versions.destination == "/zaloha", "verzie: priečinok _verzie/dátum")
+    item.backup = BackupSettings(style: .snapshots, keep: 3, snapshots: ["2026-12-11_1500"], lastGood: "2026-12-11_1500")
+    let (snap, name) = item.optionsForRun(at: runAt)
+    flag(snap.destination == "/zaloha/" + (name ?? "?") && snap.linkDest == "../2026-12-11_1500" && snap.mode == .copy,
+         "snímky: nový priečinok, prepojenie s predošlou, kopírovanie")
+    flag(JobOptions.isSafeBackupDir("_verzie/2026-12-12_1500") && !JobOptions.isSafeBackupDir("../x") && !JobOptions.isSafeBackupDir("a/../b")
+         && !JobOptions.isSafeBackupDir("/abs") && JobOptions.isSafeLinkDest("../2026-12-11_1500") && !JobOptions.isSafeLinkDest("../a/b"),
+         "kontrola názvov záloh")
     exit(failed == 0 ? 0 : 1)
 }
 
@@ -1245,6 +1263,23 @@ if let flag = CommandLine.arguments.firstIndex(of: "--headless") {
     }
     if let i = rest.firstIndex(of: "--bw"), i + 1 < rest.count {
         options.bwlimitMB = Double(rest[i + 1]) ?? 0
+        rest.removeSubrange(i...(i + 1))
+    }
+    // Zálohy: staré verzie do priečinka v cieli, alebo nový priečinok s prepojením na predošlú zálohu.
+    if let i = rest.firstIndex(of: "--backup-dir"), i + 1 < rest.count {
+        guard JobOptions.isSafeBackupDir(rest[i + 1]) else {
+            FileHandle.standardError.write(Data("--backup-dir: \(L("len relatívna cesta bez „..“"))\n".utf8))
+            exit(2)
+        }
+        options.backupDir = rest[i + 1]
+        rest.removeSubrange(i...(i + 1))
+    }
+    if let i = rest.firstIndex(of: "--link-dest"), i + 1 < rest.count {
+        guard JobOptions.isSafeLinkDest(rest[i + 1]) else {
+            FileHandle.standardError.write(Data("--link-dest: \(L("len ../meno"))\n".utf8))
+            exit(2)
+        }
+        options.linkDest = rest[i + 1]
         rest.removeSubrange(i...(i + 1))
     }
     if let i = rest.firstIndex(of: "--no-verify") { options.verifyAfter = false; rest.remove(at: i) }

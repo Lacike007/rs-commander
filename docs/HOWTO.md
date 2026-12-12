@@ -24,6 +24,7 @@ Step-by-step recipes for common tasks.
 - [Compare two folders and transfer only the differences](#compare-two-folders-and-transfer-only-the-differences)
 - [Compare two files by content](#compare-two-files-by-content)
 - [Save a transfer as a job](#save-a-transfer-as-a-job)
+- [Scheduled transfers and backups](#scheduled-transfers-and-backups)
 - [Clipboard and drag and drop](#clipboard-and-drag-and-drop)
 - [Tabs, history, filter and folder sizes](#tabs-history-filter-and-folder-sizes)
 - [Find files](#find-files)
@@ -498,6 +499,39 @@ Useful for what you do repeatedly – for example backing up photos to an extern
    The app asks before running; mirror and move show the same confirmations as elsewhere.
 
 **Jobs → Manage Jobs…** renames or removes a job.
+
+## Scheduled transfers and backups
+
+“Copy this to the server in 10 minutes”, “back up Documents every evening at 22:00” – the app runs it itself,
+as long as it is running (the menu bar or tray icon is enough; no cron, launchd or Task Scheduler needed).
+
+1. Set the panes as for a normal transfer (select items, or nothing for the whole folder), then
+   **Jobs → Schedule Transfer…**. A saved job can be scheduled too: **Jobs → Manage Jobs… → Schedule…**.
+2. **When:** in N minutes, once at a time, every day, on chosen weekdays, or every N hours. The window shows
+   when it runs first.
+3. **How to store it:**
+   - **One current copy – changed files are overwritten** (default). A file that did not finish is
+     completed on the next run.
+   - **Copy + old versions aside:** before a file is overwritten or deleted, its old version is moved to
+     `_verzie/date` in the destination – nothing is lost. Delete old versions whenever you like.
+   - **A new dated folder on every run (snapshots):** like Time Machine. Unchanged files are only linked to
+     the previous backup (hard links), so they take no extra space. Keep the last N snapshots (default 10),
+     older ones are deleted – only the ones the app created itself. Works on APFS, ext4, NTFS and servers;
+     on FAT/exFAT every file is copied again.
+   - **Files in the destination:** overwrite only older files, or do not overwrite existing ones; verify
+     with checksums (on by default).
+4. The scheduled transfer appears at the top of the **Transfers** window (“⏰ Scheduled for 22:00”) with
+   **Run now**, **Change time** and **Cancel**; the next time is shown next to the menu bar icon (in the tray
+   tooltip on Linux and Windows).
+
+What the app does around it:
+- While anything is scheduled, the computer does not go to sleep when idle (the screen may turn off; closing
+  a laptop lid still puts it to sleep).
+- Two minutes before the start and after the end you get a notification. Nothing asks questions at that
+  time – a scheduled mirror is confirmed when you schedule it.
+- If the server cannot be reached or the disk is not connected, it tries again 3 times after 5 minutes.
+- When quitting it reminds you that scheduled transfers do not run while the app is closed; a run missed
+  while the app was not running is offered at the next start.
 
 ## Clipboard and drag and drop
 

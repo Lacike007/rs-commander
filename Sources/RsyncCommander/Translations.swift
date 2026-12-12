@@ -2225,6 +2225,40 @@ enum Translations {
             "Scheduled: “%@” %@ – you can see it in the Transfers window.",
         "Naplánovať…":
             "Schedule…",
+        "Prepísať len staršie súbory (novšie v cieli nechať)":
+            "Overwrite only older files (keep newer ones at the destination)",
+        "Neprepisovať súbory, ktoré v cieli už sú":
+            "Do not overwrite files that already exist at the destination",
+        "Po prenose overiť obsah kontrolnými súčtami":
+            "After transfer, verify content with checksums",
+        "Jedna aktuálna kópia – zmenené súbory sa prepíšu":
+            "One current copy – changed files are overwritten",
+        "Kópia + staré verzie bokom (_verzie/dátum)":
+            "Copy + old versions set aside (_verzie/date)",
+        "Každý beh do nového priečinka s dátumom (snímky)":
+            "Each run into a new dated folder (snapshots)",
+        "posledných snímok (staršie sa zmažú)":
+            "latest snapshots (older ones are deleted)",
+        "Ako ukladať:":
+            "How to save:",
+        "Ponechať:":
+            "Keep:",
+        "Súbory v cieli:":
+            "Files at destination:",
+        "Cieľ je vždy jedna aktuálna kópia. Zmenené súbory sa prepíšu, nedokončený súbor sa pri ďalšom behu dokončí.":
+            "The destination is always one current copy. Changed files are overwritten; an unfinished file is completed on the next run.",
+        "Pred prepísaním alebo zmazaním sa stará verzia súboru presunie do priečinka _verzie/dátum v cieli – nič sa nestratí. Staré verzie zaberajú miesto; zmazať ich môžete kedykoľvek.":
+            "Before a file is overwritten or deleted, its old version is moved to the _verzie/date folder at the destination – nothing is lost. Old versions take up space; you can delete them at any time.",
+        "Každá záloha je v novom priečinku s dátumom a časom. Nezmenené súbory sa len prepoja s predošlou zálohou (nezaberajú miesto znova). Funguje na diskoch s pevnými odkazmi (APFS, ext4, NTFS) a na serveroch; na FAT/exFAT sa kopíruje všetko.":
+            "Each backup goes into a new folder named with the date and time. Unchanged files are only linked to the previous backup (they do not take up space again). Works on disks with hard links (APFS, ext4, NTFS) and on servers; on FAT/exFAT everything is copied.",
+        "staré verzie v _verzie":
+            "old versions in _verzie",
+        "snímky %@/%@":
+            "snapshots %@/%@",
+        "len relatívna cesta bez „..“":
+            "relative path only, without “..”",
+        "len ../meno":
+            "only ../name",
     ]
     static let fr: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nCertains volumes n’ont pas de Corbeille – essayez Supprimer définitivement.",
@@ -3420,6 +3454,40 @@ enum Translations {
             "Planifié : « %@ » %@ – visible dans la fenêtre Transferts.",
         "Naplánovať…":
             "Planifier…",
+        "Prepísať len staršie súbory (novšie v cieli nechať)":
+            "Écraser uniquement les fichiers plus anciens (garder les plus récents dans la destination)",
+        "Neprepisovať súbory, ktoré v cieli už sú":
+            "Ne pas écraser les fichiers déjà présents dans la destination",
+        "Po prenose overiť obsah kontrolnými súčtami":
+            "Après le transfert, vérifier le contenu avec des sommes de contrôle",
+        "Jedna aktuálna kópia – zmenené súbory sa prepíšu":
+            "Une seule copie actuelle – les fichiers modifiés sont écrasés",
+        "Kópia + staré verzie bokom (_verzie/dátum)":
+            "Copie + anciennes versions mises de côté (_verzie/date)",
+        "Každý beh do nového priečinka s dátumom (snímky)":
+            "Chaque exécution dans un nouveau dossier daté (instantanés)",
+        "posledných snímok (staršie sa zmažú)":
+            "derniers instantanés (les plus anciens sont supprimés)",
+        "Ako ukladať:":
+            "Mode de sauvegarde :",
+        "Ponechať:":
+            "Conserver :",
+        "Súbory v cieli:":
+            "Fichiers dans la destination :",
+        "Cieľ je vždy jedna aktuálna kópia. Zmenené súbory sa prepíšu, nedokončený súbor sa pri ďalšom behu dokončí.":
+            "La destination est toujours une seule copie à jour. Les fichiers modifiés sont écrasés ; un fichier inachevé est terminé à l’exécution suivante.",
+        "Pred prepísaním alebo zmazaním sa stará verzia súboru presunie do priečinka _verzie/dátum v cieli – nič sa nestratí. Staré verzie zaberajú miesto; zmazať ich môžete kedykoľvek.":
+            "Avant d’être écrasée ou supprimée, l’ancienne version d’un fichier est déplacée dans le dossier _verzie/date de la destination – rien n’est perdu. Les anciennes versions occupent de l’espace ; vous pouvez les supprimer à tout moment.",
+        "Každá záloha je v novom priečinku s dátumom a časom. Nezmenené súbory sa len prepoja s predošlou zálohou (nezaberajú miesto znova). Funguje na diskoch s pevnými odkazmi (APFS, ext4, NTFS) a na serveroch; na FAT/exFAT sa kopíruje všetko.":
+            "Chaque sauvegarde est placée dans un nouveau dossier portant la date et l’heure. Les fichiers inchangés sont simplement liés à la sauvegarde précédente (ils n’occupent pas d’espace supplémentaire). Fonctionne sur les disques prenant en charge les liens physiques (APFS, ext4, NTFS) et sur les serveurs ; sur FAT/exFAT, tout est copié.",
+        "staré verzie v _verzie":
+            "anciennes versions dans _verzie",
+        "snímky %@/%@":
+            "instantanés %@/%@",
+        "len relatívna cesta bez „..“":
+            "chemin relatif uniquement, sans « .. »",
+        "len ../meno":
+            "uniquement ../nom",
     ]
     static let es: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nAlgunos volúmenes no tienen Papelera; prueba Eliminar permanentemente.",
@@ -4615,6 +4683,40 @@ enum Translations {
             "Programada: «%@» %@ – se ve en la ventana Transferencias.",
         "Naplánovať…":
             "Programar…",
+        "Prepísať len staršie súbory (novšie v cieli nechať)":
+            "Sobrescribir solo los archivos más antiguos (conservar los más nuevos en el destino)",
+        "Neprepisovať súbory, ktoré v cieli už sú":
+            "No sobrescribir los archivos que ya existen en el destino",
+        "Po prenose overiť obsah kontrolnými súčtami":
+            "Tras la transferencia, verificar el contenido con sumas de verificación",
+        "Jedna aktuálna kópia – zmenené súbory sa prepíšu":
+            "Una copia actual – los archivos modificados se sobrescriben",
+        "Kópia + staré verzie bokom (_verzie/dátum)":
+            "Copia + versiones antiguas aparte (_verzie/fecha)",
+        "Každý beh do nového priečinka s dátumom (snímky)":
+            "Cada ejecución en una carpeta nueva con fecha (instantáneas)",
+        "posledných snímok (staršie sa zmažú)":
+            "últimas instantáneas (las más antiguas se eliminan)",
+        "Ako ukladať:":
+            "Cómo guardar:",
+        "Ponechať:":
+            "Conservar:",
+        "Súbory v cieli:":
+            "Archivos en el destino:",
+        "Cieľ je vždy jedna aktuálna kópia. Zmenené súbory sa prepíšu, nedokončený súbor sa pri ďalšom behu dokončí.":
+            "El destino es siempre una única copia actual. Los archivos modificados se sobrescriben; un archivo sin terminar se completa en la siguiente ejecución.",
+        "Pred prepísaním alebo zmazaním sa stará verzia súboru presunie do priečinka _verzie/dátum v cieli – nič sa nestratí. Staré verzie zaberajú miesto; zmazať ich môžete kedykoľvek.":
+            "Antes de sobrescribirse o eliminarse, la versión antigua de un archivo se mueve a la carpeta _verzie/fecha del destino: no se pierde nada. Las versiones antiguas ocupan espacio; puede eliminarlas cuando quiera.",
+        "Každá záloha je v novom priečinku s dátumom a časom. Nezmenené súbory sa len prepoja s predošlou zálohou (nezaberajú miesto znova). Funguje na diskoch s pevnými odkazmi (APFS, ext4, NTFS) a na serveroch; na FAT/exFAT sa kopíruje všetko.":
+            "Cada copia de seguridad va a una carpeta nueva con la fecha y la hora. Los archivos sin cambios solo se enlazan con la copia anterior (no vuelven a ocupar espacio). Funciona en discos con enlaces físicos (APFS, ext4, NTFS) y en servidores; en FAT/exFAT se copia todo.",
+        "staré verzie v _verzie":
+            "versiones antiguas en _verzie",
+        "snímky %@/%@":
+            "instantáneas %@/%@",
+        "len relatívna cesta bez „..“":
+            "solo ruta relativa, sin «..»",
+        "len ../meno":
+            "solo ../nombre",
     ]
     static let cs: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nNěkteré disky Koš nemají – zkuste Smazat natrvalo.",
@@ -5810,6 +5912,40 @@ enum Translations {
             "Naplánováno: „%@“ %@ – vidět v okně Přenosy.",
         "Naplánovať…":
             "Naplánovat…",
+        "Prepísať len staršie súbory (novšie v cieli nechať)":
+            "Přepsat jen starší soubory (novější v cíli ponechat)",
+        "Neprepisovať súbory, ktoré v cieli už sú":
+            "Nepřepisovat soubory, které už v cíli jsou",
+        "Po prenose overiť obsah kontrolnými súčtami":
+            "Po přenosu ověřit obsah kontrolními součty",
+        "Jedna aktuálna kópia – zmenené súbory sa prepíšu":
+            "Jedna aktuální kopie – změněné soubory se přepíšou",
+        "Kópia + staré verzie bokom (_verzie/dátum)":
+            "Kopie + staré verze stranou (_verzie/datum)",
+        "Každý beh do nového priečinka s dátumom (snímky)":
+            "Každý běh do nové složky s datem (snímky)",
+        "posledných snímok (staršie sa zmažú)":
+            "posledních snímků (starší se smažou)",
+        "Ako ukladať:":
+            "Jak ukládat:",
+        "Ponechať:":
+            "Ponechat:",
+        "Súbory v cieli:":
+            "Soubory v cíli:",
+        "Cieľ je vždy jedna aktuálna kópia. Zmenené súbory sa prepíšu, nedokončený súbor sa pri ďalšom behu dokončí.":
+            "Cíl je vždy jedna aktuální kopie. Změněné soubory se přepíšou, nedokončený soubor se při dalším běhu dokončí.",
+        "Pred prepísaním alebo zmazaním sa stará verzia súboru presunie do priečinka _verzie/dátum v cieli – nič sa nestratí. Staré verzie zaberajú miesto; zmazať ich môžete kedykoľvek.":
+            "Před přepsáním nebo smazáním se stará verze souboru přesune do složky _verzie/datum v cíli – nic se neztratí. Staré verze zabírají místo; smazat je můžete kdykoli.",
+        "Každá záloha je v novom priečinku s dátumom a časom. Nezmenené súbory sa len prepoja s predošlou zálohou (nezaberajú miesto znova). Funguje na diskoch s pevnými odkazmi (APFS, ext4, NTFS) a na serveroch; na FAT/exFAT sa kopíruje všetko.":
+            "Každá záloha je v nové složce s datem a časem. Nezměněné soubory se jen propojí s předchozí zálohou (nezabírají místo znovu). Funguje na discích s pevnými odkazy (APFS, ext4, NTFS) a na serverech; na FAT/exFAT se kopíruje vše.",
+        "staré verzie v _verzie":
+            "staré verze v _verzie",
+        "snímky %@/%@":
+            "snímky %@/%@",
+        "len relatívna cesta bez „..“":
+            "jen relativní cesta bez „..“",
+        "len ../meno":
+            "jen ../jméno",
     ]
     static let pl: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nNiektóre woluminy nie mają kosza – spróbuj Usuń trwale.",
@@ -7005,6 +7141,40 @@ enum Translations {
             "Zaplanowano: „%@” %@ – widać w oknie Transfery.",
         "Naplánovať…":
             "Zaplanuj…",
+        "Prepísať len staršie súbory (novšie v cieli nechať)":
+            "Nadpisuj tylko starsze pliki (nowsze w miejscu docelowym zostaw)",
+        "Neprepisovať súbory, ktoré v cieli už sú":
+            "Nie nadpisuj plików, które już są w miejscu docelowym",
+        "Po prenose overiť obsah kontrolnými súčtami":
+            "Po transferze zweryfikuj zawartość sumami kontrolnymi",
+        "Jedna aktuálna kópia – zmenené súbory sa prepíšu":
+            "Jedna aktualna kopia – zmienione pliki są nadpisywane",
+        "Kópia + staré verzie bokom (_verzie/dátum)":
+            "Kopia + stare wersje osobno (_verzie/data)",
+        "Každý beh do nového priečinka s dátumom (snímky)":
+            "Każde uruchomienie do nowego folderu z datą (migawki)",
+        "posledných snímok (staršie sa zmažú)":
+            "ostatnich migawek (starsze zostaną usunięte)",
+        "Ako ukladať:":
+            "Jak zapisywać:",
+        "Ponechať:":
+            "Zachowaj:",
+        "Súbory v cieli:":
+            "Pliki w miejscu docelowym:",
+        "Cieľ je vždy jedna aktuálna kópia. Zmenené súbory sa prepíšu, nedokončený súbor sa pri ďalšom behu dokončí.":
+            "Cel to zawsze jedna aktualna kopia. Zmienione pliki są nadpisywane, niedokończony plik zostanie dokończony przy następnym uruchomieniu.",
+        "Pred prepísaním alebo zmazaním sa stará verzia súboru presunie do priečinka _verzie/dátum v cieli – nič sa nestratí. Staré verzie zaberajú miesto; zmazať ich môžete kedykoľvek.":
+            "Przed nadpisaniem lub usunięciem stara wersja pliku jest przenoszona do folderu _verzie/data w miejscu docelowym – nic nie zginie. Stare wersje zajmują miejsce; możesz je usunąć w dowolnej chwili.",
+        "Každá záloha je v novom priečinku s dátumom a časom. Nezmenené súbory sa len prepoja s predošlou zálohou (nezaberajú miesto znova). Funguje na diskoch s pevnými odkazmi (APFS, ext4, NTFS) a na serveroch; na FAT/exFAT sa kopíruje všetko.":
+            "Każda kopia zapasowa trafia do nowego folderu z datą i godziną. Niezmienione pliki są tylko dowiązywane do poprzedniej kopii (nie zajmują miejsca ponownie). Działa na dyskach z twardymi dowiązaniami (APFS, ext4, NTFS) oraz na serwerach; na FAT/exFAT kopiowane jest wszystko.",
+        "staré verzie v _verzie":
+            "stare wersje w _verzie",
+        "snímky %@/%@":
+            "migawki %@/%@",
+        "len relatívna cesta bez „..“":
+            "tylko ścieżka względna bez „..”",
+        "len ../meno":
+            "tylko ../nazwa",
     ]
 
     static func table(_ language: String) -> [String: String] {

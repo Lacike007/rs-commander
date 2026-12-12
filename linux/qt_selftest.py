@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
@@ -2097,6 +2098,103 @@ check("pu rtscts           No" in (base / ".minirc.rsc").read_text(), "sériová
 serial_dialog = rc.SerialConsoleDialog(window, str(base))
 check(serial_dialog.speed.count() == 6 and serial_dialog.log.isEnabled(), "sériová konzola: okno")
 serial_dialog.done(0)
+
+# Naplánované prenosy: výpočet času, beh v čase, opakovanie pri nepripojenom disku, dialóg a okno Prenosy
+import datetime as _dt
+_now = _dt.datetime(2026, 12, 12, 15, 0)  # sobota
+_sn = rc.schedule_next
+check(_sn({"kind": "once", "date": "2026-12-12T16:00"}, _now) == _dt.datetime(2026, 12, 12, 16, 0), "plán: jednorazovo v budúcnosti")
+check(_sn({"kind": "once", "date": "2026-12-12T14:00"}, _now) is None, "plán: jednorazovo, čas prešiel")
+check(_sn({"kind": "daily", "date": "2020-01-01T12:00"}, _now) == _dt.datetime(2026, 12, 13, 12, 0), "plán: každý deň – zajtra")
+check(_sn({"kind": "weekdays", "date": "2020-01-01T07:30", "weekdays": [0, 2]}, _now) == _dt.datetime(2026, 12, 14, 7, 30),
+      "plán: Po a St – zo soboty na pondelok")
+check(_sn({"kind": "weekdays", "date": "2020-01-01T14:00", "weekdays": [5]}, _now) == _dt.datetime(2026, 12, 19, 14, 0),
+      "plán: sobota 14:00 – o týždeň")
+check(_sn({"kind": "weekdays", "date": "2020-01-01T14:00", "weekdays": []}, _now) is None, "plán: žiadny deň")
+check(_sn({"kind": "interval", "date": "2026-12-12T10:00", "hours": 6}, _now) == _dt.datetime(2026, 12, 12, 16, 0),
+      "plán: každých 6 h")
+check(rc.schedule_summary({"kind": "weekdays", "date": "2020-01-01T07:30", "weekdays": [0, 4]}) == "Po, Pi o 07:30",
+      "plán: popis dní")
+if not WIN:
+    check(rc.Scheduler.missing_mount({"destination": "/media/nikto-rscc/ZiadnyDisk/zaloha", "sources": []})
+          == "/media/nikto-rscc/ZiadnyDisk", "plán: nepripojený disk sa rozpozná")
+scheduler = rc.SCHEDULER
+check(scheduler is not None and scheduler.timer.isActive(), "plánovač beží")
+sched_src = base / "plan-zdroj"
+sched_dst = base / "plan-ciel"
+(sched_src / "Photos").mkdir(parents=True)
+sched_dst.mkdir()
+(sched_src / "Photos" / "a.jpg").write_bytes(os.urandom(120_000))
+rc.ScheduledTransfers.save([])
+item = {"id": "test-plan", "name": "Skúška plánovača", "job": {"mode": "copy", "sources": [str(sched_src / "Photos")],
+        "destination": str(sched_dst), "contents": False, "flags": []},
+        "schedule": {"kind": "once", "date": "2026-01-01T00:00"}, "nextRun": time.time() - 1, "attempt": 0}
+answers["shown"] = []
+scheduler.add(item)
+check(scheduler.guard.held, "plánovač drží počítač hore, kým je niečo naplánované")
+scheduler.tick()
+wait(lambda: idle(window) and not scheduler.running, 60)
+saved = next(i for i in rc.ScheduledTransfers.load() if i["id"] == "test-plan")
+check((sched_dst / "Photos" / "a.jpg").read_bytes() == (sched_src / "Photos" / "a.jpg").read_bytes(),
+      "plán: prenos prebehol v naplánovanom čase")
+check(saved.get("lastSucceeded") is True and saved.get("nextRun") is None, f"plán: výsledok uložený ({saved.get('lastResult')})")
+check(not answers["shown"], f"plán: žiadne okno s otázkou ({answers['shown'][:2]})")
+check(not scheduler.guard.held, "plán: po poslednom prenose sa počítač môže uspať")
+if not WIN:
+    retry = dict(item, id="test-retry", nextRun=time.time() - 1,
+                 job=dict(item["job"], destination="/media/nikto-rscc/ZiadnyDisk/zaloha"))
+    scheduler.add(retry)
+    scheduler.tick()
+    saved = next(i for i in rc.ScheduledTransfers.load() if i["id"] == "test-retry")
+    check(saved.get("attempt") == 1 and 250 < saved["nextRun"] - time.time() < 310,
+          "plán: nepripojený disk – ďalší pokus o 5 minút")
+# Zálohy: staré verzie do _verzie/dátum a snímky s prepojením na predošlú (najstaršia sa zmaže)
+job, extra, snap = rc.backup_run(dict(item, backup={"style": "versions"}), _dt.datetime(2026, 12, 12, 16, 0))
+check(extra == ["--backup-dir", "_verzie/2026-12-12_1600"] and snap is None, f"záloha: verzie {extra}")
+snap_dst = base / "plan-snimky"
+(snap_dst / "2026-01-01_0000").mkdir(parents=True)
+(snap_dst / "2026-01-02_0000" / "Photos").mkdir(parents=True)
+shutil.copy2(sched_src / "Photos" / "a.jpg", snap_dst / "2026-01-02_0000" / "Photos" / "a.jpg")
+snap_item = dict(item, id="test-snap", nextRun=time.time() - 1, job=dict(item["job"], destination=str(snap_dst)),
+                 backup={"style": "snapshots", "keep": 2, "snapshots": ["2026-01-01_0000", "2026-01-02_0000"],
+                         "lastGood": "2026-01-02_0000"})
+scheduler.add(snap_item)
+scheduler.tick()
+wait(lambda: idle(window) and not scheduler.running, 60)
+saved = next(i for i in rc.ScheduledTransfers.load() if i["id"] == "test-snap")
+newest = saved["backup"]["lastGood"]
+check(saved.get("lastSucceeded") is True and newest not in ("2026-01-02_0000", None)
+      and saved["backup"]["snapshots"] == ["2026-01-02_0000", newest], f"záloha: nová snímka {saved['backup']}")
+check(not (snap_dst / "2026-01-01_0000").exists(), "záloha: najstaršia snímka sa zmazala")
+if not WIN:
+    check(os.stat(snap_dst / newest / "Photos" / "a.jpg").st_ino == os.stat(snap_dst / "2026-01-02_0000" / "Photos" / "a.jpg").st_ino,
+          "záloha: nezmenený súbor je pevný odkaz na predošlú snímku")
+dialog = rc.ScheduleDialog(window, item["job"], "Skúška")
+dialog.kind.setCurrentIndex(3)   # vo vybrané dni
+for box in dialog.days:
+    box.setChecked(False)
+check(not dialog.ok.isEnabled(), "plán: bez dňa sa naplánovať nedá")
+dialog.kind.setCurrentIndex(2)   # každý deň
+dialog.finish()
+check(dialog.result_item is not None and dialog.result_item["schedule"]["kind"] == "daily"
+      and dialog.result_item["nextRun"] > time.time(), "plán: dialóg vyrobí denný plán")
+dialog.kind.setCurrentIndex(0)   # o chvíľu
+dialog.minutes.setValue(10)
+dialog.style.setCurrentIndex(1)  # verzie
+dialog.update_only.setChecked(True)
+dialog.skip_existing.setChecked(True)
+check(not dialog.update_only.isChecked(), "záloha: „len staršie“ a „neprepisovať“ sa vylučujú")
+dialog.finish()
+check(dialog.result_item["backup"]["style"] == "versions" and "--skip-existing" in dialog.result_item["job"]["flags"],
+      "záloha: dialóg uloží spôsob a voľby")
+check(570 < dialog.result_item["nextRun"] - time.time() < 610, "plán: o 10 minút")
+window.show_transfers()
+QApplication.processEvents()
+rows = window.transfers_window.scheduled_layout.count()
+check(rows == len(rc.ScheduledTransfers.load()) and rows >= 1, f"okno Prenosy ukazuje naplánované ({rows})")
+window.transfers_window.close()
+rc.ScheduledTransfers.save([])
+scheduler.refresh()
 
 # Jedna bežiaca appka
 if WIN:

@@ -24,6 +24,7 @@ Postupy pre bežné úlohy, krok za krokom.
 - [Porovnať dva priečinky a preniesť len rozdiely](#porovnať-dva-priečinky-a-preniesť-len-rozdiely)
 - [Porovnať dva súbory podľa obsahu](#porovnať-dva-súbory-podľa-obsahu)
 - [Uložiť si prenos ako úlohu](#uložiť-si-prenos-ako-úlohu)
+- [Naplánované prenosy a zálohy](#naplánované-prenosy-a-zálohy)
 - [Schránka a ťahanie myšou](#schránka-a-ťahanie-myšou)
 - [Karty, história, filter a veľkosť priečinkov](#karty-história-filter-a-veľkosť-priečinkov)
 - [Hľadať súbory](#hľadať-súbory)
@@ -485,6 +486,39 @@ Hodí sa na to, čo robíte opakovane – napríklad zálohu fotiek na externý 
    Pred spustením sa appka opýta; pri zrkadlení a presune platia rovnaké potvrdenia ako inde.
 
 **Úlohy → Spravovať úlohy…** úlohu premenuje alebo odoberie.
+
+## Naplánované prenosy a zálohy
+
+„Toto skopíruj na server o 10 minút“, „Dokumenty zálohuj každý večer o 22:00“ – appka to spustí sama, kým
+beží (stačí ikona v menu lište alebo v oznamovacej oblasti; netreba cron, launchd ani Plánovač úloh).
+
+1. Nastavte panely ako pri bežnom prenose (označte položky, alebo nič pre celý priečinok) a dajte
+   **Úlohy → Naplánovať prenos…**. Naplánovať sa dá aj uložená úloha: **Úlohy → Spravovať úlohy… → Naplánovať…**.
+2. **Kedy:** o N minút, jednorazovo v čase, každý deň, vo vybrané dni alebo každých N hodín. Okno ukáže,
+   kedy sa spustí prvýkrát.
+3. **Ako ukladať:**
+   - **Jedna aktuálna kópia – zmenené súbory sa prepíšu** (predvolené). Nedokončený súbor sa pri ďalšom
+     behu dokončí.
+   - **Kópia + staré verzie bokom:** pred prepísaním alebo zmazaním sa stará verzia súboru presunie do
+     `_verzie/dátum` v cieli – nič sa nestratí. Staré verzie môžete kedykoľvek zmazať.
+   - **Každý beh do nového priečinka s dátumom (snímky):** ako Time Machine. Nezmenené súbory sa len prepoja
+     s predošlou zálohou (pevné odkazy), takže nezaberajú miesto znova. Ponechá sa posledných N snímok
+     (predvolene 10), staršie sa zmažú – len tie, ktoré appka sama vytvorila. Funguje na APFS, ext4, NTFS
+     a na serveroch; na FAT/exFAT sa kopíruje všetko znova.
+   - **Súbory v cieli:** prepísať len staršie, alebo neprepisovať existujúce; overiť kontrolnými súčtami
+     (predvolene zapnuté).
+4. Naplánovaný prenos je navrchu okna **Prenosy** („⏰ Naplánované na 22:00“) s tlačidlami **Spustiť teraz**,
+   **Zmeniť čas** a **Zrušiť**; najbližší čas vidno pri ikone v menu lište (na Linuxe a vo Windowse v bublinke
+   ikony v oznamovacej oblasti).
+
+Čo appka robí okolo toho:
+- Kým je niečo naplánované, počítač pri nečinnosti nezaspí (obrazovka zhasnúť môže; zatvorenie veka notebooku
+  ho uspí aj tak).
+- Dve minúty pred štartom a po skončení príde oznámenie. V tom čase sa na nič nepýta – zrkadlenie potvrdíte
+  už pri plánovaní.
+- Keď server nie je dostupný alebo disk nie je pripojený, skúsi to znova 3-krát po 5 minútach.
+- Pri ukončení pripomenie, že kým je appka vypnutá, naplánované prenosy sa nespustia; zmeškaný beh ponúkne
+  pri ďalšom štarte.
 
 ## Schránka a ťahanie myšou
 

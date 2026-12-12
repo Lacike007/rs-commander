@@ -91,6 +91,34 @@ struct TransferSchedule: Codable, Equatable {
     }
 }
 
+/// Ako zálohovať: jedna aktuálna kópia (zmenené súbory sa prepíšu), kópia so starými verziami bokom
+/// (_verzie/dátum v cieli), alebo každý beh do nového priečinka s dátumom (snímky s pevnými odkazmi).
+struct BackupSettings: Codable, Equatable {
+    enum Style: String, Codable, CaseIterable { case update, versions, snapshots }
+    var style: Style = .update
+    /// Snímky: koľko posledných ponechať (staršie appka zmaže).
+    var keep = 10
+    /// Snímky, ktoré appka vytvorila (len tie môže pri upratovaní zmazať), od najstaršej.
+    var snapshots: [String] = []
+    /// Posledná úspešná snímka – z nej sa prepájajú nezmenené súbory.
+    var lastGood: String?
+
+    static let versionsFolder = "_verzie"
+
+    /// Názov priečinka zálohy podľa času spustenia (2026-12-12_1500).
+    static func stamp(_ date: Date = Date()) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd_HHmm"
+        return formatter.string(from: date)
+    }
+
+    /// Cieľ snímky: priečinok zálohy + názov snímky (aj na serveri „server:/cesta“).
+    static func join(_ base: String, _ name: String) -> String {
+        base.hasSuffix("/") ? base + name : base + "/" + name
+    }
+}
+
 /// Naplánovaný prenos: čo (voľby ako pri uloženej úlohe), kedy, a výsledok posledného behu.
 struct ScheduledTransfer: Codable, Equatable {
     var id = UUID()
@@ -104,6 +132,31 @@ struct ScheduledTransfer: Codable, Equatable {
     var lastSucceeded: Bool?
     /// Koľký opakovaný pokus po zlyhaní spojenia (0 = riadny beh).
     var attempt = 0
+    /// Ako zálohovať (nil = jedna aktuálna kópia, ako pri bežnom prenose).
+    var backup: BackupSettings?
+    /// Snímka, do ktorej práve beží prenos (po úspechu sa zapíše medzi snímky).
+    var runningSnapshot: String?
+
+    /// Voľby pre jeden beh: verzie do _verzie/dátum, alebo nový priečinok s prepojením na predošlú snímku.
+    func optionsForRun(at date: Date = Date()) -> (options: JobOptions, snapshot: String?) {
+        var run = options
+        guard let backup else { return (run, nil) }
+        let stamp = BackupSettings.stamp(date)
+        switch backup.style {
+        case .update:
+            return (run, nil)
+        case .versions:
+            run.backupDir = BackupSettings.versionsFolder + "/" + stamp
+            return (run, nil)
+        case .snapshots:
+            var name = stamp
+            if backup.snapshots.contains(name) { name += "-" + String(Int(date.timeIntervalSince1970) % 100) }
+            run.destination = BackupSettings.join(options.destination, name)
+            if run.mode == .mirror { run.mode = .copy }   // nový priečinok je vždy presná kópia zdroja
+            if let previous = backup.lastGood { run.linkDest = "../" + previous }
+            return (run, name)
+        }
+    }
 }
 
 enum ScheduledTransfers {
@@ -248,12 +301,16 @@ final class TransferScheduler {
             finish(id, succeeded: false, text: L("Disk \(volume) nie je pripojený."), retry: true)
             return
         }
-        guard let job = start?(item.options) else {
+        let (options, snapshot) = item.optionsForRun()
+        guard let job = start?(options) else {
             finish(id, succeeded: false, text: L("Prenos sa nepodarilo spustiť."), retry: false)
             return
         }
         running[job.id] = id
-        update(id) { $0.lastRun = Date() }
+        update(id) {
+            $0.lastRun = Date()
+            $0.runningSnapshot = snapshot
+        }
     }
 
     /// Volá AppDelegate po skončení každej úlohy. Vráti true, ak úlohu spustil plánovač a sám ju vybavil
@@ -288,16 +345,44 @@ final class TransferScheduler {
                     L("Pokus \(attempt + 1) zo \(ScheduledTransfers.maxRetries + 1): \(text)"))
             return
         }
+        var outdated: [String] = []
         update(id) {
             $0.attempt = 0
             $0.lastResult = text
             $0.lastSucceeded = succeeded
             $0.nextRun = $0.schedule.next(after: Date())
+            // Snímky: aj nedokončená sa eviduje (upratovanie ju neskôr zmaže), prepája sa len z úspešnej.
+            if let snapshot = $0.runningSnapshot, var backup = $0.backup {
+                if !backup.snapshots.contains(snapshot) { backup.snapshots.append(snapshot) }
+                if succeeded { backup.lastGood = snapshot }
+                while backup.snapshots.count > max(1, backup.keep), let oldest = backup.snapshots.first,
+                      oldest != backup.lastGood {
+                    outdated.append(oldest)
+                    backup.snapshots.removeFirst()
+                }
+                $0.backup = backup
+            }
+            $0.runningSnapshot = nil
         }
+        removeSnapshots(outdated, in: item.options.destination)
         if succeeded {
             notify?(L("Naplánovaný prenos „\(item.name)“ je hotový"), text)
         } else {
             notify?(L("Naplánovaný prenos „\(item.name)“ zlyhal"), text)
+        }
+    }
+
+    /// Staré snímky (len tie, ktoré appka sama vytvorila) – na disku aj na serveri.
+    private func removeSnapshots(_ names: [String], in base: String) {
+        let safe = names.filter { JobOptions.isSafeBackupDir($0) && !$0.contains("/") }
+        guard !safe.isEmpty else { return }
+        if let remote = RemoteLocation(base) {
+            let paths = safe.map { "'" + BackupSettings.join(remote.path, $0).replacingOccurrences(of: "'", with: "'\\''") + "'" }
+            SSH.run(host: remote.host, command: "rm -rf -- " + paths.joined(separator: " ")) { _, _ in }
+        } else {
+            for name in safe {
+                try? FileManager.default.removeItem(atPath: BackupSettings.join(base, name))
+            }
         }
     }
 
@@ -325,6 +410,18 @@ final class ScheduleEditor: NSObject, NSTextFieldDelegate {
     private let hours = NSTextField(string: "6")
     private var dayBoxes: [Int: NSButton] = [:]
     private let preview = NSTextField(labelWithString: "")
+    private let style = NSPopUpButton()
+    private let styleNote = NSTextField(wrappingLabelWithString: "")
+    private let keep = NSTextField(string: "10")
+    private let updateOnly = NSButton(checkboxWithTitle: L("Prepísať len staršie súbory (novšie v cieli nechať)"), target: nil, action: nil)
+    private let skipExisting = NSButton(checkboxWithTitle: L("Neprepisovať súbory, ktoré v cieli už sú"), target: nil, action: nil)
+    private let verify = NSButton(checkboxWithTitle: L("Po prenose overiť obsah kontrolnými súčtami"), target: nil, action: nil)
+
+    private static let styles: [(title: String, style: BackupSettings.Style)] = [
+        (L("Jedna aktuálna kópia – zmenené súbory sa prepíšu"), .update),
+        (L("Kópia + staré verzie bokom (_verzie/dátum)"), .versions),
+        (L("Každý beh do nového priečinka s dátumom (snímky)"), .snapshots),
+    ]
     private var grid: NSGridView!
     private weak var alert: NSAlert?
 
@@ -383,6 +480,26 @@ final class ScheduleEditor: NSObject, NSTextFieldDelegate {
             field.alignment = .right
             return field
         }
+        style.addItems(withTitles: Self.styles.map { $0.title })
+        style.target = self
+        style.action = #selector(changed)
+        styleNote.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        styleNote.textColor = .secondaryLabelColor
+        styleNote.preferredMaxLayoutWidth = 420
+        keep.delegate = self
+        keep.widthAnchor.constraint(equalToConstant: 60).isActive = true
+        let keepRow = NSStackView(views: [keep, NSTextField(labelWithString: L("posledných snímok (staršie sa zmažú)"))])
+        verify.state = options.verifyAfter ? .on : .off
+        updateOnly.state = options.updateOnly == true ? .on : .off
+        skipExisting.state = options.ignoreExisting == true ? .on : .off
+        for box in [updateOnly, skipExisting] {
+            box.target = self
+            box.action = #selector(exclusiveTapped(_:))
+        }
+        let checks = NSStackView(views: [updateOnly, skipExisting, verify])
+        checks.orientation = .vertical
+        checks.alignment = .leading
+        checks.spacing = 4
         grid = NSGridView(views: [
             [label(L("Názov:")), name],
             [label(L("Režim:")), mode],
@@ -392,6 +509,10 @@ final class ScheduleEditor: NSObject, NSTextFieldDelegate {
             [label(L("Dni:")), dayRow],
             [label(L("Každých:")), hourRow],
             [NSView(), preview],
+            [label(L("Ako ukladať:")), style],
+            [NSView(), styleNote],
+            [label(L("Ponechať:")), keepRow],
+            [label(L("Súbory v cieli:")), checks],
         ])
         grid.rowSpacing = 8
         grid.columnSpacing = 8
@@ -404,6 +525,10 @@ final class ScheduleEditor: NSObject, NSTextFieldDelegate {
             picker.dateValue = existing.schedule.date
             hours.stringValue = String(existing.schedule.hours)
             for (day, box) in dayBoxes { box.state = existing.schedule.weekdays.contains(day) ? .on : .off }
+            if let backup = existing.backup {
+                style.selectItem(at: Self.styles.firstIndex(where: { $0.style == backup.style }) ?? 0)
+                keep.stringValue = String(backup.keep)
+            }
         }
         changed()
         alert.accessoryView = grid
@@ -424,7 +549,17 @@ final class ScheduleEditor: NSObject, NSTextFieldDelegate {
             options.mode = JobMode.allCases[max(0, self.mode.indexOfSelectedItem)]
             options.dryRun = false
             options.openTerminal = false
+            options.verifyAfter = self.verify.state == .on
+            options.updateOnly = self.updateOnly.state == .on ? true : nil
+            options.ignoreExisting = self.skipExisting.state == .on ? true : nil
             var item = existing ?? ScheduledTransfer(name: "", options: options, schedule: schedule)
+            item.options.verifyAfter = options.verifyAfter
+            item.options.updateOnly = options.updateOnly
+            item.options.ignoreExisting = options.ignoreExisting
+            var backup = item.backup ?? BackupSettings()
+            backup.style = Self.styles[max(0, self.style.indexOfSelectedItem)].style
+            backup.keep = max(1, Int(self.keep.stringValue.trimmingCharacters(in: .whitespaces)) ?? 10)
+            item.backup = backup.style == .update && backup.snapshots.isEmpty ? nil : backup
             let title = self.name.stringValue.trimmingCharacters(in: .whitespaces)
             item.name = title.isEmpty ? options.shortTitle : title
             item.schedule = schedule
@@ -467,6 +602,17 @@ final class ScheduleEditor: NSObject, NSTextFieldDelegate {
         grid.row(at: 4).isHidden = selected == nil
         grid.row(at: 5).isHidden = selected != .weekdays
         grid.row(at: 6).isHidden = selected != .interval
+        // 10 = počet snímok (len pri snímkach)
+        let chosen = Self.styles[max(0, style.indexOfSelectedItem)].style
+        grid.row(at: 10).isHidden = chosen != .snapshots
+        switch chosen {
+        case .update:
+            styleNote.stringValue = L("Cieľ je vždy jedna aktuálna kópia. Zmenené súbory sa prepíšu, nedokončený súbor sa pri ďalšom behu dokončí.")
+        case .versions:
+            styleNote.stringValue = L("Pred prepísaním alebo zmazaním sa stará verzia súboru presunie do priečinka _verzie/dátum v cieli – nič sa nestratí. Staré verzie zaberajú miesto; zmazať ich môžete kedykoľvek.")
+        case .snapshots:
+            styleNote.stringValue = L("Každá záloha je v novom priečinku s dátumom a časom. Nezmenené súbory sa len prepoja s predošlou zálohou (nezaberajú miesto znova). Funguje na diskoch s pevnými odkazmi (APFS, ext4, NTFS) a na serveroch; na FAT/exFAT sa kopíruje všetko.")
+        }
         picker.datePickerElements = (selected == .daily || selected == .weekdays) ? [.hourMinute] : [.yearMonthDay, .hourMinute]
         if let schedule = schedule(), let first = schedule.next(after: Date()) {
             preview.stringValue = L("Prvé spustenie: \(TransferSchedule.describe(first))")
@@ -479,5 +625,10 @@ final class ScheduleEditor: NSObject, NSTextFieldDelegate {
     }
 
     func controlTextDidChange(_ obj: Notification) { changed() }
+
+    /// „Len staršie“ a „neprepisovať existujúce“ sa vylučujú.
+    @objc private func exclusiveTapped(_ sender: NSButton) {
+        if sender.state == .on { (sender === updateOnly ? skipExisting : updateOnly).state = .off }
+    }
 }
 #endif
