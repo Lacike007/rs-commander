@@ -232,6 +232,7 @@ EN = {
     "Žiadne duplikáty.": "No duplicates.",
     "Duplikáty v %s: %d skupín, zbytočne %s": "Duplicates in %s: %d groups, %s wasted",
     "Skupina": "Group",
+    "medzitým sa zmenil, nezmazaný": "changed in the meantime, not deleted",
     "Súbor": "File",
     "Medzera označiť · A v každej skupine všetky okrem prvého · Delete zmazať označené · Esc zavrieť":
         "Space mark · A all but the first in each group · Delete delete marked · Esc close",
@@ -1055,9 +1056,10 @@ class DuplicatesScreen(ModalScreen):
     BINDINGS = [Binding("escape", "close", show=False), Binding("space", "toggle", show=False),
                 Binding("a", "auto", show=False), Binding("delete,f8", "delete", show=False)]
 
-    def __init__(self, base: str, groups: list[list[tuple[str, int]]]):
+    def __init__(self, base: str, groups: list[list[tuple[str, int]]], digests: dict[str, tuple] | None = None):
         super().__init__()
         self.base, self.groups = base, groups
+        self.digests = digests or {}   # cesta → (zariadenie, inode, veľkosť, SHA-256) z hľadania
         self.marked: set[str] = set()
 
     def compose(self) -> ComposeResult:
@@ -1120,6 +1122,13 @@ class DuplicatesScreen(ModalScreen):
                 return
             failed = []
             for path in sorted(self.marked):
+                group = next(g for g in self.groups if any(p == path for p, _ in g))
+                keepers = [p for p, _ in group if p not in self.marked]
+                # Medzi hľadaním a mazaním sa mohlo čokoľvek zmeniť: maže sa len súbor, ktorý je stále ten istý
+                # (bez odkazu, v tomto priečinku, rovnaký inode, veľkosť aj obsah), a len keď ostáva nezmenená kópia.
+                if not self.unchanged(path) or not any(self.unchanged(p) for p in keepers):
+                    failed.append(f"{path}: {T('medzitým sa zmenil, nezmazaný')}")
+                    continue
                 try:
                     os.remove(path)
                 except OSError as problem:
@@ -1134,11 +1143,36 @@ class DuplicatesScreen(ModalScreen):
         self.app.push_screen(Confirm(T("Zmazať"), T("Zmazať označené duplikáty (%d)? Nedá sa to vrátiť.") % len(self.marked),
                                      T("Zmazať"), danger=True), confirmed)
 
+    def unchanged(self, path: str) -> bool:
+        known = self.digests.get(path)
+        if known is None:
+            return False
+        try:
+            real_base = os.path.realpath(self.base)
+            if os.path.realpath(path) != os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path)) \
+                    or not os.path.realpath(path).startswith(real_base.rstrip(os.sep) + os.sep):
+                return False
+            info = os.lstat(path)
+            if stat.S_ISLNK(info.st_mode) or (info.st_dev, info.st_ino, info.st_size) != known[:3]:
+                return False
+            return file_sha256(path) == known[3]
+        except OSError:
+            return False
+
     def action_close(self) -> None:
         self.dismiss(None)
 
 
-def find_duplicates(base: str, hidden: bool) -> list[list[tuple[str, int]]]:
+def file_sha256(path: str) -> str:
+    import hashlib
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def find_duplicates(base: str, hidden: bool, digests: dict | None = None) -> list[list[tuple[str, int]]]:
     """Súbory s rovnakým obsahom: najprv rovnaká veľkosť, potom SHA-256 (prázdne súbory a odkazy sa preskočia)."""
     import hashlib
     by_size: dict[int, list[str]] = {}
@@ -1164,11 +1198,11 @@ def find_duplicates(base: str, hidden: bool) -> list[list[tuple[str, int]]]:
         by_hash: dict[str, list[str]] = {}
         for path in paths:
             try:
-                digest = hashlib.sha256()
-                with open(path, "rb") as handle:
-                    for block in iter(lambda: handle.read(1 << 20), b""):
-                        digest.update(block)
-                by_hash.setdefault(digest.hexdigest(), []).append(path)
+                info = os.lstat(path)
+                value = file_sha256(path)
+                by_hash.setdefault(value, []).append(path)
+                if digests is not None:
+                    digests[path] = (info.st_dev, info.st_ino, info.st_size, value)
             except OSError:
                 continue
         groups += [[(p, size) for p in sorted(same)] for same in by_hash.values() if len(same) > 1]
@@ -2312,12 +2346,13 @@ class Commander(App):
 
     @work(thread=True)
     def _duplicates(self, base: str) -> None:
-        groups = find_duplicates(base, self.show_hidden)
+        digests: dict = {}
+        groups = find_duplicates(base, self.show_hidden, digests)
         self.call_from_thread(self.status, "")
         if not groups:
             self.call_from_thread(self.notify, T("Žiadne duplikáty."), markup=False)
             return
-        self.call_from_thread(self.push_screen, DuplicatesScreen(base, groups), lambda _r: self.action_refresh())
+        self.call_from_thread(self.push_screen, DuplicatesScreen(base, groups, digests), lambda _r: self.action_refresh())
 
     # --- shell a uložené úlohy ---
     def action_shell(self) -> None:

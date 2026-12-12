@@ -368,12 +368,16 @@ async def main() -> int:
             await app.run_action("duplicates")
             await wait_for(pilot, lambda: isinstance(app.screen, rscc_tui.DuplicatesScreen), 15)
             await pilot.press("a")
+            # Súbor, ktorý sa po hľadaní zmenil, sa nesmie zmazať (už to nie je kópia).
+            changed = next(p for p, _ in app.screen.groups[0][1:])
+            Path(changed).write_bytes(os.urandom(5000))
             await pilot.press("delete")
             await pilot.pause()
             app.screen.query_one("#yes", rscc_tui.Button).press()
             await pilot.pause(0.3)
             left_over = [p for p in (dup / "1.bin", dup / "x" / "2.bin", dup / "3.bin") if p.exists()]
-            check(len(left_over) == 1 and (dup / "iny.bin").exists(), f"duplikáty: zmazané, jedna kópia ostala {left_over}")
+            check(len(left_over) == 2 and Path(changed).exists() and (dup / "iny.bin").exists(),
+                  f"duplikáty: zmazaná len nezmenená kópia, zmenený súbor ostal {left_over}")
             await pilot.press("escape")
             lp.load(str(left))
             await wait_for(pilot, lambda: not lp.loading)
