@@ -172,6 +172,7 @@ for name in ("súbor č. 1.txt", "priečinok s medzerou/b.txt"):
     os.utime(dst / name, (1, 1))
 answers["overwrite"] = lambda title: (O.SKIP if "súbor č. 1.txt" in title else O.OVERWRITE, False)
 select(window.left, ["súbor č. 1.txt", "priečinok s medzerou"])
+skip_lists_before = set(Path(tempfile.gettempdir()).glob("rsc-skip-*.txt"))  # staré zo skorších behov sa nerátajú
 window.run_command("copy")
 wait(lambda: idle(window), 60)
 check((dst / "súbor č. 1.txt").read_text() == "zmenené v cieli\n" and (dst / "priečinok s medzerou" / "b.txt").read_text() == "druhý\n",
@@ -179,7 +180,8 @@ check((dst / "súbor č. 1.txt").read_text() == "zmenené v cieli\n" and (dst / 
 check(len(asked) == 2 and "(1 z 2)" in asked[0][0] and asked[0][3] and not asked[1][3]
       and "->" not in asked[0][1] and "," in asked[0][1] and "," in asked[0][2],
       f"otázka pred prepísaním: poradie, veľkosti a „pre všetky ostatné“ {asked}")
-check(not list(Path(tempfile.gettempdir()).glob("rsc-skip-*.txt")), "otázka pred prepísaním: zoznam preskočených jadro zmazalo")
+check(not set(Path(tempfile.gettempdir()).glob("rsc-skip-*.txt")) - skip_lists_before,
+      "otázka pred prepísaním: zoznam preskočených jadro zmazalo")
 asked.clear()
 jobs_before = len(window.transfers.jobs)
 answers["overwrite"] = lambda title: (O.CANCEL, False)
