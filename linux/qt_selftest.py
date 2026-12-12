@@ -2187,7 +2187,8 @@ check(not dialog.update_only.isChecked(), "záloha: „len staršie“ a „nepr
 dialog.finish()
 check(dialog.result_item["backup"]["style"] == "versions" and "--skip-existing" in dialog.result_item["job"]["flags"],
       "záloha: dialóg uloží spôsob a voľby")
-check(570 < dialog.result_item["nextRun"] - time.time() < 610, "plán: o 10 minút")
+# Čas sa zaokrúhľuje na celé minúty nadol: o 9–10 minút.
+check(530 < dialog.result_item["nextRun"] - time.time() < 610, "plán: o 10 minút")
 window.show_transfers()
 QApplication.processEvents()
 rows = window.transfers_window.scheduled_layout.count()

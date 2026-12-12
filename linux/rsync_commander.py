@@ -4001,6 +4001,10 @@ class Pane(QWidget):
     def _loaded(self, process: QProcess) -> None:
         if process is not self.process:
             return
+        try:
+            process.state()
+        except RuntimeError:
+            return  # okno sa zatvára a Qt proces už zrušil (výpis dobehol až potom)
         self.process = None
         self.loading = False
         raw = bytes(process.readAllStandardOutput()).decode("utf-8", "replace").strip()
