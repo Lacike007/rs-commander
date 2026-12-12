@@ -85,6 +85,8 @@ EN = {
     "Téma: moderná / klasická modrá": "Theme: modern / classic blue",
     "Obnoviť": "Refresh",
     "Spúšťať panely samotným rscc": "Open the panes with plain rscc",
+    "Samotné rscc odteraz otvorí panely. Vypnúť: F9 → Spúšťať panely samotným rscc, alebo rscc ui --no-default.":
+        "Plain rscc opens the panes from now on. To turn it off: F9 → Open the panes with plain rscc, or rscc ui --no-default.",
     "Samotné rscc teraz otvorí dva panely.": "Plain rscc now opens the two panes.",
     "Samotné rscc teraz vypíše prehľad príkazov (dva panely: rscc ui).":
         "Plain rscc now prints the overview of commands (two panes: rscc ui).",
@@ -885,6 +887,9 @@ class Commander(App):
         left.load()
         right.load()
         self.activate(left)
+        if getattr(core, "PANES_JUST_ENABLED", False):
+            self.notify(T("Samotné rscc odteraz otvorí panely. Vypnúť: F9 → Spúšťať panely samotným rscc, alebo rscc ui --no-default."),
+                        timeout=12, markup=False)
 
     def activate(self, pane: Pane) -> None:
         self.active = pane

@@ -1368,6 +1368,9 @@ COMMANDS = {"ui": None, "copy": None, "move": None, "mirror": None, "verify": No
             "ls": cmd_ls, "compare": cmd_compare, "sum": cmd_sum, "fav": cmd_fav}
 
 
+PANES_JUST_ENABLED = False  # rozhranie ukáže, ako sa predvoľba vypína
+
+
 def tui_settings_file() -> Path:
     return data_dir() / "rscc-tui.json"
 
@@ -1478,6 +1481,8 @@ def main(argv: list[str]) -> int:
                 except OSError:
                     pass
                 if chosen:
+                    global PANES_JUST_ENABLED
+                    PANES_JUST_ENABLED = True
                     return start_interface([])
                 print(T("Dobre. Dva panely kedykoľvek: rscc ui · zapnúť neskôr: rscc ui --default"))
                 return EXIT_OK
