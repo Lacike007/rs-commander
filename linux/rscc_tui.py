@@ -82,7 +82,12 @@ EN = {
     "Vymeniť panely": "Swap panes",
     "Rovnaký priečinok v druhom paneli": "Same folder in the other pane",
     "Skryté súbory: zobraziť / skryť": "Hidden files: show / hide",
-    "Téma: moderná / klasická modrá": "Theme: modern / classic blue",
+    "Téma…": "Theme…",
+    "Téma": "Theme",
+    "Moderná tmavá": "Modern dark",
+    "Klasická modrá (Norton / Volkov Commander)": "Classic blue (Norton / Volkov Commander)",
+    "Zelený terminál": "Green terminal",
+    "Jantárový terminál": "Amber terminal",
     "Obnoviť": "Refresh",
     "Spúšťať panely samotným rscc": "Open the panes with plain rscc",
     "Samotné rscc odteraz otvorí panely. Vypnúť: F9 → Spúšťať panely samotným rscc, alebo rscc ui --no-default.":
@@ -551,7 +556,7 @@ class Pane(Vertical):
     DEFAULT_CSS = """
     Pane { width: 1fr; border: round $panel-lighten-2; }
     Pane .path { height: 1; padding: 0 1; color: $text-muted; }
-    Pane.active .path { background: $primary; color: $text; text-style: bold; }
+    Pane.active .path { background: $block-cursor-background; color: $block-cursor-foreground; text-style: bold; }
     Pane DataTable { height: 1fr; scrollbar-size-vertical: 1; }
     Pane .info { height: 1; padding: 0 1; color: $text-muted; }
     """
@@ -795,6 +800,11 @@ THEMES = {
                "key_number": "#7f848e", "key_label": "#c8ccd4 on #343a46", "key_hover": "#ffffff on #44506a"},
     "classic": {"theme": "rscc-classic", "dir": "bold white", "selected": "bold yellow",
                 "key_number": "#ffffff on #000000", "key_label": "#000000 on #00aaaa", "key_hover": "#000000 on #55ffff"},
+    # Ako „Zelený terminál“ a „Jantárový terminál“ v okne appky (Theme.swift).
+    "green": {"theme": "rscc-green", "dir": "bold #aaffbb", "selected": "bold #ffff55",
+              "key_number": "#22aa44", "key_label": "#000000 on #22aa44", "key_hover": "#000000 on #33ff66"},
+    "amber": {"theme": "rscc-amber", "dir": "bold #ffd060", "selected": "bold #ffffff",
+              "key_number": "#b37b00", "key_label": "#1a1000 on #b37b00", "key_hover": "#1a1000 on #ffb000"},
 }
 
 
@@ -906,6 +916,16 @@ class Commander(App):
         self.register_theme(Theme(name="rscc-classic", primary="#00aaaa", secondary="#55ffff", accent="#ffff55",
                                   background="#0000aa", surface="#0000aa", panel="#0000aa", foreground="#55ffff",
                                   error="#ff5555", warning="#ffff55", success="#55ff55", dark=True))
+        self.register_theme(Theme(name="rscc-green", primary="#33ff66", secondary="#22aa44", accent="#aaffbb",
+                                  background="#000000", surface="#000000", panel="#0a1f0f", foreground="#33ff66",
+                                  error="#ff5555", warning="#aaffbb", success="#33ff66", dark=True,
+                                  variables={"block-cursor-background": "#33ff66", "block-cursor-foreground": "#000000",
+                                             "text-muted": "#22aa44", "input-selection-background": "#22aa44"}))
+        self.register_theme(Theme(name="rscc-amber", primary="#ffb000", secondary="#b37b00", accent="#ffd060",
+                                  background="#1a1000", surface="#1a1000", panel="#2a1c00", foreground="#ffb000",
+                                  error="#ff6040", warning="#ffd060", success="#ffb000", dark=True,
+                                  variables={"block-cursor-background": "#ffb000", "block-cursor-foreground": "#1a1000",
+                                             "text-muted": "#b37b00", "input-selection-background": "#b37b00"}))
         self.theme = self.colors["theme"]
         left, right = self.query_one("#left", Pane), self.query_one("#right", Pane)
         left.load()
@@ -983,7 +1003,15 @@ class Commander(App):
         self.action_refresh()
 
     def action_theme(self) -> None:
-        self.theme_key = "classic" if self.theme_key == "modern" else "modern"
+        options = [("modern", T("Moderná tmavá")), ("classic", T("Klasická modrá (Norton / Volkov Commander)")),
+                   ("green", T("Zelený terminál")), ("amber", T("Jantárový terminál"))]
+        options = [(key, ("✓ " if key == self.theme_key else "  ") + label) for key, label in options]
+        self.push_screen(Choose(T("Téma"), options), self.set_theme_key)
+
+    def set_theme_key(self, key) -> None:
+        if key not in THEMES:
+            return
+        self.theme_key = key
         self.theme = self.colors["theme"]
         for pane in self.query(Pane):
             pane.populate(keep=True)
@@ -1023,7 +1051,7 @@ class Commander(App):
         options = [("mirror", T("Zrkadliť do druhého panela…")), ("verify", T("Overiť voči druhému panelu")),
                    ("compare", T("Porovnať panely")), ("same", T("Rovnaký priečinok v druhom paneli")),
                    ("swap", T("Vymeniť panely")), ("goto", T("Ísť na cestu…")),
-                   ("hidden", T("Skryté súbory: zobraziť / skryť")), ("theme", T("Téma: moderná / klasická modrá")),
+                   ("hidden", T("Skryté súbory: zobraziť / skryť")), ("theme", T("Téma…")),
                    ("default", ("✓ " if core.panes_by_default() else "  ") + T("Spúšťať panely samotným rscc")),
                    ("refresh", T("Obnoviť"))]
         if self.transfer is not None:

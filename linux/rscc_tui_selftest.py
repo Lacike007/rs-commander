@@ -163,7 +163,13 @@ async def main() -> int:
             # téma
             before = app.theme
             await app.run_action("theme")
-            check(app.theme != before and app.theme_key == "classic", "prepnutie témy")
+            await pilot.pause()
+            check(isinstance(app.screen, rscc_tui.Choose), "F9 → Téma ponúkne zoznam tém")
+            await pilot.press("escape")
+            for key in ("green", "amber", "classic"):
+                app.set_theme_key(key)
+                await pilot.pause()
+            check(app.theme != before and app.theme_key == "classic" and app.theme == "rscc-classic", "prepnutie témy")
 
             # askpass: správny token dostane odpoveď z dialógu, zlý token nič
             def ask(token: str):
