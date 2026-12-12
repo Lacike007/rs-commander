@@ -48,7 +48,10 @@ EXIT_OK, EXIT_FAILED, EXIT_DIFFERENCES, EXIT_USAGE, EXIT_CONNECTION, EXIT_INTERR
 # Kódy rsyncu, ktoré znamenajú problém so spojením alebo prihlásením: 255 ssh, 12 prerušený prenos dát,
 # 5 chyba pri štarte protokolu, 10 chyba soketu, 35 vypršal čas pri spojení.
 CONNECTION_STATUSES = {255, 12, 5, 10, 35}
-MAC_DOMAIN = "local.rsynccommander"
+# Nastavenia okna appky (na Linuxe súbor v XDG_CONFIG_HOME). RSCC_SETTINGS_DOMAIN / RSCC_SETTINGS_KEY ich presmerujú
+# inam – používajú to testy, aby nesiahli na nastavenia používateľa.
+MAC_DOMAIN = os.environ.get("RSCC_SETTINGS_DOMAIN") or "local.rsynccommander"
+WIN_SETTINGS_KEY = os.environ.get("RSCC_SETTINGS_KEY") or r"Software\rsync-commander\rsync-commander"
 
 
 # MARK: - Jazyk -----------------------------------------------------------------------------------
@@ -142,6 +145,15 @@ EN = {
     "Dvojpanelové rozhranie potrebuje terminál. Príkazy bez rozhrania: rscc --help":
         "The two-pane interface needs a terminal. Commands without the interface: rscc --help",
     "Chyba: %s": "Error: %s",
+    "Použitie: rscc fav add CESTA [--name MENO]": "Usage: rscc fav add PATH [--name NAME]",
+    "Použitie: rscc fav remove MENO|CESTA": "Usage: rscc fav remove NAME|PATH",
+    "Priečinok neexistuje: %s": "The folder does not exist: %s",
+    "Obľúbené sa nepodarilo uložiť: %s": "The favorites could not be saved: %s",
+    "Pridané: +%s → %s": "Added: +%s → %s",
+    "Už je medzi obľúbenými: +%s → %s": "Already a favorite: +%s → %s",
+    "Obľúbená položka „%s“ neexistuje alebo názov nie je jednoznačný. Zoznam: rscc fav":
+        "The favorite “%s” does not exist or the name is ambiguous. List: rscc fav",
+    "Odobraté: %s": "Removed: %s",
     "Heslo sa nepodarilo uložiť (peňaženka je zamknutá alebo nedostupná) – nabudúce sa opýta znova.":
         "The password could not be saved (the wallet is locked or unavailable) – it will be asked again next time.",
     "Použitie: rscc ui [ĽAVÝ [PRAVÝ]]": "Usage: rscc ui [LEFT [RIGHT]]",
@@ -238,6 +250,53 @@ def user_tag() -> str:
     return str(os.getuid()) if hasattr(os, "getuid") else re.sub(r"[^A-Za-z0-9]", "_", os.environ.get("USERNAME", "user"))
 
 
+def qt_ini_path() -> Path:
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "rsync-commander" / "rsync-commander.conf"
+
+
+def qt_ini_quote(value: str) -> str:
+    """Hodnota pre súbor QSettings: v úvodzovkách, \\ a \" (Qt 6 číta UTF-8; nový riadok ako \\n)."""
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r") + '"'
+
+
+def write_qt_ini_value(path: Path, key: str, value: str) -> None:
+    """Prepíše jeden kľúč v sekcii [General]; zvyšok súboru ostane na bajt rovnaký. Zapisuje sa cez dočasný
+    súbor a premenovanie (okno, ktoré práve číta, nikdy neuvidí polovičný súbor)."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        lines = []
+    entry = f"{key}={qt_ini_quote(value)}"
+    section, general_end, replaced = "", None, False
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            if section == "General" and general_end is None:
+                general_end = index
+            section = stripped[1:-1]
+            continue
+        if section == "General" and line.split("=", 1)[0].strip() == key and not replaced:
+            lines[index] = entry
+            replaced = True
+    if not replaced:
+        if "[General]" in (l.strip() for l in lines):
+            if general_end is None:
+                general_end = len(lines)
+            while general_end > 0 and not lines[general_end - 1].strip():
+                general_end -= 1
+            lines.insert(general_end, entry)
+        else:
+            lines = ["[General]", entry, ""] + lines
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + f".rscc-{os.getpid()}")
+    temporary.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
+    try:
+        os.chmod(temporary, path.stat().st_mode & 0o777)
+    except OSError:
+        os.chmod(temporary, 0o600)
+    os.replace(temporary, path)
+
+
 def qt_ini_unescape(raw: str) -> str:
     """Hodnota z INI súboru QSettings (Linux): úvodzovky, \\\\, \\", \\n, \\t, \\xHHHH; ako QSettings v Qt 6."""
     raw = raw.strip()
@@ -309,7 +368,7 @@ class Settings:
         elif ON_WINDOWS:
             try:
                 import winreg
-                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\rsync-commander\rsync-commander") as key:
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, WIN_SETTINGS_KEY) as key:
                     index = 0
                     while True:
                         try:
@@ -321,7 +380,7 @@ class Settings:
             except OSError:
                 values = {}
         else:
-            path = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "rsync-commander" / "rsync-commander.conf"
+            path = qt_ini_path()
             try:
                 section = ""
                 for line in path.read_text(encoding="utf-8").splitlines():
@@ -373,19 +432,90 @@ def remote_host(path: str) -> str:
 
 
 class Favorites:
+    """Obľúbené: ten istý zoznam ako v okne appky (rscc ho číta aj mení – rscc fav add/remove, F9 v paneloch).
+    Na serveri bez okna sa uloží na to isté miesto, kde by ho hľadalo okno, keď ho niekto doinštaluje."""
+
+    @staticmethod
+    def defaults() -> list[dict]:
+        """Čo okno ukazuje, kým zoznam nikto nezmenil: domov, Plocha, Dokumenty, Stiahnuté (ak existujú)."""
+        home = Path.home()
+        places = [home / "Desktop", home / "Documents", home / "Downloads"]
+        if not ON_MAC and not ON_WINDOWS:
+            # Priečinky podľa nastavenia systému (v slovenskom prostredí napr. ~/Plocha).
+            try:
+                dirs = (Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "user-dirs.dirs").read_text(encoding="utf-8")
+                found = dict(re.findall(r'^XDG_(DESKTOP|DOCUMENTS|DOWNLOAD)_DIR="([^"]*)"', dirs, re.M))
+                places = [Path(found[k].replace("$HOME", str(home))) if k in found else default
+                          for k, default in zip(("DESKTOP", "DOCUMENTS", "DOWNLOAD"), places)]
+            except OSError:
+                pass
+        result = [str(home)] + [str(p) for p in places if p.is_dir() and p != home]
+        return [{"path": p, "name": ""} for index, p in enumerate(result) if p not in result[:index]]
+
+    @staticmethod
+    def raw() -> list[dict] | None:
+        """Uložený zoznam so všetkými poľami okna (farba, ikona …); None = zoznam ešte nikto nezmenil."""
+        if ON_MAC:
+            paths = Settings.value("favorites")
+            if not isinstance(paths, list):
+                return None
+            names = Settings.value("favoriteNames") or {}
+            return [{"path": p, "name": names.get(p, "") if isinstance(names, dict) else ""}
+                    for p in paths if isinstance(p, str)]
+        if Settings.value("favorites") is None:
+            return None
+        items = Settings.json_value("favorites", [])
+        return [i for i in items if isinstance(i, dict) and isinstance(i.get("path"), str)]
+
     @staticmethod
     def load() -> list[dict]:
         """[{path, name}] v poradí ako v appke."""
+        items = Favorites.raw()
+        if items is None:
+            items = Favorites.defaults()
+        return [{"path": i["path"], "name": i.get("name") if isinstance(i.get("name"), str) else ""} for i in items]
+
+    @staticmethod
+    def save(items: list[dict]) -> None:
+        """Zapíše zoznam tam, odkiaľ ho číta okno appky (macOS: nastavenia appky, Linux: súbor QSettings,
+        Windows: register). Ostatné nastavenia ostanú nedotknuté."""
         if ON_MAC:
-            paths = Settings.value("favorites")
-            names = Settings.value("favoriteNames") or {}
-            if not isinstance(paths, list):
-                return []
-            return [{"path": p, "name": names.get(p, "") if isinstance(names, dict) else ""}
-                    for p in paths if isinstance(p, str)]
-        items = Settings.json_value("favorites", [])
-        return [{"path": i["path"], "name": i.get("name") if isinstance(i.get("name"), str) else ""}
-                for i in items if isinstance(i, dict) and isinstance(i.get("path"), str)]
+            paths = [i["path"] for i in items]
+            names = {i["path"]: i["name"] for i in items if i.get("name")}
+            for key, value in (("favorites", paths), ("favoriteNames", names)):
+                xml = plistlib.dumps(value, fmt=plistlib.FMT_XML).decode("utf-8")
+                subprocess.run(["defaults", "write", MAC_DOMAIN, key, xml], check=True, capture_output=True, timeout=10)
+        elif ON_WINDOWS:
+            import winreg
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, WIN_SETTINGS_KEY) as key:
+                winreg.SetValueEx(key, "favorites", 0, winreg.REG_SZ, json.dumps(items, ensure_ascii=False))
+        else:
+            write_qt_ini_value(qt_ini_path(), "favorites", json.dumps(items, ensure_ascii=False))
+        Settings._cache = None
+
+    @staticmethod
+    def add(path: str, name: str = "") -> bool:
+        items = Favorites.raw()
+        items = [dict(i) for i in (items if items is not None else Favorites.defaults())]
+        if any(i["path"] == path for i in items):
+            return False
+        items.append({"path": path, "name": name})
+        Favorites.save(items)
+        return True
+
+    @staticmethod
+    def remove(argument: str) -> str | None:
+        """Odoberie podľa mena (ako +meno) alebo presnej cesty; vráti odobranú cestu."""
+        items = Favorites.raw()
+        items = [dict(i) for i in (items if items is not None else Favorites.defaults())]
+        wanted = argument.lstrip("+")
+        match = [i for i in items if i["path"] == argument] or \
+                [i for i in items if wanted.lower() in {Favorites.title(i).lower(), (i.get("name") or "").lower()} - {""}]
+        if len(match) != 1:
+            return None
+        items = [i for i in items if i is not match[0]]
+        Favorites.save(items)
+        return match[0]["path"]
 
     @staticmethod
     def title(item: dict) -> str:
@@ -1291,10 +1421,42 @@ def check_sums(listing: str, forced: str | None, out: Out) -> int:
 
 
 def cmd_fav(args: list[str]) -> int:
-    _, options = parse("fav", args, {"--json", "--help", "-h"})
+    positional, options = parse("fav", args, {"--json", "--help", "-h"}, valued=("--name",))
     if options.get("--help") or options.get("-h"):
         print(help_text("fav"))
         return EXIT_OK
+    if positional[:1] == ["add"]:
+        if len(positional) != 2:
+            raise UsageError(T("Použitie: rscc fav add CESTA [--name MENO]"))
+        path = positional[1]
+        if not is_remote(path):
+            path = str(Path(path).expanduser().resolve())
+            if not os.path.isdir(path):
+                raise UsageError(T("Priečinok neexistuje: %s") % safe(path))
+        name = (options.get("--name") or [""])[-1].strip()
+        try:
+            added = Favorites.add(path, name)
+        except (OSError, subprocess.SubprocessError) as problem:
+            fail(T("Obľúbené sa nepodarilo uložiť: %s") % safe(problem))
+            return EXIT_FAILED
+        print((T("Pridané: +%s → %s") if added else T("Už je medzi obľúbenými: +%s → %s"))
+              % (safe(Favorites.title({"path": path, "name": name})), safe(path)))
+        return EXIT_OK
+    if positional[:1] in (["remove"], ["rm"]):
+        if len(positional) != 2:
+            raise UsageError(T("Použitie: rscc fav remove MENO|CESTA"))
+        try:
+            removed = Favorites.remove(positional[1])
+        except (OSError, subprocess.SubprocessError) as problem:
+            fail(T("Obľúbené sa nepodarilo uložiť: %s") % safe(problem))
+            return EXIT_FAILED
+        if removed is None:
+            raise UsageError(T("Obľúbená položka „%s“ neexistuje alebo názov nie je jednoznačný. Zoznam: rscc fav")
+                             % safe(positional[1]))
+        print(T("Odobraté: %s") % safe(removed))
+        return EXIT_OK
+    if positional:
+        raise UsageError(T("Neznámy príkaz „%s“. Zoznam príkazov: rscc --help") % safe(positional[0]))
     items = Favorites.load()
     if options.get("--json"):
         print(json.dumps([{"name": Favorites.title(i), "path": i["path"]} for i in items], ensure_ascii=False))
@@ -1371,7 +1533,11 @@ rscc sum --check SHA256SUMS
 Vypíše kontrolné súčty (predvolene SHA-256) vo formáte sha256sum, alebo overí súbory podľa
 súboru so súčtami (formát sha256sum aj BSD). Pri nezhode vráti kód 2.""",
         "fav": """rscc fav [--json]
-Obľúbené priečinky a servery z appky Rsync Commander. V príkazoch sa dajú použiť ako +meno.""",
+rscc fav add CESTA [--name MENO]
+rscc fav remove MENO|CESTA
+Obľúbené priečinky a servery – ten istý zoznam ako v okne appky. V príkazoch sa dajú použiť ako +meno.
+Na serveri bez okna sa zoznam uloží tam, kde ho okno nájde, keď ho niekto doinštaluje. Heslá sa do obľúbených
+nikdy neukladajú.""",
         "ui": """rscc ui [ĽAVÝ [PRAVÝ]]
 Dva panely ako v mc. Bez ciest sa otvoria priečinky z minula. Cesty: miestne, server:/cesta, +meno.
 Tab panel, Enter otvoriť, F5 kopírovať, F6 presunúť, F7 nový priečinok, F8 zmazať, F9 ponuka,
@@ -1439,7 +1605,11 @@ rscc sum --check SHA256SUMS
 Prints checksums (SHA-256 by default) in sha256sum format, or verifies files against a
 checksum file (sha256sum or BSD format). Returns 2 when something does not match.""",
         "fav": """rscc fav [--json]
-Favorite folders and servers from the Rsync Commander app. Use them in commands as +name.""",
+rscc fav add PATH [--name NAME]
+rscc fav remove NAME|PATH
+Favorite folders and servers – the same list as in the app window. Use them in commands as +name.
+On a server without the window the list is stored where the window finds it if it is installed later.
+Passwords are never stored in favorites.""",
         "ui": """rscc ui [LEFT [RIGHT]]
 Two panes like mc. Without paths the folders from last time open. Paths: local, server:/path, +name.
 Tab pane, Enter open, F5 copy, F6 move, F7 new folder, F8 delete, F9 menu, F10 quit, F1 all keys.
@@ -1507,7 +1677,11 @@ rscc sum --check SHA256SUMS
 Affiche les sommes de contrôle (SHA-256 par défaut) au format sha256sum, ou vérifie des fichiers
 d’après un fichier de sommes (format sha256sum ou BSD). Renvoie le code 2 en cas de différence.""",
         "fav": """rscc fav [--json]
-Dossiers et serveurs favoris de l’app Rsync Commander. Utilisables dans les commandes avec +nom.""",
+rscc fav add CHEMIN [--name NOM]
+rscc fav remove NOM|CHEMIN
+Dossiers et serveurs favoris – la même liste que dans la fenêtre de l’app. Dans les commandes, on les utilise avec +nom.
+Sur un serveur sans fenêtre, la liste est enregistrée là où la fenêtre la trouvera si elle est installée plus tard. Les mots
+de passe ne sont jamais enregistrés dans les favoris.""",
         "ui": """rscc ui [GAUCHE [DROIT]]
 Deux panneaux comme dans mc. Sans chemins, les dossiers de la dernière fois s’ouvrent.
 Chemins : local, server:/chemin, +nom.
@@ -1576,7 +1750,11 @@ rscc sum --check SHA256SUMS
 Muestra las sumas de comprobación (por defecto SHA-256) en formato sha256sum, o verifica archivos
 según un archivo de sumas (formato sha256sum o BSD). Si algo no coincide, devuelve el código 2.""",
         "fav": """rscc fav [--json]
-Carpetas y servidores favoritos de la app Rsync Commander. En los comandos se usan como +nombre.""",
+rscc fav add RUTA [--name NOMBRE]
+rscc fav remove NOMBRE|RUTA
+Carpetas y servidores favoritos – la misma lista que en la ventana de la app. En los comandos se usan como +nombre.
+En un servidor sin ventana la lista se guarda donde la ventana la encuentre si se instala más tarde. Las contraseñas
+nunca se guardan en favoritos.""",
         "ui": """rscc ui [IZQUIERDO [DERECHO]]
 Dos paneles como en mc. Sin rutas se abren las carpetas de la vez anterior. Rutas: locales, server:/ruta, +nombre.
 Tab panel, Enter abrir, F5 copiar, F6 mover, F7 nueva carpeta, F8 eliminar, F9 menú,
@@ -1644,7 +1822,11 @@ rscc sum --check SHA256SUMS
 Vypíše kontrolní součty (výchozí je SHA-256) ve formátu sha256sum, nebo ověří soubory podle
 souboru se součty (formát sha256sum i BSD). Při neshodě vrátí kód 2.""",
         "fav": """rscc fav [--json]
-Oblíbené složky a servery z aplikace Rsync Commander. V příkazech je lze použít jako +jméno.""",
+rscc fav add CESTA [--name JMÉNO]
+rscc fav remove JMÉNO|CESTA
+Oblíbené složky a servery – stejný seznam jako v okně aplikace. V příkazech je lze použít jako +jméno.
+Na serveru bez okna se seznam uloží tam, kde ho okno najde, až ho někdo doinstaluje. Hesla se do oblíbených
+nikdy neukládají.""",
         "ui": """rscc ui [LEVÝ [PRAVÝ]]
 Dva panely jako v mc. Bez cest se otevřou složky z minula. Cesty: místní, server:/cesta, +jméno.
 Tab panel, Enter otevřít, F5 kopírovat, F6 přesunout, F7 nová složka, F8 smazat, F9 nabídka,
@@ -1712,7 +1894,11 @@ rscc sum --check SHA256SUMS
 Wypisuje sumy kontrolne (domyślnie SHA-256) w formacie sha256sum albo weryfikuje pliki według
 pliku z sumami (format sha256sum i BSD). Przy niezgodności zwraca kod 2.""",
         "fav": """rscc fav [--json]
-Ulubione foldery i serwery z aplikacji Rsync Commander. W poleceniach można ich używać jako +nazwa.""",
+rscc fav add ŚCIEŻKA [--name NAZWA]
+rscc fav remove NAZWA|ŚCIEŻKA
+Ulubione foldery i serwery – ta sama lista co w oknie aplikacji. W poleceniach można ich używać jako +nazwa.
+Na serwerze bez okna lista zapisuje się tam, gdzie okno ją znajdzie, jeśli ktoś je później doinstaluje. Hasła
+nigdy nie są zapisywane w ulubionych.""",
         "ui": """rscc ui [LEWY [PRAWY]]
 Dwa panele jak w mc. Bez ścieżek otwierają się foldery z ostatniego razu. Ścieżki: lokalne, server:/ścieżka, +nazwa.
 Tab panel, Enter otwórz, F5 kopiuj, F6 przenieś, F7 nowy folder, F8 usuń, F9 menu,

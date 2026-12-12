@@ -55,6 +55,11 @@ async def main() -> int:
     rscc_tui.core = rscc
     work = Path(tempfile.mkdtemp(prefix="rscc-tui-"))
     os.environ["XDG_DATA_HOME"] = str(work / "data")  # nastavenia rozhrania nie do domovského priečinka
+    # Obľúbené len v testovacom mieste (nie nastavenia okna appky používateľa).
+    os.environ["XDG_CONFIG_HOME"] = str(work / "config")
+    rscc.MAC_DOMAIN = "local.rsynccommander.selftest-tui"
+    rscc.WIN_SETTINGS_KEY = r"Software\rsync-commander\rsync-commander-selftest-tui"
+    rscc.Settings._cache = None
     left, right = work / "left", work / "right"
     (left / "Photos").mkdir(parents=True)
     right.mkdir()
@@ -387,6 +392,28 @@ async def main() -> int:
             lp.load(str(left))
             await wait_for(pilot, lambda: not lp.loading)
 
+            # obľúbené: F9 → Pridať do obľúbených, F2 → Delete odoberie
+            await app.run_action("add_favorite")
+            await pilot.pause()
+            app.screen.query_one(rscc_tui.Input).value = "ľavý test"
+            await pilot.press("enter")
+            await pilot.pause()
+            rscc.Settings._cache = None
+            check(any(i["name"] == "ľavý test" and i["path"] == lp.path for i in rscc.Favorites.load()),
+                  "F9 pridá priečinok do obľúbených")
+            await pilot.press("f2")
+            await pilot.pause()
+            screen = app.screen
+            index = next(i for i, item in enumerate(screen.items) if item["name"] == "ľavý test")
+            screen.query_one(rscc_tui.OptionList).highlighted = index
+            await pilot.press("delete")
+            await pilot.pause()
+            app.screen.query_one("#yes", rscc_tui.Button).press()
+            await pilot.pause()
+            rscc.Settings._cache = None
+            check(not any(i["name"] == "ľavý test" for i in rscc.Favorites.load()), "Delete v obľúbených (F2) odoberie")
+            await pilot.press("escape")
+
             # téma
             before = app.theme
             await app.run_action("theme")
@@ -419,6 +446,15 @@ async def main() -> int:
                     break
                 await pilot.pause(0.1)
             check(weird.poll() == 1 and app.askpass.slots._value == 8, "askpass: token s diakritikou odmietnutý, server žije")
+            # Pomalé či nečinné spojenia (iný používateľ) obsadia miesta najviac na 5 s – potom heslo zas funguje.
+            import socket as _socket
+            idle = [_socket.create_connection(("127.0.0.1", app.askpass.port)) for _ in range(8)]
+            for sock in idle:
+                sock.send(b"{")
+            await pilot.pause(5.6)
+            check(app.askpass.slots._value == 8, "askpass: nečinné spojenia uvoľnia miesto do 5 s")
+            for sock in idle:
+                sock.close()
             bad = ask("0" * 64)
             for _ in range(100):
                 if bad.poll() is not None:
@@ -432,6 +468,15 @@ async def main() -> int:
         check("default" not in saved, "panely nevymyslia predvoľbu „samotné rscc otvorí panely“ (otázka ostane)")
     finally:
         shutil.rmtree(work, ignore_errors=True)
+        if rscc.ON_MAC:
+            subprocess.run(["defaults", "delete", rscc.MAC_DOMAIN], capture_output=True)
+            (Path.home() / "Library" / "Preferences" / f"{rscc.MAC_DOMAIN}.plist").unlink(missing_ok=True)
+        elif rscc.ON_WINDOWS:
+            try:
+                import winreg
+                winreg.DeleteKey(winreg.HKEY_CURRENT_USER, rscc.WIN_SETTINGS_KEY)
+            except OSError:
+                pass
     print()
     print("Všetko prešlo." if not FAILED else f"Zlyhalo: {len(FAILED)}")
     return 1 if FAILED else 0

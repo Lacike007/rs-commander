@@ -108,9 +108,12 @@ format (SHA-256 by default), or with
 .B \-\-check
 verify files against a file of checksums (sha256sum and BSD formats). Exit status 2 on a mismatch.
 .TP
-.B fav
-List the favorite folders and servers of the application. They can be used in paths as
+.B fav \fR[\fBadd\fR \fIPATH\fR [\fB\-\-name\fR \fINAME\fR] | \fBremove\fR \fINAME\fR|\fIPATH\fR]
+List, add or remove favorite folders and servers \(em the same list as in the application window. They can be
+used in paths as
 .BR +name .
+On a server without the window the list is stored where the window finds it if it is installed later.
+Passwords are never stored in favorites. In the panes: F9 \(-> "Add this folder to favorites", Delete in the F2 list.
 .TP
 .B ui \fR[\fILEFT\fR [\fIRIGHT\fR]]
 Open the two-pane interface (like Midnight Commander). Without paths the folders from the last

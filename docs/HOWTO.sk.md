@@ -864,7 +864,10 @@ rscc sum správa.pdf                          # SHA-256; --check SHA256SUMS over
 ```
 
 - Cesty: miestna, `server:/cesta` alebo `user@server:/cesta` a **`+meno`** pre obľúbenú položku z appky
-  (`rscc fav` ich vypíše; funguje aj `+meno/podpriečinok`).
+  (`rscc fav` ich vypíše; funguje aj `+meno/podpriečinok`). Pridať a odobrať:
+  `rscc fav add server:/srv/zalohy --name zalohy`, `rscc fav remove zalohy`, v paneloch F9 → Pridať do obľúbených
+  a Delete v zozname F2. Je to ten istý zoznam ako v okne appky; na serveri bez okna sa uloží tam, kde ho okno
+  nájde, keď ho niekto doinštaluje. Heslá sa do obľúbených nikdy neukladajú.
 - Kopíruje sa **do** cieľa: `rscc copy ~/Foto +zaloha` vytvorí `zaloha/Foto`. Lomka na konci zdroja
   (`Foto/`) alebo `--contents` prenesie len obsah priečinka.
 - Užitočné voľby: `-n` nanečisto, `--bw 10` limit rýchlosti v MB/s, `--exclude '*.tmp'`, `-u` prepísať len

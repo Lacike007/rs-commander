@@ -881,7 +881,10 @@ rscc sum report.pdf                          # SHA-256; --check SHA256SUMS verif
 ```
 
 - Paths: a local one, `server:/path` or `user@server:/path`, and **`+name`** for a favorite from the app
-  (`rscc fav` lists them; `+name/subfolder` works too).
+  (`rscc fav` lists them; `+name/subfolder` works too). Add and remove:
+  `rscc fav add server:/srv/backups --name backups`, `rscc fav remove backups`, in the panes F9 → Add to favorites
+  and Delete in the F2 list. It is the same list as in the app window; on a server without the window it is stored
+  where the window finds it if it is installed later. Passwords are never stored in favorites.
 - Copying goes **into** the destination: `rscc copy ~/Photos +backup` creates `backup/Photos`. A slash at the
   end of the source (`Photos/`) or `--contents` transfers just the contents of the folder.
 - Useful options: `-n` dry run, `--bw 10` speed limit in MB/s, `--exclude '*.tmp'`, `-u` overwrite only older

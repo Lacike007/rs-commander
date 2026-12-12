@@ -136,6 +136,57 @@ check("askpass: presná výzva", rscc.askpass_account("user@server", "user@serve
 check("askpass: cudzia výzva nie", rscc.askpass_account("user@server", "Verification code:") is None)
 check("askpass: podvrhnutý server nie", rscc.askpass_account("server", "x y@server's password:") is None)
 
+# Obľúbené: pridať a odobrať z rscc, ten istý zoznam ako okno (len testovacie miesto, nie nastavenia používateľa)
+rscc.Settings._cache = None
+if rscc.ON_MAC:
+    rscc.MAC_DOMAIN = env["RSCC_SETTINGS_DOMAIN"] = "local.rsynccommander.selftest"
+    subprocess.run(["defaults", "delete", rscc.MAC_DOMAIN], capture_output=True)
+elif rscc.ON_WINDOWS:
+    rscc.WIN_SETTINGS_KEY = env["RSCC_SETTINGS_KEY"] = r"Software\rsync-commander\rsync-commander-selftest"
+else:
+    os.environ["XDG_CONFIG_HOME"] = str(work / "config")
+    ini = rscc.qt_ini_path()
+    ini.parent.mkdir(parents=True)
+    ini.write_text('[General]\nsshPorts="{\\"srv\\": 2222}"\nfavorites="[{\\"path\\": \\"/x\\", \\"name\\": \\"Ďaleko \\\\\\"citát\\\\\\"\\", '
+                   '\\"color\\": \\"red\\", \\"icon\\": \\"1f4c1\\"}]"\n\n[window]\ngeometry=@ByteArray(abc)\n', encoding="utf-8")
+before = rscc.Favorites.load()
+check("obľúbené: zoznam pred zmenou", bool(before) or rscc.ON_MAC or rscc.ON_WINDOWS, repr(before))
+r = run("fav", "add", str(src), "--name", "zdroj test")
+check("fav add pridá priečinok s menom", r.returncode == 0 and "zdroj test" in r.stdout, r.stdout + r.stderr)
+r = run("fav", "add", "srv:/data/zálohy")
+check("fav add server (meno = posledný priečinok)", r.returncode == 0, r.stdout + r.stderr)
+rscc.Settings._cache = None
+paths = [i["path"] for i in rscc.Favorites.load()]
+check("obľúbené: nové sú v zozname, staré ostali", str(src.resolve()) in paths and "srv:/data/zálohy" in paths
+      and all(p in paths for p in [b["path"] for b in before]), repr(paths))
+r = run("ls", "+zdroj test")
+check("nová obľúbená funguje v príkazoch (+meno)", r.returncode == 0 and "a.txt" in r.stdout, r.stdout + r.stderr)
+r = run("fav", "remove", "zálohy")
+rscc.Settings._cache = None
+check("fav remove podľa mena", r.returncode == 0 and "srv:/data/zálohy" not in [i["path"] for i in rscc.Favorites.load()],
+      r.stdout + r.stderr)
+check("fav remove neexistujúcej = kód 3", run("fav", "remove", "nie-je-taká").returncode == 3)
+if not rscc.ON_MAC and not rscc.ON_WINDOWS:
+    text = ini.read_text(encoding="utf-8")
+    check("obľúbené: ostatné nastavenia okna ostali", "sshPorts=" in text and "geometry=@ByteArray(abc)" in text, text)
+    raw = rscc.Favorites.raw()
+    check("obľúbené: farba, ikona a meno s úvodzovkami ostali", raw and raw[0].get("color") == "red"
+          and raw[0].get("icon") == "1f4c1" and raw[0].get("name") == 'Ďaleko "citát"', repr(raw[:1]))
+    try:   # to isté musí prečítať okno appky (Qt), ak je PySide6
+        from PySide6.QtCore import QSettings
+        qt = QSettings(str(ini), QSettings.Format.IniFormat)
+        items = json.loads(qt.value("favorites"))
+        check("obľúbené: okno appky (Qt) prečíta zoznam z rscc", [i["path"] for i in items] == [i["path"] for i in raw]
+              and items[0]["name"] == 'Ďaleko "citát"', repr(items))
+    except ImportError:
+        print("skip  Qt nie je – kontrola čítania oknom preskočená")
+if rscc.ON_MAC:
+    subprocess.run(["defaults", "delete", rscc.MAC_DOMAIN], capture_output=True)
+    (Path.home() / "Library" / "Preferences" / f"{rscc.MAC_DOMAIN}.plist").unlink(missing_ok=True)
+if rscc.ON_WINDOWS:
+    import winreg
+    winreg.DeleteKey(winreg.HKEY_CURRENT_USER, rscc.WIN_SETTINGS_KEY)
+
 # Uložené heslá: cez ssh, bez plochy, so zákazom správcu alebo premennou sa peňaženka nepoužije.
 saved_env = {k: os.environ.pop(k) for k in ("SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY", "RSCC_SAVED_PASSWORDS") if k in os.environ}
 policy = work / "policy.conf"

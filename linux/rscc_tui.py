@@ -232,6 +232,17 @@ EN = {
     "Žiadne duplikáty.": "No duplicates.",
     "Duplikáty v %s: %d skupín, zbytočne %s": "Duplicates in %s: %d groups, %s wasted",
     "Skupina": "Group",
+    "Obľúbené · Delete odoberie · F9 → Pridať do obľúbených": "Favorites · Delete removes · F9 → Add to favorites",
+    "Žiadne obľúbené – pridáte ich cez F9 → Pridať do obľúbených, alebo rscc fav add.":
+        "No favorites – add them with F9 → Add to favorites, or rscc fav add.",
+    "Odobrať z obľúbených": "Remove from favorites",
+    "Odobrať": "Remove",
+    "Pridané do obľúbených: +%s": "Added to favorites: +%s",
+    "Už je medzi obľúbenými: +%s": "Already a favorite: +%s",
+    "Pridať do obľúbených": "Add to favorites",
+    "Meno pre %s (v príkazoch +meno):": "Name for %s (+name in commands):",
+    "Pridať": "Add",
+    "Pridať tento priečinok do obľúbených…": "Add this folder to favorites…",
     "medzitým sa zmenil, nezmazaný": "changed in the meantime, not deleted",
     "Súbor": "File",
     "Medzera označiť · A v každej skupine všetky okrem prvého · Delete zmazať označené · Esc zavrieť":
@@ -676,46 +687,60 @@ class AskpassServer:
             threading.Thread(target=self._handle_slot, args=(connection,), daemon=True).start()
 
     def _handle_slot(self, connection: socket.socket) -> None:
+        """Miesto (najviac 8 naraz) drží len spojenie, ktoré ešte nepreukázalo token – po overení sa hneď uvoľní,
+        takže pomalé alebo cudzie spojenia nezablokujú dialóg na heslo."""
+        released = False
         try:
-            self._handle(connection)
+            with connection:
+                request = self._read_request(connection)
+                self.slots.release()
+                released = True
+                if request is not None:
+                    self._answer(connection, request)
         finally:
-            self.slots.release()
+            if not released:
+                self.slots.release()
 
-    def _handle(self, connection: socket.socket) -> None:
-        with connection:
-            connection.settimeout(5)   # kým sa token neoverí; potom sa čaká na odpoveď v dialógu
-            try:
-                raw = b""
-                while not raw.endswith(b"\n") and len(raw) < 65536:
-                    chunk = connection.recv(4096)
-                    if not chunk:
-                        return
-                    raw += chunk
-                request = json.loads(raw.decode("utf-8"))
-            except (OSError, ValueError):
-                return
-            try:
-                token_ok = isinstance(request, dict) and tokens.compare_digest(
-                    str(request.get("token", "")).encode("utf-8"), self.token.encode("utf-8"))
-            except (TypeError, UnicodeError):
-                token_ok = False
-            if not token_ok:
-                return
-            connection.settimeout(600)
-            answer: dict = {"answer": None, "save": False}
-            done = threading.Event()
+    def _read_request(self, connection: socket.socket) -> dict | None:
+        """Požiadavka s platným tokenom, inak None. Celkovo najviac 5 s a 4 KB (aj pri posielaní po bajtoch)."""
+        deadline = time.monotonic() + 5
+        raw = b""
+        try:
+            while not raw.endswith(b"\n"):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0 or len(raw) > 4096:
+                    return None
+                connection.settimeout(remaining)
+                chunk = connection.recv(1024)
+                if not chunk:
+                    return None
+                raw += chunk
+            request = json.loads(raw.decode("utf-8"))
+        except (OSError, ValueError):
+            return None
+        try:
+            token_ok = isinstance(request, dict) and tokens.compare_digest(
+                str(request.get("token", "")).encode("utf-8"), self.token.encode("utf-8"))
+        except (TypeError, UnicodeError):
+            token_ok = False
+        return request if token_ok else None
 
-            def reply(result) -> None:
-                if result is not None:
-                    answer.update(result)
-                done.set()
+    def _answer(self, connection: socket.socket, request: dict) -> None:
+        connection.settimeout(600)
+        answer: dict = {"answer": None, "save": False}
+        done = threading.Event()
 
-            self.app.call_from_thread(self.app.ask_password, request, reply)
-            done.wait(600)
-            try:
-                connection.sendall((json.dumps(answer) + "\n").encode("utf-8"))
-            except OSError:
-                pass
+        def reply(result) -> None:
+            if result is not None:
+                answer.update(result)
+            done.set()
+
+        self.app.call_from_thread(self.app.ask_password, request, reply)
+        done.wait(600)
+        try:
+            connection.sendall((json.dumps(answer) + "\n").encode("utf-8"))
+        except OSError:
+            pass
 
     def close(self) -> None:
         try:
@@ -824,6 +849,43 @@ class Choose(Dialog):
 
     def on_option_list_option_selected(self, event: OptionList.OptionSelected) -> None:
         self.dismiss(event.option.id)
+
+
+class FavoritesScreen(Choose):
+    """F2: obľúbené (ten istý zoznam ako v okne appky). Enter otvorí, Delete odoberie (po potvrdení)."""
+    BINDINGS = [Binding("delete", "remove", show=False)]
+
+    def __init__(self):
+        self.items = core.Favorites.load()
+        super().__init__(T("Obľúbené · Delete odoberie · F9 → Pridať do obľúbených"), self.options_for(self.items),
+                         T("Žiadne obľúbené – pridáte ich cez F9 → Pridať do obľúbených, alebo rscc fav add."))
+
+    @staticmethod
+    def options_for(items: list[dict]) -> list[tuple[str, Text]]:
+        return [(str(i), Text.assemble(core.safe(core.Favorites.title(item)), ("  " + core.safe(item["path"]), "dim")))
+                for i, item in enumerate(items)]
+
+    def action_remove(self) -> None:
+        lists = self.query(OptionList)
+        if not lists or lists.first().highlighted is None:
+            return
+        item = self.items[lists.first().highlighted]
+
+        def confirmed(yes) -> None:
+            if not yes:
+                return
+            try:
+                core.Favorites.remove(item["path"])
+            except (OSError, subprocess.SubprocessError) as problem:
+                self.app.notify(core.safe(str(problem)), severity="error", markup=False)
+                return
+            self.items = core.Favorites.load()
+            option_list = self.query_one(OptionList)
+            option_list.clear_options()
+            option_list.add_options([Option(label, id=key) for key, label in self.options_for(self.items)])
+        self.app.push_screen(Confirm(T("Odobrať z obľúbených"),
+                                     Text(core.safe(core.Favorites.title(item)) + "\n" + core.safe(item["path"])),
+                                     T("Odobrať")), confirmed)
 
 
 class TransferDialog(Dialog):
@@ -2059,20 +2121,39 @@ class Commander(App):
         self.push_screen(Ask(T("Ísť na cestu…"), T("Cesta (aj server:/cesta alebo +obľúbená):"), self.active.path, "OK"), go)
 
     def action_favorites(self) -> None:
-        items = core.Favorites.load()
-        options = [(str(i), Text.assemble(core.safe(core.Favorites.title(item)), ("  " + core.safe(item["path"]), "dim")))
-                   for i, item in enumerate(items)]
+        screen = FavoritesScreen()
 
         def picked(key) -> None:
             if key is None:
                 return
-            path = items[int(key)]["path"]
+            path = screen.items[int(key)]["path"]
             self.active.load(path if is_remote(path) else os.path.expanduser(path))
-        self.push_screen(Choose(T("Obľúbené"), options, T("Žiadne obľúbené – pridáte ich v okne appky.")), picked)
+        self.push_screen(screen, picked)
+
+    def action_add_favorite(self) -> None:
+        pane = self.active
+        if pane.archive:
+            self.read_only(pane)
+            return
+        default = core.Favorites.title({"path": pane.path, "name": ""})
+
+        def go(name) -> None:
+            if name is None:
+                return
+            try:
+                added = core.Favorites.add(pane.path, name.strip())
+            except (OSError, subprocess.SubprocessError) as problem:
+                self.notify(core.safe(str(problem)), severity="error", markup=False)
+                return
+            self.notify((T("Pridané do obľúbených: +%s") if added else T("Už je medzi obľúbenými: +%s"))
+                        % core.safe(name.strip() or default), markup=False)
+        self.push_screen(Ask(T("Pridať do obľúbených"), Text(T("Meno pre %s (v príkazoch +meno):") % core.safe(display_path(pane.path))),
+                             default, T("Pridať")), go)
 
     def action_menu(self) -> None:
         running = sum(1 for j in self.jobs if j.active)
         options = [("transfers", T("Prenosy…") + (f"  ({running})" if running else "")),
+                   ("add_favorite", T("Pridať tento priečinok do obľúbených…")),
                    ("mirror", T("Zrkadliť do druhého panela…")), ("verify", T("Overiť voči druhému panelu")),
                    ("compare", T("Porovnať panely")), ("select_differences", T("Označiť rozdiely (Ctrl+D)")),
                    ("saved_jobs", T("Uložené úlohy…")), ("unpack", T("Rozbaliť do druhého panela")),
