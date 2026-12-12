@@ -807,7 +807,7 @@ Funguje aj dlhší názov `rsync-commander-cli`.
   ktorý macOS nemá: `brew install python`, alebo `xcode-select --install` (Command Line Tools).
 - **Windows:** inštalátor pridá `rscc` do PATH; funguje v PowerShelli aj vo Windows Terminal.
 
-**Dva panely ako v mc:** `rscc ui` (alebo `rscc ui ~/Dokumenty +zaloha`). Tab prepne panel, F5 kopíruje a F6
+**Dva panely ako v mc:** `rscc ui` (alebo `rscc ui ~/Dokumenty +zaloha`). Tab prepne panel, Insert alebo Shift+↑/↓ označuje, F5 kopíruje a F6
 presúva do druhého panela (s overením kontrolnými súčtami), F7 nový priečinok, F8 zmazať, F9 ponuka (zrkadlenie,
 overenie, porovnanie, téma), F10 koniec, F1 všetky klávesy; Esc a číslica nahradia F-klávesy (Esc 5 = F5).
 Samotné `rscc` vypíše prehľad príkazov (prvýkrát sa raz opýta, či má radšej otvárať panely); po `rscc ui --default` (alebo F9 → Spúšťať panely samotným rscc) otvorí

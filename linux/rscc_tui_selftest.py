@@ -142,6 +142,24 @@ async def main() -> int:
             await wait_for(pilot, lambda: not (left / "Documents").exists())
             check(not (left / "Documents").exists(), "F8 zmaže")
 
+            # Shift+šípky: označiť dve položky, Shift+↑ jednu vráti, F8 zmaže označené
+            (left / "x1.txt").write_text("1", encoding="utf-8")
+            (left / "x2.txt").write_text("2", encoding="utf-8")
+            (left / "x3.txt").write_text("3", encoding="utf-8")
+            await app.run_action("refresh")
+            await wait_for(pilot, lambda: "x3.txt" in names(lp) and not lp.loading)
+            lp.table.move_cursor(row=names(lp).index("x1.txt"))
+            await pilot.press("shift+down", "shift+down", "shift+down")
+            check(lp.selected == {"x1.txt", "x2.txt", "x3.txt"}, "Shift+↓ označuje ďalšie položky")
+            await pilot.press("shift+up")
+            check(lp.selected == {"x1.txt", "x2.txt"}, "Shift+↑ označenie vráti")
+            await pilot.press("f8")
+            await pilot.pause()
+            app.screen.query_one("#yes", rscc_tui.Button).press()
+            await wait_for(pilot, lambda: not (left / "x1.txt").exists() and not (left / "x2.txt").exists())
+            check(not (left / "x1.txt").exists() and not (left / "x2.txt").exists() and (left / "x3.txt").exists(),
+                  "F8 zmaže označené položky, ostatné nechá")
+
             # téma
             before = app.theme
             await app.run_action("theme")

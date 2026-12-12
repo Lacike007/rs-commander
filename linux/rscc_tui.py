@@ -130,6 +130,7 @@ HELP_SK = """Rsync Commander v termináli – dva panely
 
   Tab            prepnúť panel              Enter          otvoriť priečinok
   Backspace      o úroveň vyššie            Insert, Medzera  vybrať / zrušiť výber
+  Shift+↑ ↓      označovať ďalej hore/dole   Shift+klik     označiť rozsah
   +  -  *        vybrať všetko, nič, obrátiť výber
   F2             obľúbené                   Shift+F6       premenovať
   F3             zobraziť súbor             F4             upraviť ($EDITOR)
@@ -148,6 +149,7 @@ HELP_EN = """Rsync Commander in the terminal – two panes
 
   Tab            switch pane                Enter          open folder
   Backspace      one level up               Insert, Space  select / unselect
+  Shift+↑ ↓      keep selecting up/down     Shift+click    select a range
   +  -  *        select all, none, invert
   F2             favorites                  Shift+F6       rename
   F3             view file                  F4             edit ($EDITOR)
@@ -562,6 +564,7 @@ class Pane(Vertical):
         self.loading = False
         self.error = ""
         self.free = ""
+        self.anchor: int | None = None
 
     def compose(self) -> ComposeResult:
         yield Static(Text(""), classes="path")
@@ -711,17 +714,33 @@ class Pane(Vertical):
                 name = os.path.basename(self.path.rstrip("\\/"))
             self.load(up, focus_name=name)
 
-    def toggle(self, name: str | None = None, advance: bool = True) -> None:
+    def toggle(self, name: str | None = None, advance: bool = True, step: int = 1) -> None:
+        """Insert/Medzera (step 1), Shift+šípka (step ±1): prepne výber položky pod kurzorom a posunie sa."""
         name = name or self.current_name()
-        if name is None or name == "..":
-            if advance:
-                self.table.action_cursor_down()
-            return
-        self.selected ^= {name}
         row = self.table.cursor_row
-        self.populate(keep=True)
+        self.anchor = row
+        if name is not None and name != "..":
+            self.selected ^= {name}
+            self.populate(keep=True)
         if advance:
-            self.table.move_cursor(row=min(row + 1, self.table.row_count - 1), animate=False)
+            self.table.move_cursor(row=max(0, min(row + step, self.table.row_count - 1)), animate=False)
+        self.update_info()
+
+    def select_range(self, start: int, end: int) -> None:
+        """Shift+klik: označí všetko od posledného označeného riadka po kliknutý."""
+        low, high = sorted((start, end))
+        for row in self.table.ordered_rows[low:high + 1]:
+            if row.key.value != "..":
+                self.selected.add(row.key.value)
+        self.populate(keep=True)
+
+    def on_click(self, event: events.Click) -> None:
+        # Klik už posunul kurzor v tabuľke; so Shiftom sa označí rozsah od kotvy (niektoré terminály Shift+klik
+        # nechávajú pre vlastné označovanie textu a do appky ho nepošlú).
+        if event.shift and self.anchor is not None:
+            self.select_range(self.anchor, self.table.cursor_row)
+        else:
+            self.anchor = self.table.cursor_row
 
     def select_all(self, mode: str) -> None:
         names = {e["name"] for e in self.entries}
@@ -810,6 +829,8 @@ class Commander(App):
         Binding("ctrl+g", "goto", show=False),
         Binding("backspace", "up", show=False),
         Binding("insert,space", "toggle", show=False),
+        Binding("shift+down", "toggle_step(1)", show=False),
+        Binding("shift+up", "toggle_step(-1)", show=False),
         Binding("plus", "select('all')", show=False),
         Binding("minus", "select('none')", show=False),
         Binding("asterisk", "select('invert')", show=False),
@@ -940,6 +961,9 @@ class Commander(App):
 
     def action_toggle(self) -> None:
         self.active.toggle()
+
+    def action_toggle_step(self, step: int) -> None:
+        self.active.toggle(step=step)
 
     def action_select(self, mode: str) -> None:
         self.active.select_all(mode)
