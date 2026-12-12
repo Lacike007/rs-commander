@@ -35,7 +35,7 @@ def run(*args: str) -> subprocess.CompletedProcess:
 
 src = work / "zdroj č. 1"
 (src / "pod priečinok").mkdir(parents=True)
-(src / "a.txt").write_text("ahoj\n", encoding="utf-8")
+(src / "a.txt").write_bytes("ahoj\n".encode())   # bez prevodu konca riadka (Windows by zapísal \r\n)
 (src / "pod priečinok" / "b.txt").write_text("svet\n", encoding="utf-8")
 dst = work / "cieľ"
 
@@ -122,9 +122,10 @@ if not rscc.ON_MAC:
 
 # Riadiace znaky v názvoch zo servera sa do terminálu nedostanú.
 check("ESC v názve je viditeľné \\x1b", rscc.safe("a\x1b]0;x\x07b\x9b") == "a\\x1b]0;x\\x07b\\x9b")
-(src / "zlý\x1b[31mnázov").write_text("x", encoding="utf-8")
-r = run("ls", str(src))
-check("ls: ESC z názvu súboru sa nevypíše", "\x1b" not in r.stdout and "\\x1b[31m" in r.stdout, repr(r.stdout))
+if not rscc.ON_WINDOWS:   # NTFS riadiace znaky v názvoch nedovolí
+    (src / "zlý\x1b[31mnázov").write_text("x", encoding="utf-8")
+    r = run("ls", str(src))
+    check("ls: ESC z názvu súboru sa nevypíše", "\x1b" not in r.stdout and "\\x1b[31m" in r.stdout, repr(r.stdout))
 
 # Cesty: server vs. miestna cesta.
 check("server:/cesta je server", rscc.is_remote("user@server:/a") and rscc.is_remote("server:a"))

@@ -724,7 +724,7 @@ class Out:
     """Farby a prepisovaný riadok len v termináli; v cron-e a v presmerovaní obyčajné riadky."""
 
     def __init__(self, quiet: bool = False):
-        self.tty = sys.stdout.isatty()
+        self.tty = is_terminal(sys.stdout)
         self.quiet = quiet
         self.color = self.tty and not os.environ.get("NO_COLOR") and os.environ.get("TERM") != "dumb"
         self.live = False
@@ -778,6 +778,25 @@ def enable_windows_ansi() -> None:
 
 
 _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+
+
+def is_terminal(stream) -> bool:
+    """Naozaj terminál? Vo Windowse je aj zariadenie NUL „isatty“ (napr. stdin v Plánovači úloh či presmerovaný
+    vstup) – rozhodne až GetConsoleMode na konzole."""
+    try:
+        if not stream.isatty():
+            return False
+    except (AttributeError, ValueError):
+        return False
+    if not ON_WINDOWS:
+        return True
+    try:
+        import ctypes
+        import msvcrt
+        mode = ctypes.c_ulong()
+        return bool(ctypes.windll.kernel32.GetConsoleMode(msvcrt.get_osfhandle(stream.fileno()), ctypes.byref(mode)))
+    except (OSError, ValueError, AttributeError):
+        return False
 
 
 def safe(text) -> str:
@@ -889,7 +908,7 @@ def run_transfer(mode: str, args: list[str]) -> int:
 
     if mode == "mirror" and not options.get("--dry-run") and not options.get("-n") \
             and not (options.get("--yes") or options.get("-y")):
-        if not sys.stdin.isatty():
+        if not is_terminal(sys.stdin):
             fail(T("Zrkadlenie zmaže súbory v cieli a tu sa nedá opýtať. Ak to tak chcete, pridajte --yes."))
             return EXIT_USAGE
         print(T("Zrkadliť „%s“ do „%s“?") % (sources[0], destination))
@@ -1037,7 +1056,7 @@ def cmd_ls(args: list[str]) -> int:
         if options.get("--all") or options.get("-a"):
             command.append("--hidden")
         done = subprocess.run(command, capture_output=True, text=True, env=engine_env(),
-                              stdin=None if sys.stdin.isatty() else subprocess.DEVNULL)
+                              stdin=None if is_terminal(sys.stdin) else subprocess.DEVNULL)
         try:
             data = json.loads(done.stdout.strip().splitlines()[-1]) if done.stdout.strip() else {}
         except ValueError:
@@ -1076,7 +1095,7 @@ def cmd_compare(args: list[str]) -> int:
     if "--exclude" in options:
         command += ["--excludes", "\n".join(options["--exclude"])]
     done = subprocess.run(command, capture_output=True, text=True, env=engine_env(),
-                          stdin=None if sys.stdin.isatty() else subprocess.DEVNULL)
+                          stdin=None if is_terminal(sys.stdin) else subprocess.DEVNULL)
     try:
         data = json.loads(done.stdout.strip().splitlines()[-1]) if done.stdout.strip() else {}
     except ValueError:
@@ -1423,7 +1442,7 @@ def tui_selfcheck() -> int:
 
 def start_interface(paths: list[str]) -> int:
     use_vendored_textual()
-    if not sys.stdin.isatty() or not sys.stdout.isatty():
+    if not is_terminal(sys.stdin) or not is_terminal(sys.stdout):
         fail(T("Dvojpanelové rozhranie potrebuje terminál. Príkazy bez rozhrania: rscc --help"))
         return EXIT_USAGE
     try:
@@ -1462,7 +1481,7 @@ def main(argv: list[str]) -> int:
                 raise UsageError(T("Neznámy príkaz „%s“. Zoznam príkazov: rscc --help") % argv[0])
             # Samotné rscc: prehľad príkazov, alebo dva panely, ak si to používateľ zapol (len v termináli –
             # skript či cron dostane vždy prehľad).
-            interactive = sys.stdin.isatty() and sys.stdout.isatty()
+            interactive = is_terminal(sys.stdin) and is_terminal(sys.stdout)
             preference = panes_preference()
             if preference is True and interactive:
                 return start_interface([])

@@ -1,0 +1,168 @@
+#!/bin/zsh
+# Všetky testy na všetkých systémoch naraz, aj viackrát za sebou (občasné chyby):
+#   ./scripts/test-all.sh                    Mac + Linux + Windows, raz
+#   ./scripts/test-all.sh --repeat 3         trikrát za sebou; súhrn ukáže, čo aspoň raz zlyhalo
+#   ./scripts/test-all.sh --only mac,linux   len vybrané systémy
+#   ./scripts/test-all.sh --quick            bez pomalých častí (Qt okno na Windowse, balíky .deb)
+#
+# Mac:     ./scripts/test.sh (jadro, plánovač, rscc, panely; Qt okno, ak je PySide6).
+# Linux:   pracovný strom (aj necommitnutý) sa skopíruje cez rsync na stroj s Linuxom do ~/rsc-test-all,
+#          tam ./scripts/test.sh (vrátane Qt okna) a ./scripts/linux/package.sh s kontrolou obsahu balíkov.
+# Windows: zdrojáky a Textual sa skopírujú do VM; samotesty nainštalovaného jadra, rscc, panely a Qt okno.
+#          Qt okno beží v prihlásenej relácii (Správca poverení cez ssh nejde) cez naplánovanú úlohu.
+#          Jadro je to nainštalované (posledný inštalátor z CI) – zdrojáky Pythonu sú aktuálne.
+#
+# Stroje sa nastavujú mimo repozitára v ~/.config/rsync-commander-dev/test-all.env, napr.:
+#   RSC_TEST_LINUX=mini                       ssh cieľ stroja s Linuxom (Swift, PySide6, dpkg-deb)
+#   RSC_TEST_WINDOWS=user@192.168.1.20        ssh cieľ VM s Windowsom (OpenSSH, Python 3 s PySide6 v %LOCALAPPDATA%)
+#   RSC_TEST_WINDOWS_DIR='C:\Users\user\rsc'  priečinok testov vo VM (podpriečinky linux, tui)
+#   RSC_TEST_WINDOWS_TASK=rsc-selftest        naplánovaná úloha, ktorá v prihlásenej relácii spustí it.ps1
+#   RSC_TEST_WINDOWS_PYTHON='C:\Users\user\AppData\Local\Programs\Python\Python313\python.exe'
+# Systém bez nastavenia sa preskočí. Logy: build/test-logs/<čas>/.
+setopt pipefail
+ROOT="${0:A:h:h}"
+CONFIG="$HOME/.config/rsync-commander-dev/test-all.env"
+[[ -f "$CONFIG" ]] && source "$CONFIG"
+
+REPEAT=1
+ONLY="mac,linux,windows"
+QUICK=0
+while (( $# )); do
+    case "$1" in
+        --repeat) REPEAT="$2"; shift ;;
+        --only) ONLY="$2"; shift ;;
+        --quick) QUICK=1 ;;
+        -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
+        *) print -u2 "Neznáma voľba: $1"; exit 3 ;;
+    esac
+    shift
+done
+[[ "$REPEAT" == <-> && "$REPEAT" -ge 1 ]] || { print -u2 "--repeat potrebuje číslo"; exit 3; }
+
+LOGS="$ROOT/build/test-logs/$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$LOGS"
+typeset -A PASSED FAILED
+ORDER=()
+SSH_OPTS=(-o ConnectTimeout=10 -o BatchMode=yes)
+
+wants() { [[ ",$ONLY," == *",$1,"* ]] }
+
+# record <systém/test> <log> <príkaz…>: spustí, zapíše výsledok a ukáže riadok so stavom.
+record() {
+    local name="$1" log="$2"
+    shift 2
+    (( ${ORDER[(Ie)$name]} )) || ORDER+=("$name")
+    local start=$SECONDS
+    if "$@" > "$log" 2>&1; then
+        PASSED[$name]=$(( ${PASSED[$name]:-0} + 1 ))
+        printf "  ok    %-38s %4ds\n" "$name" $(( SECONDS - start ))
+    else
+        FAILED[$name]=$(( ${FAILED[$name]:-0} + 1 ))
+        printf "  FAIL  %-38s %4ds  → %s\n" "$name" $(( SECONDS - start )) "${log#$ROOT/}"
+        grep -E "^(FAIL|Zlyhalo|Traceback)|error:" "$log" | head -5 | sed 's/^/          /'
+    fi
+}
+
+# --- Mac -------------------------------------------------------------------------------------------
+mac_tests() {
+    "$ROOT/scripts/test.sh"
+}
+
+# --- Linux -----------------------------------------------------------------------------------------
+LINUX_DIR="rsc-test-all"
+linux_sync() {
+    rsync -a --delete -e "ssh ${SSH_OPTS[*]}" --exclude .build --exclude build --exclude dist --exclude .git \
+        --exclude __pycache__ "$ROOT/" "$RSC_TEST_LINUX:$LINUX_DIR/"
+}
+linux_tests() {
+    ssh "${SSH_OPTS[@]}" "$RSC_TEST_LINUX" "cd $LINUX_DIR && ./scripts/test.sh"
+}
+linux_package() {
+    ssh "${SSH_OPTS[@]}" "$RSC_TEST_LINUX" "cd $LINUX_DIR && ./scripts/linux/build.sh > /dev/null && ./scripts/linux/package.sh \
+        && V=\$(sed -n 's/^VERSION = \"\\(.*\\)\"\$/\\1/p' linux/rsync_commander.py) \
+        && dpkg-deb -c dist/rsync-commander-cli_\${V}_*.deb | grep -q usr/lib/rsync-commander/vendor/textual/app.py \
+        && dpkg-deb -c dist/rsync-commander-cli_\${V}_*.deb | grep -q usr/bin/rscc \
+        && dpkg-deb -c dist/rsync-commander_\${V}_all.deb | grep -q usr/lib/rsync-commander/rsync_commander.py \
+        && dpkg-deb -f dist/rsync-commander_\${V}_all.deb Depends | grep -q \"rsync-commander-cli (= \$V)\" \
+        && echo 'balíky v poriadku'"
+}
+
+# --- Windows ---------------------------------------------------------------------------------------
+win() { ssh "${SSH_OPTS[@]}" "$RSC_TEST_WINDOWS" "$@" }
+windows_sync() {
+    local dir="${RSC_TEST_WINDOWS_DIR//\\//}"
+    "$ROOT/scripts/tui-vendor.sh" > /dev/null || return 1
+    win "New-Item -ItemType Directory -Force '$RSC_TEST_WINDOWS_DIR\\linux', '$RSC_TEST_WINDOWS_DIR\\tui\\linux', '$RSC_TEST_WINDOWS_DIR\\tui\\build' | Out-Null" \
+        || return 1
+    scp -q "${SSH_OPTS[@]}" "$ROOT"/linux/*.py "$ROOT/linux/l10n.json" "$RSC_TEST_WINDOWS:$dir/linux/" || return 1
+    scp -q "${SSH_OPTS[@]}" "$ROOT"/linux/*.py "$ROOT/linux/l10n.json" "$RSC_TEST_WINDOWS:$dir/tui/linux/" || return 1
+    (cd "$ROOT/build" && tar -czf - --exclude __pycache__ --exclude .stamp tui-vendor) \
+        | win "cd '$RSC_TEST_WINDOWS_DIR\\tui\\build'; tar -xzf -"
+}
+WIN_ENV='$env:RSYNCCOMMANDER_ENGINE="$env:LOCALAPPDATA\Programs\Rsync Commander\engine\RsyncCommander.exe"; $env:PYTHONIOENCODING="utf-8"; $env:PYTHONUTF8="1"'
+windows_engine() {
+    win "$WIN_ENV; & \$env:RSYNCCOMMANDER_ENGINE --schedule-selftest; if (\$LASTEXITCODE -ne 0) { exit 1 }; & \$env:RSYNCCOMMANDER_ENGINE --tools-selftest; exit \$LASTEXITCODE"
+}
+windows_python() {   # windows_python <skript v tui\linux>
+    win "$WIN_ENV; cd '$RSC_TEST_WINDOWS_DIR\\tui'; & '$RSC_TEST_WINDOWS_PYTHON' linux\\$1 2>&1 | ForEach-Object { \"\$_\" }; exit \$LASTEXITCODE"
+}
+windows_qt() {
+    local dir="$RSC_TEST_WINDOWS_DIR"
+    win "Remove-Item '$dir\\it-done.txt' -ErrorAction SilentlyContinue; schtasks /run /tn '$RSC_TEST_WINDOWS_TASK' | Out-Null
+         for (\$i = 0; \$i -lt 400; \$i++) { if (Test-Path '$dir\\it-done.txt') { break }; Start-Sleep 3 }
+         Get-Content '$dir\\it-out.txt' -Encoding Unicode | ForEach-Object { \"\$_\" }
+         \$rc = Get-Content '$dir\\it-done.txt' -ErrorAction SilentlyContinue
+         if (\$rc -ne 'rc=0') { exit 1 }"
+}
+
+# --- Kolá ------------------------------------------------------------------------------------------
+print "Testy: $ONLY, ${REPEAT}× · logy: ${LOGS#$ROOT/}"
+if wants linux && [[ -n "$RSC_TEST_LINUX" ]]; then
+    record "linux/prenos zdrojákov" "$LOGS/linux-sync.log" linux_sync
+fi
+if wants windows && [[ -n "$RSC_TEST_WINDOWS" ]]; then
+    record "windows/prenos zdrojákov" "$LOGS/windows-sync.log" windows_sync
+fi
+for round in {1..$REPEAT}; do
+    print "\nKolo $round/$REPEAT"
+    if wants mac; then
+        if [[ "$(uname)" == Darwin ]]; then
+            record "mac/test.sh" "$LOGS/$round-mac.log" mac_tests
+        else
+            print "  skip  mac (nebeží na Macu)"
+        fi
+    fi
+    if wants linux; then
+        if [[ -n "$RSC_TEST_LINUX" ]]; then
+            record "linux/test.sh (aj Qt okno)" "$LOGS/$round-linux.log" linux_tests
+            (( QUICK || round > 1 )) || record "linux/balíky .deb" "$LOGS/$round-linux-package.log" linux_package
+        else
+            print "  skip  linux (RSC_TEST_LINUX nie je nastavené)"
+        fi
+    fi
+    if wants windows; then
+        if [[ -n "$RSC_TEST_WINDOWS" ]]; then
+            record "windows/jadro (samotesty)" "$LOGS/$round-windows-engine.log" windows_engine
+            record "windows/rscc" "$LOGS/$round-windows-rscc.log" windows_python rscc_selftest.py
+            record "windows/panely (rscc ui)" "$LOGS/$round-windows-tui.log" windows_python rscc_tui_selftest.py
+            (( QUICK )) || record "windows/Qt okno" "$LOGS/$round-windows-qt.log" windows_qt
+        else
+            print "  skip  windows (RSC_TEST_WINDOWS nie je nastavené)"
+        fi
+    fi
+done
+
+# --- Súhrn -----------------------------------------------------------------------------------------
+print "\nSúhrn (${REPEAT}×):"
+bad=0
+for name in $ORDER; do
+    p=${PASSED[$name]:-0}; f=${FAILED[$name]:-0}
+    if (( f )); then
+        bad=1
+        printf "  ✗ %-40s %d/%d prešlo\n" "$name" $p $(( p + f ))
+    else
+        printf "  ✓ %-40s %d/%d\n" "$name" $p $p
+    fi
+done
+(( bad )) && print "\nNiečo zlyhalo – logy v ${LOGS#$ROOT/}" || print "\nVšetko prešlo."
+exit $bad

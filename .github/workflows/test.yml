@@ -127,6 +127,11 @@ jobs:
           $env:RSYNCCOMMANDER_ENGINE = (Resolve-Path build\windows\RsyncCommander\RsyncCommander.exe).Path
           $env:RSC_TOOLS_DIR = (Resolve-Path build\windows\RsyncCommander\tools\usr\bin).Path
           python linux\qt_selftest.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # rscc v termináli: príkazy bez rozhrania aj dvojpanelové rozhranie (Textual je nainštalovaný vyššie).
+          python linux\rscc_selftest.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python linux\rscc_tui_selftest.py
       - name: Package the app and the installer
         shell: pwsh
         run: |

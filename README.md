@@ -37,12 +37,15 @@ four more languages. [Release notes](https://github.com/Lacike007/rsync-commande
 - Interface in English, Slovak, Czech, French, Spanish and Polish, switchable at runtime
 - **Tools:** compare folders and files, find files and duplicates, batch rename, change date and attributes,
   checksums (SHA-256, SHA-1, MD5, SHA-512, CRC32), folder sizes and what takes up space – also on servers over SSH
+- **Scheduled transfers and backups:** in 10 minutes, at a time, daily, on chosen weekdays or every N hours;
+  one current copy, old versions kept aside, or dated snapshots (hard links, keep the last N); retries when the
+  server or disk is not there, keeps the computer awake. See [Scheduled transfers](docs/HOWTO.md#scheduled-transfers-and-backups)
 - **For network devices:** serial console over a USB cable and TFTP upload/download (firmware, configurations)
 - **AI:** ask Claude, ChatGPT or Gemini about selected files, open an AI agent (Claude Code, Gemini CLI, Codex)
   in the folder, or use your own API key for answers right in the app
 - **In the terminal:** `rscc` (package `rsync-commander-cli` on Linux servers) – copy, move, mirror and verify from
   a script or cron, with the same engine, favorites and passwords as the window, e.g. `rscc copy ~/Photos +backup`;
-  `rscc ui` opens two panes like mc.
+  `rscc ui` opens two panes like mc (queue, archives as folders, compare, batch rename, duplicates).
   See [Terminal and scripts](docs/HOWTO.md#terminal-and-scripts-rscc) and `man rscc`
 
 | | |

@@ -37,12 +37,15 @@ zmena **dátumu a atribútov**, **AI** (otázky k súborom, AI agent v priečink
 - **Nástroje:** porovnanie priečinkov aj súborov, hľadanie súborov a duplicít, hromadné premenovanie, zmena
   dátumu a atribútov, kontrolné súčty (SHA-256, SHA-1, MD5, SHA-512, CRC32), veľkosť priečinkov a čo zaberá
   miesto – aj na serveroch cez SSH
+- **Naplánované prenosy a zálohy:** o 10 minút, v čase, každý deň, vo vybrané dni alebo každých N hodín;
+  jedna aktuálna kópia, staré verzie bokom alebo snímky s dátumom (pevné odkazy, posledných N); pri nedostupnom
+  serveri či disku to skúsi znova, počítač nezaspí. Pozri [Naplánované prenosy](docs/HOWTO.sk.md#naplánované-prenosy-a-zálohy)
 - **Pre sieťové zariadenia:** sériová konzola cez USB kábel a TFTP na nahratie či stiahnutie (firmvér, konfigurácie)
 - **AI:** otázky k označeným súborom pre Claude, ChatGPT alebo Gemini, AI agent (Claude Code, Gemini CLI,
   Codex) v priečinku, alebo vlastný kľúč API a odpovede priamo v appke
 - **V termináli:** `rscc` (na Linuxových serveroch balík `rsync-commander-cli`) – kopírovanie, presun, zrkadlenie a
   overenie zo skriptu alebo z cronu, s tým istým jadrom, obľúbenými položkami a heslami ako okno, napr.
-  `rscc copy ~/Foto +zaloha`; `rscc ui` otvorí dva panely ako v mc. Pozri [Terminál a skripty](docs/HOWTO.sk.md#terminál-a-skripty-rscc) a `man rscc`
+  `rscc copy ~/Foto +zaloha`; `rscc ui` otvorí dva panely ako v mc (fronta, archívy ako priečinky, porovnanie, hromadné premenovanie, duplikáty). Pozri [Terminál a skripty](docs/HOWTO.sk.md#terminál-a-skripty-rscc) a `man rscc`
 
 | | |
 |---|---|
