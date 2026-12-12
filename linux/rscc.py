@@ -143,6 +143,10 @@ EN = {
     "Dva panely: rscc ui · aby sa spúšťali samotným rscc: rscc ui --default":
         "Two panes: rscc ui · to open them with plain rscc: rscc ui --default",
     "Samotné rscc teraz otvorí dva panely.": "Plain rscc now opens the two panes.",
+    "Má samotné rscc odteraz otvárať dva panely (ako mc)? [a/N] ":
+        "Should plain rscc open the two panes (like mc) from now on? [y/N] ",
+    "Dobre. Dva panely kedykoľvek: rscc ui · zapnúť neskôr: rscc ui --default":
+        "OK. Two panes any time: rscc ui · turn it on later: rscc ui --default",
     "Samotné rscc teraz vypíše prehľad príkazov.": "Plain rscc now prints the overview of commands.",
     "Textual je súčasťou balíkov Rsync Commandera; pri vlastnej inštalácii: python3 -m pip install textual":
         "Textual comes with the Rsync Commander packages; for your own setup: python3 -m pip install textual",
@@ -1274,7 +1278,8 @@ Obľúbené priečinky a servery z appky Rsync Commander. V príkazoch sa dajú 
 Dva panely ako v mc. Bez ciest sa otvoria priečinky z minula. Cesty: miestne, server:/cesta, +meno.
 Tab panel, Enter otvoriť, F5 kopírovať, F6 presunúť, F7 nový priečinok, F8 zmazať, F9 ponuka,
 F10 koniec, F1 všetky klávesy. Keď terminál F-klávesy neposiela: Esc a číslica (Esc 5 = F5).
-rscc ui --default     samotné rscc odteraz otvorí dva panely (v skriptoch a v crone nie)
+rscc ui --default     samotné rscc odteraz otvorí dva panely (v skriptoch a v crone nie;
+                      prvé samotné rscc v termináli sa na to raz opýta)
 rscc ui --no-default  samotné rscc znova vypíše prehľad príkazov""",
     },
     "en": {
@@ -1341,7 +1346,8 @@ Favorite folders and servers from the Rsync Commander app. Use them in commands 
 Two panes like mc. Without paths the folders from last time open. Paths: local, server:/path, +name.
 Tab pane, Enter open, F5 copy, F6 move, F7 new folder, F8 delete, F9 menu, F10 quit, F1 all keys.
 When the terminal does not send F keys: Esc and a digit (Esc 5 = F5).
-rscc ui --default     plain rscc opens the two panes from now on (not in scripts or cron)
+rscc ui --default     plain rscc opens the two panes from now on (not in scripts or cron;
+                      the first plain rscc in a terminal asks once)
 rscc ui --no-default  plain rscc prints the overview of commands again""",
     },
 }
@@ -1366,12 +1372,18 @@ def tui_settings_file() -> Path:
     return data_dir() / "rscc-tui.json"
 
 
-def panes_by_default() -> bool:
-    """Používateľ si zapol (rscc ui --default alebo F9 v paneloch), že samotné rscc otvorí dva panely."""
+def panes_preference() -> bool | None:
+    """Či samotné rscc otvorí dva panely (rscc ui --default, F9 v paneloch, otázka pri prvom spustení).
+    None = ešte sa nerozhodol."""
     try:
-        return json.loads(tui_settings_file().read_text(encoding="utf-8")).get("default") is True
+        value = json.loads(tui_settings_file().read_text(encoding="utf-8")).get("default")
     except (OSError, ValueError, AttributeError):
-        return False
+        return None
+    return value if isinstance(value, bool) else None
+
+
+def panes_by_default() -> bool:
+    return panes_preference() is True
 
 
 def set_panes_by_default(enabled: bool) -> None:
@@ -1447,10 +1459,28 @@ def main(argv: list[str]) -> int:
                 raise UsageError(T("Neznámy príkaz „%s“. Zoznam príkazov: rscc --help") % argv[0])
             # Samotné rscc: prehľad príkazov, alebo dva panely, ak si to používateľ zapol (len v termináli –
             # skript či cron dostane vždy prehľad).
-            if panes_by_default() and sys.stdin.isatty() and sys.stdout.isatty():
+            interactive = sys.stdin.isatty() and sys.stdout.isatty()
+            preference = panes_preference()
+            if preference is True and interactive:
                 return start_interface([])
             print(help_text())
             print()
+            if preference is None and interactive:
+                # Prvé samotné rscc v termináli: raz sa opýtať, odpoveď si zapamätať.
+                try:
+                    answer = input(T("Má samotné rscc odteraz otvárať dva panely (ako mc)? [a/N] "))
+                except (EOFError, KeyboardInterrupt):
+                    print()
+                    answer = ""
+                chosen = yes(answer)
+                try:
+                    set_panes_by_default(chosen)
+                except OSError:
+                    pass
+                if chosen:
+                    return start_interface([])
+                print(T("Dobre. Dva panely kedykoľvek: rscc ui · zapnúť neskôr: rscc ui --default"))
+                return EXIT_OK
             print(T("Dva panely: rscc ui · aby sa spúšťali samotným rscc: rscc ui --default"))
             return EXIT_OK
         if argv[0] == "ui":

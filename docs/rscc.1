@@ -120,7 +120,8 @@ checksum verification), Shift+F6 rename, F7 new folder, F8 delete, F9 menu (mirr
 theme, hidden files), F10 quit, F1 all keys. Terminals that do not send function keys: Esc followed by a
 digit (Esc 5 = F5). SSH passwords are asked in a dialog of the interface.
 .IP
-Plain \fBrscc\fR without a command prints the overview of commands. After \fBrscc ui \-\-default\fR (or
+Plain \fBrscc\fR without a command prints the overview of commands; the first time in a terminal it
+also asks once whether it should open the two panes from then on. After \fBrscc ui \-\-default\fR (or
 F9 \(-> "Open the panes with plain rscc") it opens the two panes instead, but only in an interactive
 terminal; scripts and cron always get the overview. \fBrscc ui \-\-no\-default\fR switches back.
 .SH OPTIONS
