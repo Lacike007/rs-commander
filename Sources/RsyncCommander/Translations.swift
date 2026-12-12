@@ -2097,6 +2097,134 @@ enum Translations {
             "Terminal: plain rscc opens the two panes (otherwise it only lists the commands; the panes always open with rscc ui)",
         "Platí pre príkaz rscc v Termináli. Zapnuté: samotné rscc otvorí dvojpanelové rozhranie. Vypnuté: vypíše prehľad príkazov. Príkazy ako rscc copy, skripty a cron sa správajú vždy rovnako. To isté nastavíte aj príkazom rscc ui --default / --no-default alebo v paneloch cez F9.":
             "Applies to the rscc command in Terminal. On: plain rscc opens the two-pane interface. Off: it prints the list of commands. Commands such as rscc copy, scripts and cron always behave the same. You can also change this with rscc ui --default / --no-default, or in the panes with F9.",
+        "jednorazovo":
+            "one time",
+        "každý deň o %@":
+            "every day at %@",
+        "o %@":
+            "at %@",
+        "každých %@ h":
+            "every %@ h",
+        "Po":
+            "Mo",
+        "Ut":
+            "Tu",
+        "St":
+            "We",
+        "Št":
+            "Th",
+        "Pi":
+            "Fr",
+        "So":
+            "Sa",
+        "Ne":
+            "Su",
+        "dnes %@":
+            "today %@",
+        "zajtra %@":
+            "tomorrow %@",
+        "Zmeškaný prenos „%@“":
+            "Missed transfer “%@”",
+        "Mal sa spustiť %@, keď appka nebežala.":
+            "It was due to run %@ while the app was not running.",
+        "Spustiť teraz":
+            "Run Now",
+        "Prenos sa spustí o 2 minúty":
+            "The transfer starts in 2 minutes",
+        "Zdroj sa nenašiel: %@":
+            "Source not found: %@",
+        "Disk %@ nie je pripojený.":
+            "Disk %@ is not mounted.",
+        "Prenos sa nepodarilo spustiť.":
+            "The transfer could not be started.",
+        "Zrušené.":
+            "Cancelled.",
+        "Prenos „%@“ zlyhal – skúsim to znova o 5 minút":
+            "Transfer “%@” failed – I will try again in 5 minutes",
+        "Pokus %@ zo %@: %@":
+            "Attempt %@ of %@: %@",
+        "Naplánovaný prenos „%@“ je hotový":
+            "Scheduled transfer “%@” is done",
+        "Naplánovaný prenos „%@“ zlyhal":
+            "Scheduled transfer “%@” failed",
+        "O chvíľu":
+            "In a moment",
+        "Jednorazovo v čase":
+            "Once at a set time",
+        "Každý deň":
+            "Every Day",
+        "Vo vybrané dni":
+            "On Selected Days",
+        "Opakovane každých N hodín":
+            "Repeat Every N Hours",
+        "Naplánovať prenos":
+            "Schedule Transfer",
+        "Zmeniť čas prenosu":
+            "Change Transfer Time",
+        "Appka musí v tom čase bežať (stačí v menu lište). Kým je niečo naplánované, Mac neprejde do spánku sám od seba – obrazovka zhasnúť môže, zatvorenie veka ho však uspí. Keď spojenie so serverom zlyhá alebo disk nie je pripojený, appka to skúsi znova 3-krát po 5 minútach.":
+            "The app has to be running at that time (the menu bar is enough). While anything is scheduled, the Mac does not go to sleep on its own – the screen may turn off, but closing the lid will put it to sleep. If the server connection fails or the disk is not mounted, the app tries again 3 times, 5 minutes apart.",
+        "Zrkadlenie zmaže v cieli súbory, ktoré v zdroji nie sú – v naplánovanom čase sa už nebude pýtať.":
+            "Mirroring deletes files in the destination that are not in the source – at the scheduled time it will no longer ask.",
+        "minút":
+            "minutes",
+        "hodín":
+            "hours",
+        "Kedy:":
+            "When:",
+        "O:":
+            "In:",
+        "Čas:":
+            "Time:",
+        "Dni:":
+            "Days:",
+        "Každých:":
+            "Every:",
+        "Naplánovať":
+            "Schedule",
+        "Tento čas už prešiel":
+            "That time has already passed",
+        "Zvoľte čas v budúcnosti.":
+            "Choose a time in the future.",
+        "Prvé spustenie: %@":
+            "First run: %@",
+        "Vyberte aspoň jeden deň.":
+            "Choose at least one day.",
+        "Tento čas už prešiel.":
+            "That time has already passed.",
+        "Zmeniť čas":
+            "Change Time",
+        "Zrušiť naplánovanie":
+            "Cancel Schedule",
+        "Práve beží":
+            "Running now",
+        "Ďalší pokus %@":
+            "Next attempt %@",
+        "Naplánované na %@":
+            "Scheduled for %@",
+        "Už sa nespustí":
+            "Will not run again",
+        "Zrušiť naplánovaný prenos „%@“?":
+            "Cancel scheduled transfer “%@”?",
+        "Nechať":
+            "Keep",
+        "Je naplánovaný prenos":
+            "Transfer is scheduled",
+        "Naplánované prenosy (%@)":
+            "Scheduled Transfers (%@)",
+        "Kým je appka vypnutá, naplánované prenosy sa nespustia. Najbližší: „%@“ %@. Po ďalšom spustení sa appka na zmeškané opýta.":
+            "While the app is not running, scheduled transfers will not start. Next: “%@” %@. The next time the app starts, it will ask about missed ones.",
+        "Ukončiť":
+            "Quit",
+        "⏰ Naplánované (%@) – najbližší %@…":
+            "⏰ Scheduled (%@) – next %@…",
+        "Naplánovať prenos…":
+            "Schedule Transfer…",
+        "Naplánované prenosy…":
+            "Scheduled Transfers…",
+        "Naplánované: „%@“ %@ – vidno ho v okne Prenosy.":
+            "Scheduled: “%@” %@ – you can see it in the Transfers window.",
+        "Naplánovať…":
+            "Schedule…",
     ]
     static let fr: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nCertains volumes n’ont pas de Corbeille – essayez Supprimer définitivement.",
@@ -3164,6 +3292,134 @@ enum Translations {
             "Terminal : rscc seul ouvre les deux panneaux (sinon il n’affiche que les commandes ; les panneaux s’ouvrent toujours avec rscc ui)",
         "Platí pre príkaz rscc v Termináli. Zapnuté: samotné rscc otvorí dvojpanelové rozhranie. Vypnuté: vypíše prehľad príkazov. Príkazy ako rscc copy, skripty a cron sa správajú vždy rovnako. To isté nastavíte aj príkazom rscc ui --default / --no-default alebo v paneloch cez F9.":
             "Concerne la commande rscc dans le Terminal. Activé : rscc seul ouvre l’interface à deux panneaux. Désactivé : il affiche la liste des commandes. Les commandes comme rscc copy, les scripts et cron se comportent toujours de la même façon. Vous pouvez aussi le régler avec rscc ui --default / --no-default, ou dans les panneaux avec F9.",
+        "jednorazovo":
+            "une seule fois",
+        "každý deň o %@":
+            "chaque jour à %@",
+        "o %@":
+            "à %@",
+        "každých %@ h":
+            "toutes les %@ h",
+        "Po":
+            "Lu",
+        "Ut":
+            "Ma",
+        "St":
+            "Me",
+        "Št":
+            "Je",
+        "Pi":
+            "Ve",
+        "So":
+            "Sa",
+        "Ne":
+            "Di",
+        "dnes %@":
+            "aujourd’hui %@",
+        "zajtra %@":
+            "demain %@",
+        "Zmeškaný prenos „%@“":
+            "Transfert manqué « %@ »",
+        "Mal sa spustiť %@, keď appka nebežala.":
+            "Il devait démarrer %@ alors que l’app n’était pas lancée.",
+        "Spustiť teraz":
+            "Lancer maintenant",
+        "Prenos sa spustí o 2 minúty":
+            "Le transfert démarre dans 2 minutes",
+        "Zdroj sa nenašiel: %@":
+            "Source introuvable : %@",
+        "Disk %@ nie je pripojený.":
+            "Le disque %@ n’est pas monté.",
+        "Prenos sa nepodarilo spustiť.":
+            "Le transfert n’a pas pu démarrer.",
+        "Zrušené.":
+            "Annulé.",
+        "Prenos „%@“ zlyhal – skúsim to znova o 5 minút":
+            "Le transfert « %@ » a échoué – nouvel essai dans 5 minutes",
+        "Pokus %@ zo %@: %@":
+            "Essai %@ sur %@ : %@",
+        "Naplánovaný prenos „%@“ je hotový":
+            "Le transfert planifié « %@ » est terminé",
+        "Naplánovaný prenos „%@“ zlyhal":
+            "Le transfert planifié « %@ » a échoué",
+        "O chvíľu":
+            "Dans un instant",
+        "Jednorazovo v čase":
+            "Une fois à une heure précise",
+        "Každý deň":
+            "Chaque jour",
+        "Vo vybrané dni":
+            "Certains jours",
+        "Opakovane každých N hodín":
+            "Répéter toutes les N heures",
+        "Naplánovať prenos":
+            "Planifier le transfert",
+        "Zmeniť čas prenosu":
+            "Modifier l’heure du transfert",
+        "Appka musí v tom čase bežať (stačí v menu lište). Kým je niečo naplánované, Mac neprejde do spánku sám od seba – obrazovka zhasnúť môže, zatvorenie veka ho však uspí. Keď spojenie so serverom zlyhá alebo disk nie je pripojený, appka to skúsi znova 3-krát po 5 minútach.":
+            "L’app doit être lancée à ce moment-là (la barre des menus suffit). Tant que quelque chose est planifié, le Mac ne se met pas en veille de lui-même – l’écran peut s’éteindre, mais fermer l’écran le met en veille. Si la connexion au serveur échoue ou si le disque n’est pas monté, l’app réessaie 3 fois à 5 minutes d’intervalle.",
+        "Zrkadlenie zmaže v cieli súbory, ktoré v zdroji nie sú – v naplánovanom čase sa už nebude pýtať.":
+            "Le miroir supprime dans la destination les fichiers absents de la source – à l’heure planifiée, il ne demandera plus de confirmation.",
+        "minút":
+            "minutes",
+        "hodín":
+            "heures",
+        "Kedy:":
+            "Quand :",
+        "O:":
+            "Dans :",
+        "Čas:":
+            "Heure :",
+        "Dni:":
+            "Jours :",
+        "Každých:":
+            "Toutes les :",
+        "Naplánovať":
+            "Planifier",
+        "Tento čas už prešiel":
+            "Cette heure est déjà passée",
+        "Zvoľte čas v budúcnosti.":
+            "Choisissez une heure dans le futur.",
+        "Prvé spustenie: %@":
+            "Premier lancement : %@",
+        "Vyberte aspoň jeden deň.":
+            "Choisissez au moins un jour.",
+        "Tento čas už prešiel.":
+            "Cette heure est déjà passée.",
+        "Zmeniť čas":
+            "Modifier l’heure",
+        "Zrušiť naplánovanie":
+            "Annuler la planification",
+        "Práve beží":
+            "En cours",
+        "Ďalší pokus %@":
+            "Prochain essai %@",
+        "Naplánované na %@":
+            "Planifié pour %@",
+        "Už sa nespustí":
+            "Ne sera plus lancé",
+        "Zrušiť naplánovaný prenos „%@“?":
+            "Annuler le transfert planifié « %@ » ?",
+        "Nechať":
+            "Garder",
+        "Je naplánovaný prenos":
+            "Un transfert est planifié",
+        "Naplánované prenosy (%@)":
+            "Transferts planifiés (%@)",
+        "Kým je appka vypnutá, naplánované prenosy sa nespustia. Najbližší: „%@“ %@. Po ďalšom spustení sa appka na zmeškané opýta.":
+            "Tant que l’app n’est pas lancée, les transferts planifiés ne démarrent pas. Prochain : « %@ » %@. Au prochain lancement, l’app demandera quoi faire des transferts manqués.",
+        "Ukončiť":
+            "Quitter",
+        "⏰ Naplánované (%@) – najbližší %@…":
+            "⏰ Planifiés (%@) – prochain %@…",
+        "Naplánovať prenos…":
+            "Planifier le transfert…",
+        "Naplánované prenosy…":
+            "Transferts planifiés…",
+        "Naplánované: „%@“ %@ – vidno ho v okne Prenosy.":
+            "Planifié : « %@ » %@ – visible dans la fenêtre Transferts.",
+        "Naplánovať…":
+            "Planifier…",
     ]
     static let es: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nAlgunos volúmenes no tienen Papelera; prueba Eliminar permanentemente.",
@@ -4231,6 +4487,134 @@ enum Translations {
             "Terminal: rscc solo abre los dos paneles (si no, solo muestra los comandos; los paneles siempre se abren con rscc ui)",
         "Platí pre príkaz rscc v Termináli. Zapnuté: samotné rscc otvorí dvojpanelové rozhranie. Vypnuté: vypíše prehľad príkazov. Príkazy ako rscc copy, skripty a cron sa správajú vždy rovnako. To isté nastavíte aj príkazom rscc ui --default / --no-default alebo v paneloch cez F9.":
             "Se aplica al comando rscc en Terminal. Activado: rscc solo abre la interfaz de dos paneles. Desactivado: muestra la lista de comandos. Comandos como rscc copy, los scripts y cron se comportan siempre igual. También puede cambiarlo con rscc ui --default / --no-default, o en los paneles con F9.",
+        "jednorazovo":
+            "una sola vez",
+        "každý deň o %@":
+            "cada día a las %@",
+        "o %@":
+            "a las %@",
+        "každých %@ h":
+            "cada %@ h",
+        "Po":
+            "Lu",
+        "Ut":
+            "Ma",
+        "St":
+            "Mi",
+        "Št":
+            "Ju",
+        "Pi":
+            "Vi",
+        "So":
+            "Sá",
+        "Ne":
+            "Do",
+        "dnes %@":
+            "hoy %@",
+        "zajtra %@":
+            "mañana %@",
+        "Zmeškaný prenos „%@“":
+            "Transferencia perdida «%@»",
+        "Mal sa spustiť %@, keď appka nebežala.":
+            "Debía iniciarse %@ cuando la app no estaba en marcha.",
+        "Spustiť teraz":
+            "Ejecutar ahora",
+        "Prenos sa spustí o 2 minúty":
+            "La transferencia comienza en 2 minutos",
+        "Zdroj sa nenašiel: %@":
+            "No se encontró el origen: %@",
+        "Disk %@ nie je pripojený.":
+            "El disco %@ no está montado.",
+        "Prenos sa nepodarilo spustiť.":
+            "No se pudo iniciar la transferencia.",
+        "Zrušené.":
+            "Cancelado.",
+        "Prenos „%@“ zlyhal – skúsim to znova o 5 minút":
+            "La transferencia «%@» falló – lo intentaré de nuevo en 5 minutos",
+        "Pokus %@ zo %@: %@":
+            "Intento %@ de %@: %@",
+        "Naplánovaný prenos „%@“ je hotový":
+            "La transferencia programada «%@» ha terminado",
+        "Naplánovaný prenos „%@“ zlyhal":
+            "La transferencia programada «%@» falló",
+        "O chvíľu":
+            "En un momento",
+        "Jednorazovo v čase":
+            "Una vez a una hora concreta",
+        "Každý deň":
+            "Cada día",
+        "Vo vybrané dni":
+            "En días elegidos",
+        "Opakovane každých N hodín":
+            "Repetir cada N horas",
+        "Naplánovať prenos":
+            "Programar transferencia",
+        "Zmeniť čas prenosu":
+            "Cambiar la hora de la transferencia",
+        "Appka musí v tom čase bežať (stačí v menu lište). Kým je niečo naplánované, Mac neprejde do spánku sám od seba – obrazovka zhasnúť môže, zatvorenie veka ho však uspí. Keď spojenie so serverom zlyhá alebo disk nie je pripojený, appka to skúsi znova 3-krát po 5 minútach.":
+            "La app debe estar en marcha a esa hora (basta con la barra de menús). Mientras haya algo programado, el Mac no se suspende por sí solo: la pantalla puede apagarse, pero al cerrar la tapa se suspende. Si falla la conexión con el servidor o el disco no está montado, la app lo reintenta 3 veces con 5 minutos de diferencia.",
+        "Zrkadlenie zmaže v cieli súbory, ktoré v zdroji nie sú – v naplánovanom čase sa už nebude pýtať.":
+            "El espejo borra en el destino los archivos que no están en el origen; a la hora programada ya no preguntará.",
+        "minút":
+            "minutos",
+        "hodín":
+            "horas",
+        "Kedy:":
+            "Cuándo:",
+        "O:":
+            "En:",
+        "Čas:":
+            "Hora:",
+        "Dni:":
+            "Días:",
+        "Každých:":
+            "Cada:",
+        "Naplánovať":
+            "Programar",
+        "Tento čas už prešiel":
+            "Esa hora ya pasó",
+        "Zvoľte čas v budúcnosti.":
+            "Elija una hora en el futuro.",
+        "Prvé spustenie: %@":
+            "Primera ejecución: %@",
+        "Vyberte aspoň jeden deň.":
+            "Elija al menos un día.",
+        "Tento čas už prešiel.":
+            "Esa hora ya pasó.",
+        "Zmeniť čas":
+            "Cambiar hora",
+        "Zrušiť naplánovanie":
+            "Cancelar programación",
+        "Práve beží":
+            "En marcha ahora",
+        "Ďalší pokus %@":
+            "Próximo intento %@",
+        "Naplánované na %@":
+            "Programada para %@",
+        "Už sa nespustí":
+            "Ya no se ejecutará",
+        "Zrušiť naplánovaný prenos „%@“?":
+            "¿Cancelar la transferencia programada «%@»?",
+        "Nechať":
+            "Conservar",
+        "Je naplánovaný prenos":
+            "Hay una transferencia programada",
+        "Naplánované prenosy (%@)":
+            "Transferencias programadas (%@)",
+        "Kým je appka vypnutá, naplánované prenosy sa nespustia. Najbližší: „%@“ %@. Po ďalšom spustení sa appka na zmeškané opýta.":
+            "Mientras la app no esté en marcha, las transferencias programadas no se iniciarán. Próxima: «%@» %@. La próxima vez que se inicie la app, preguntará por las perdidas.",
+        "Ukončiť":
+            "Salir",
+        "⏰ Naplánované (%@) – najbližší %@…":
+            "⏰ Programadas (%@) – próxima %@…",
+        "Naplánovať prenos…":
+            "Programar transferencia…",
+        "Naplánované prenosy…":
+            "Transferencias programadas…",
+        "Naplánované: „%@“ %@ – vidno ho v okne Prenosy.":
+            "Programada: «%@» %@ – se ve en la ventana Transferencias.",
+        "Naplánovať…":
+            "Programar…",
     ]
     static let cs: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nNěkteré disky Koš nemají – zkuste Smazat natrvalo.",
@@ -5298,6 +5682,134 @@ enum Translations {
             "Terminál: samotné rscc otevře dva panely (jinak jen příkazy; panely vždy přes rscc ui)",
         "Platí pre príkaz rscc v Termináli. Zapnuté: samotné rscc otvorí dvojpanelové rozhranie. Vypnuté: vypíše prehľad príkazov. Príkazy ako rscc copy, skripty a cron sa správajú vždy rovnako. To isté nastavíte aj príkazom rscc ui --default / --no-default alebo v paneloch cez F9.":
             "Platí pro příkaz rscc v Terminálu. Zapnuto: samotné rscc otevře dvoupanelové rozhraní. Vypnuto: vypíše přehled příkazů. Příkazy jako rscc copy, skripty a cron se chovají vždy stejně. Totéž nastavíte i příkazem rscc ui --default / --no-default nebo v panelech klávesou F9.",
+        "jednorazovo":
+            "jednorázově",
+        "každý deň o %@":
+            "každý den v %@",
+        "o %@":
+            "v %@",
+        "každých %@ h":
+            "každých %@ h",
+        "Po":
+            "Po",
+        "Ut":
+            "Út",
+        "St":
+            "St",
+        "Št":
+            "Čt",
+        "Pi":
+            "Pá",
+        "So":
+            "So",
+        "Ne":
+            "Ne",
+        "dnes %@":
+            "dnes %@",
+        "zajtra %@":
+            "zítra %@",
+        "Zmeškaný prenos „%@“":
+            "Zmeškaný přenos „%@“",
+        "Mal sa spustiť %@, keď appka nebežala.":
+            "Měl se spustit %@, když aplikace nebyla spuštěná.",
+        "Spustiť teraz":
+            "Spustit teď",
+        "Prenos sa spustí o 2 minúty":
+            "Přenos se spustí za 2 minuty",
+        "Zdroj sa nenašiel: %@":
+            "Zdroj nebyl nalezen: %@",
+        "Disk %@ nie je pripojený.":
+            "Disk %@ není připojen.",
+        "Prenos sa nepodarilo spustiť.":
+            "Přenos se nepodařilo spustit.",
+        "Zrušené.":
+            "Zrušeno.",
+        "Prenos „%@“ zlyhal – skúsim to znova o 5 minút":
+            "Přenos „%@“ selhal – zkusím to znovu za 5 minut",
+        "Pokus %@ zo %@: %@":
+            "Pokus %@ z %@: %@",
+        "Naplánovaný prenos „%@“ je hotový":
+            "Naplánovaný přenos „%@“ je hotový",
+        "Naplánovaný prenos „%@“ zlyhal":
+            "Naplánovaný přenos „%@“ selhal",
+        "O chvíľu":
+            "Za chvíli",
+        "Jednorazovo v čase":
+            "Jednorázově v čase",
+        "Každý deň":
+            "Každý den",
+        "Vo vybrané dni":
+            "Ve vybrané dny",
+        "Opakovane každých N hodín":
+            "Opakovaně každých N hodin",
+        "Naplánovať prenos":
+            "Naplánovat přenos",
+        "Zmeniť čas prenosu":
+            "Změnit čas přenosu",
+        "Appka musí v tom čase bežať (stačí v menu lište). Kým je niečo naplánované, Mac neprejde do spánku sám od seba – obrazovka zhasnúť môže, zatvorenie veka ho však uspí. Keď spojenie so serverom zlyhá alebo disk nie je pripojený, appka to skúsi znova 3-krát po 5 minútach.":
+            "Aplikace musí v tu dobu běžet (stačí v liště nabídek). Dokud je něco naplánováno, Mac neusne sám od sebe – obrazovka zhasnout může, zavření víka ho však uspí. Když selže spojení se serverem nebo disk není připojen, aplikace to zkusí znovu 3krát po 5 minutách.",
+        "Zrkadlenie zmaže v cieli súbory, ktoré v zdroji nie sú – v naplánovanom čase sa už nebude pýtať.":
+            "Zrcadlení smaže v cíli soubory, které ve zdroji nejsou – v naplánovaný čas se už nebude ptát.",
+        "minút":
+            "minut",
+        "hodín":
+            "hodin",
+        "Kedy:":
+            "Kdy:",
+        "O:":
+            "Za:",
+        "Čas:":
+            "Čas:",
+        "Dni:":
+            "Dny:",
+        "Každých:":
+            "Každých:",
+        "Naplánovať":
+            "Naplánovat",
+        "Tento čas už prešiel":
+            "Tento čas už uplynul",
+        "Zvoľte čas v budúcnosti.":
+            "Zvolte čas v budoucnosti.",
+        "Prvé spustenie: %@":
+            "První spuštění: %@",
+        "Vyberte aspoň jeden deň.":
+            "Vyberte alespoň jeden den.",
+        "Tento čas už prešiel.":
+            "Tento čas už uplynul.",
+        "Zmeniť čas":
+            "Změnit čas",
+        "Zrušiť naplánovanie":
+            "Zrušit naplánování",
+        "Práve beží":
+            "Právě běží",
+        "Ďalší pokus %@":
+            "Další pokus %@",
+        "Naplánované na %@":
+            "Naplánováno na %@",
+        "Už sa nespustí":
+            "Už se nespustí",
+        "Zrušiť naplánovaný prenos „%@“?":
+            "Zrušit naplánovaný přenos „%@“?",
+        "Nechať":
+            "Ponechat",
+        "Je naplánovaný prenos":
+            "Je naplánovaný přenos",
+        "Naplánované prenosy (%@)":
+            "Naplánované přenosy (%@)",
+        "Kým je appka vypnutá, naplánované prenosy sa nespustia. Najbližší: „%@“ %@. Po ďalšom spustení sa appka na zmeškané opýta.":
+            "Dokud aplikace neběží, naplánované přenosy se nespustí. Nejbližší: „%@“ %@. Po dalším spuštění se aplikace zeptá na zmeškané.",
+        "Ukončiť":
+            "Ukončit",
+        "⏰ Naplánované (%@) – najbližší %@…":
+            "⏰ Naplánováno (%@) – nejbližší %@…",
+        "Naplánovať prenos…":
+            "Naplánovat přenos…",
+        "Naplánované prenosy…":
+            "Naplánované přenosy…",
+        "Naplánované: „%@“ %@ – vidno ho v okne Prenosy.":
+            "Naplánováno: „%@“ %@ – vidět v okně Přenosy.",
+        "Naplánovať…":
+            "Naplánovat…",
     ]
     static let pl: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nNiektóre woluminy nie mają kosza – spróbuj Usuń trwale.",
@@ -6365,6 +6877,134 @@ enum Translations {
             "Terminal: samo rscc otwiera dwa panele (w przeciwnym razie tylko wypisuje polecenia; panele zawsze otwiera rscc ui)",
         "Platí pre príkaz rscc v Termináli. Zapnuté: samotné rscc otvorí dvojpanelové rozhranie. Vypnuté: vypíše prehľad príkazov. Príkazy ako rscc copy, skripty a cron sa správajú vždy rovnako. To isté nastavíte aj príkazom rscc ui --default / --no-default alebo v paneloch cez F9.":
             "Dotyczy polecenia rscc w Terminalu. Włączone: samo rscc otwiera interfejs dwóch paneli. Wyłączone: wypisuje listę poleceń. Polecenia takie jak rscc copy, skrypty i cron zawsze działają tak samo. To samo ustawisz poleceniem rscc ui --default / --no-default albo w panelach klawiszem F9.",
+        "jednorazovo":
+            "jednorazowo",
+        "každý deň o %@":
+            "codziennie o %@",
+        "o %@":
+            "o %@",
+        "každých %@ h":
+            "co %@ godz.",
+        "Po":
+            "Pn",
+        "Ut":
+            "Wt",
+        "St":
+            "Śr",
+        "Št":
+            "Cz",
+        "Pi":
+            "Pt",
+        "So":
+            "So",
+        "Ne":
+            "Nd",
+        "dnes %@":
+            "dziś %@",
+        "zajtra %@":
+            "jutro %@",
+        "Zmeškaný prenos „%@“":
+            "Pominięty transfer „%@”",
+        "Mal sa spustiť %@, keď appka nebežala.":
+            "Miał się uruchomić %@, gdy aplikacja nie była uruchomiona.",
+        "Spustiť teraz":
+            "Uruchom teraz",
+        "Prenos sa spustí o 2 minúty":
+            "Transfer uruchomi się za 2 minuty",
+        "Zdroj sa nenašiel: %@":
+            "Nie znaleziono źródła: %@",
+        "Disk %@ nie je pripojený.":
+            "Dysk %@ nie jest zamontowany.",
+        "Prenos sa nepodarilo spustiť.":
+            "Nie udało się uruchomić transferu.",
+        "Zrušené.":
+            "Anulowano.",
+        "Prenos „%@“ zlyhal – skúsim to znova o 5 minút":
+            "Transfer „%@” nie powiódł się – spróbuję ponownie za 5 minut",
+        "Pokus %@ zo %@: %@":
+            "Próba %@ z %@: %@",
+        "Naplánovaný prenos „%@“ je hotový":
+            "Zaplanowany transfer „%@” zakończony",
+        "Naplánovaný prenos „%@“ zlyhal":
+            "Zaplanowany transfer „%@” nie powiódł się",
+        "O chvíľu":
+            "Za chwilę",
+        "Jednorazovo v čase":
+            "Jednorazowo o wybranej godzinie",
+        "Každý deň":
+            "Codziennie",
+        "Vo vybrané dni":
+            "W wybrane dni",
+        "Opakovane každých N hodín":
+            "Powtarzaj co N godzin",
+        "Naplánovať prenos":
+            "Zaplanuj transfer",
+        "Zmeniť čas prenosu":
+            "Zmień godzinę transferu",
+        "Appka musí v tom čase bežať (stačí v menu lište). Kým je niečo naplánované, Mac neprejde do spánku sám od seba – obrazovka zhasnúť môže, zatvorenie veka ho však uspí. Keď spojenie so serverom zlyhá alebo disk nie je pripojený, appka to skúsi znova 3-krát po 5 minútach.":
+            "Aplikacja musi być wtedy uruchomiona (wystarczy w pasku menu). Dopóki coś jest zaplanowane, Mac nie przechodzi w stan uśpienia sam z siebie – ekran może zgasnąć, ale zamknięcie klapy uśpi komputer. Gdy połączenie z serwerem zawiedzie lub dysk nie jest zamontowany, aplikacja ponawia próbę 3 razy co 5 minut.",
+        "Zrkadlenie zmaže v cieli súbory, ktoré v zdroji nie sú – v naplánovanom čase sa už nebude pýtať.":
+            "Lustro usuwa w miejscu docelowym pliki, których nie ma w źródle – o zaplanowanej godzinie nie zapyta już o potwierdzenie.",
+        "minút":
+            "minut",
+        "hodín":
+            "godzin",
+        "Kedy:":
+            "Kiedy:",
+        "O:":
+            "Za:",
+        "Čas:":
+            "Godzina:",
+        "Dni:":
+            "Dni:",
+        "Každých:":
+            "Co:",
+        "Naplánovať":
+            "Zaplanuj",
+        "Tento čas už prešiel":
+            "Ta godzina już minęła",
+        "Zvoľte čas v budúcnosti.":
+            "Wybierz godzinę w przyszłości.",
+        "Prvé spustenie: %@":
+            "Pierwsze uruchomienie: %@",
+        "Vyberte aspoň jeden deň.":
+            "Wybierz co najmniej jeden dzień.",
+        "Tento čas už prešiel.":
+            "Ta godzina już minęła.",
+        "Zmeniť čas":
+            "Zmień godzinę",
+        "Zrušiť naplánovanie":
+            "Anuluj zaplanowanie",
+        "Práve beží":
+            "Właśnie działa",
+        "Ďalší pokus %@":
+            "Następna próba %@",
+        "Naplánované na %@":
+            "Zaplanowano na %@",
+        "Už sa nespustí":
+            "Już się nie uruchomi",
+        "Zrušiť naplánovaný prenos „%@“?":
+            "Anulować zaplanowany transfer „%@”?",
+        "Nechať":
+            "Zostaw",
+        "Je naplánovaný prenos":
+            "Transfer jest zaplanowany",
+        "Naplánované prenosy (%@)":
+            "Zaplanowane transfery (%@)",
+        "Kým je appka vypnutá, naplánované prenosy sa nespustia. Najbližší: „%@“ %@. Po ďalšom spustení sa appka na zmeškané opýta.":
+            "Gdy aplikacja nie jest uruchomiona, zaplanowane transfery się nie uruchomią. Najbliższy: „%@” %@. Po następnym uruchomieniu aplikacja zapyta o pominięte.",
+        "Ukončiť":
+            "Zakończ",
+        "⏰ Naplánované (%@) – najbližší %@…":
+            "⏰ Zaplanowane (%@) – najbliższy %@…",
+        "Naplánovať prenos…":
+            "Zaplanuj transfer…",
+        "Naplánované prenosy…":
+            "Zaplanowane transfery…",
+        "Naplánované: „%@“ %@ – vidno ho v okne Prenosy.":
+            "Zaplanowano: „%@” %@ – widać w oknie Transfery.",
+        "Naplánovať…":
+            "Zaplanuj…",
     ]
 
     static func table(_ language: String) -> [String: String] {
