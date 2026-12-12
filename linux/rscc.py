@@ -1398,7 +1398,7 @@ def panes_preference() -> bool | None:
     """Či samotné rscc otvorí dva panely (rscc ui --default, F9 v paneloch, otázka pri prvom spustení).
     None = ešte sa nerozhodol."""
     try:
-        value = json.loads(tui_settings_file().read_text(encoding="utf-8")).get("default")
+        value = json.loads(tui_settings_file().read_text(encoding="utf-8-sig")).get("default")
     except (OSError, ValueError, AttributeError):
         return None
     return value if isinstance(value, bool) else None
@@ -1410,7 +1410,7 @@ def panes_by_default() -> bool:
 
 def set_panes_by_default(enabled: bool) -> None:
     try:
-        data = json.loads(tui_settings_file().read_text(encoding="utf-8"))
+        data = json.loads(tui_settings_file().read_text(encoding="utf-8-sig"))
         data = data if isinstance(data, dict) else {}
     except (OSError, ValueError):
         data = {}

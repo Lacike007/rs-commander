@@ -1715,7 +1715,7 @@ class Commander(App):
 
     def load_settings(self) -> dict:
         try:
-            data = json.loads(self.settings_file().read_text(encoding="utf-8"))
+            data = json.loads(self.settings_file().read_text(encoding="utf-8-sig"))
             return data if isinstance(data, dict) else {}
         except (OSError, ValueError):
             return {}
@@ -2846,7 +2846,7 @@ def run(paths: list[str], module) -> int:
     core = module
     saved: dict = {}
     try:
-        saved = json.loads((core.data_dir() / "rscc-tui.json").read_text(encoding="utf-8"))
+        saved = json.loads((core.data_dir() / "rscc-tui.json").read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         pass
 
