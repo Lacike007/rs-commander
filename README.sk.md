@@ -40,6 +40,9 @@ zmena **dátumu a atribútov**, **AI** (otázky k súborom, AI agent v priečink
 - **Pre sieťové zariadenia:** sériová konzola cez USB kábel a TFTP na nahratie či stiahnutie (firmvér, konfigurácie)
 - **AI:** otázky k označeným súborom pre Claude, ChatGPT alebo Gemini, AI agent (Claude Code, Gemini CLI,
   Codex) v priečinku, alebo vlastný kľúč API a odpovede priamo v appke
+- **V termináli:** `rscc` (na Linuxových serveroch balík `rsync-commander-cli`) – kopírovanie, presun, zrkadlenie a
+  overenie zo skriptu alebo z cronu, s tým istým jadrom, obľúbenými položkami a heslami ako okno, napr.
+  `rscc copy ~/Foto +zaloha`. Pozri [Terminál a skripty](docs/HOWTO.sk.md#terminál-a-skripty-rscc) a `man rscc`
 
 | | |
 |---|---|
@@ -408,12 +411,13 @@ ponúkne doinštalovať, keď ho prvýkrát treba (systém si vypýta heslo), a 
 Pomocné nástroje… je tlačidlo **Nainštalovať chýbajúce**.
 Odtlačok kľúča: `7F31 5B66 7CEB C34F 2885  D116 7FFC 8235 A573 62CD`.
 
-**Bez terminálu:** stiahnite `rsync-commander_<verzia>_amd64.deb` zo
-[stránky vydaní](https://github.com/Lacike007/rsync-commander/releases/latest) a otvorte ho
-(Discover alebo `sudo apt install ./rsync-commander_*.deb`). Balík pridá ten istý repozitár sám (ako Chrome),
+**Bez terminálu:** stiahnite `rsync-commander-cli_<verzia>_amd64.deb` a `rsync-commander_<verzia>_all.deb` zo
+[stránky vydaní](https://github.com/Lacike007/rsync-commander/releases/latest) a otvorte ich v tomto poradí
+(Discover, alebo oba naraz `sudo apt install ./rsync-commander*.deb`). Prvý je jadro s príkazom `rscc`
+do terminálu, druhý okno. Balíky pridajú ten istý repozitár samy (ako Chrome),
 takže ďalšie aktualizácie už prídu cez Discover.
 
-**Odinštalovanie:** `sudo apt remove rsync-commander`, repozitár odstráni
+**Odinštalovanie:** `sudo apt remove rsync-commander rsync-commander-cli`, repozitár odstráni
 `sudo rm /etc/apt/sources.list.d/rsync-commander.sources /usr/share/keyrings/rsync-commander.gpg`.
 
 Treba glibc 2.38 alebo novší (Ubuntu 24.04+, Debian 13+, Mint 22+) a procesor x86_64.

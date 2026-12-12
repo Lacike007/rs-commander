@@ -2061,6 +2061,36 @@ enum Translations {
             "The device did not reply – the console runs at 9600 bps. If you see nothing in it, press Enter or choose another speed.",
         "✓ Konzola je otvorená (%@ b/s).":
             "✓ The console is open (%@ bps).",
+        "Terminálová verzia…":
+            "Terminal Version…",
+        "Terminálová verzia (rscc)":
+            "Terminal version (rscc)",
+        "V Termináli môžete kopírovať, presúvať, zrkadliť a overovať aj bez okna – s tými istými obľúbenými a servermi, napríklad:":
+            "In Terminal you can copy, move, mirror and verify without the window – with the same favorites and servers, for example:",
+        "Príkaz má dve mená: rscc a rsync-commander-cli. Celý návod: man rscc alebo rscc --help.":
+            "The command has two names: rscc and rsync-commander-cli. Full manual: man rscc or rscc --help.",
+        "Chýba Python 3 – rscc ho potrebuje. Nainštalujte ho v Termináli jedným z príkazov:":
+            "Python 3 is missing – rscc needs it. Install it in Terminal with one of these commands:",
+        "Príkaz je pripravený: %@":
+            "The command is ready: %@",
+        "~/.local/bin/rscc dnes ukazuje inam: %@":
+            "~/.local/bin/rscc currently points elsewhere: %@",
+        "Pridať príkaz rscc":
+            "Add the rscc Command",
+        "Príkaz rscc sa nepodarilo pridať":
+            "The rscc command could not be added",
+        "%@ už existuje a nie je to odkaz – appka ho neprepíše.":
+            "%@ already exists and is not a link – the app will not overwrite it.",
+        "V balíku appky chýba rscc.py.":
+            "rscc.py is missing from the app bundle.",
+        "Príkaz rscc je pridaný":
+            "The rscc command was added",
+        "Otvorte nové okno Terminálu a skúste: rscc --help":
+            "Open a new Terminal window and try: rscc --help",
+        "Priečinok ~/.local/bin ešte nie je v PATH. Pridajte do ~/.zprofile tento riadok a otvorte nové okno Terminálu:":
+            "The folder ~/.local/bin is not in PATH yet. Add this line to ~/.zprofile and open a new Terminal window:",
+        "Nezabudnite ešte nainštalovať Python 3 (brew install python alebo xcode-select --install).":
+            "Remember to install Python 3 as well (brew install python or xcode-select --install).",
     ]
     static let fr: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nCertains volumes n’ont pas de Corbeille – essayez Supprimer définitivement.",
@@ -3092,6 +3122,36 @@ enum Translations {
         " · overené": " · vérifié",
         "Po prenose sa zdroj a cieľ porovnávajú kontrolnými súčtami. Pri veľkých súboroch to chvíľu trvá.": "Après le transfert, la source et la destination sont comparées par sommes de contrôle. Avec de gros fichiers, cela prend un moment.",
         "Zdroj a cieľ sa po prenose zhodujú (overené kontrolnými súčtami).": "La source et la destination sont identiques après le transfert (vérifié par sommes de contrôle).",
+        "Terminálová verzia…":
+            "Version Terminal…",
+        "Terminálová verzia (rscc)":
+            "Version Terminal (rscc)",
+        "V Termináli môžete kopírovať, presúvať, zrkadliť a overovať aj bez okna – s tými istými obľúbenými a servermi, napríklad:":
+            "Dans Terminal, vous pouvez copier, déplacer, mettre en miroir et vérifier sans la fenêtre – avec les mêmes favoris et serveurs, par exemple :",
+        "Príkaz má dve mená: rscc a rsync-commander-cli. Celý návod: man rscc alebo rscc --help.":
+            "La commande a deux noms : rscc et rsync-commander-cli. Mode d’emploi complet : man rscc ou rscc --help.",
+        "Chýba Python 3 – rscc ho potrebuje. Nainštalujte ho v Termináli jedným z príkazov:":
+            "Python 3 est absent – rscc en a besoin. Installez-le dans Terminal avec l’une de ces commandes :",
+        "Príkaz je pripravený: %@":
+            "La commande est prête : %@",
+        "~/.local/bin/rscc dnes ukazuje inam: %@":
+            "~/.local/bin/rscc pointe actuellement ailleurs : %@",
+        "Pridať príkaz rscc":
+            "Ajouter la commande rscc",
+        "Príkaz rscc sa nepodarilo pridať":
+            "Impossible d’ajouter la commande rscc",
+        "%@ už existuje a nie je to odkaz – appka ho neprepíše.":
+            "%@ existe déjà et n’est pas un lien – l’app ne l’écrasera pas.",
+        "V balíku appky chýba rscc.py.":
+            "rscc.py est absent du paquet de l’app.",
+        "Príkaz rscc je pridaný":
+            "La commande rscc a été ajoutée",
+        "Otvorte nové okno Terminálu a skúste: rscc --help":
+            "Ouvrez une nouvelle fenêtre Terminal et essayez : rscc --help",
+        "Priečinok ~/.local/bin ešte nie je v PATH. Pridajte do ~/.zprofile tento riadok a otvorte nové okno Terminálu:":
+            "Le dossier ~/.local/bin n’est pas encore dans PATH. Ajoutez cette ligne à ~/.zprofile et ouvrez une nouvelle fenêtre Terminal :",
+        "Nezabudnite ešte nainštalovať Python 3 (brew install python alebo xcode-select --install).":
+            "N’oubliez pas d’installer aussi Python 3 (brew install python ou xcode-select --install).",
     ]
     static let es: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nAlgunos volúmenes no tienen Papelera; prueba Eliminar permanentemente.",
@@ -4123,6 +4183,36 @@ enum Translations {
         " · overené": " · verificado",
         "Po prenose sa zdroj a cieľ porovnávajú kontrolnými súčtami. Pri veľkých súboroch to chvíľu trvá.": "Tras la transferencia, el origen y el destino se comparan con sumas de comprobación. Con archivos grandes tarda un poco.",
         "Zdroj a cieľ sa po prenose zhodujú (overené kontrolnými súčtami).": "El origen y el destino coinciden tras la transferencia (verificado con sumas de comprobación).",
+        "Terminálová verzia…":
+            "Versión de Terminal…",
+        "Terminálová verzia (rscc)":
+            "Versión de Terminal (rscc)",
+        "V Termináli môžete kopírovať, presúvať, zrkadliť a overovať aj bez okna – s tými istými obľúbenými a servermi, napríklad:":
+            "En Terminal puede copiar, mover, reflejar y verificar también sin la ventana, con los mismos favoritos y servidores, por ejemplo:",
+        "Príkaz má dve mená: rscc a rsync-commander-cli. Celý návod: man rscc alebo rscc --help.":
+            "El comando tiene dos nombres: rscc y rsync-commander-cli. Manual completo: man rscc o rscc --help.",
+        "Chýba Python 3 – rscc ho potrebuje. Nainštalujte ho v Termináli jedným z príkazov:":
+            "Falta Python 3, que rscc necesita. Instálelo en Terminal con uno de estos comandos:",
+        "Príkaz je pripravený: %@":
+            "El comando está listo: %@",
+        "~/.local/bin/rscc dnes ukazuje inam: %@":
+            "~/.local/bin/rscc apunta ahora a otro sitio: %@",
+        "Pridať príkaz rscc":
+            "Añadir el comando rscc",
+        "Príkaz rscc sa nepodarilo pridať":
+            "No se pudo añadir el comando rscc",
+        "%@ už existuje a nie je to odkaz – appka ho neprepíše.":
+            "%@ ya existe y no es un enlace: la app no lo sobrescribirá.",
+        "V balíku appky chýba rscc.py.":
+            "Falta rscc.py en el paquete de la app.",
+        "Príkaz rscc je pridaný":
+            "El comando rscc se ha añadido",
+        "Otvorte nové okno Terminálu a skúste: rscc --help":
+            "Abra una nueva ventana de Terminal e inténtelo: rscc --help",
+        "Priečinok ~/.local/bin ešte nie je v PATH. Pridajte do ~/.zprofile tento riadok a otvorte nové okno Terminálu:":
+            "La carpeta ~/.local/bin aún no está en PATH. Añada esta línea a ~/.zprofile y abra una nueva ventana de Terminal:",
+        "Nezabudnite ešte nainštalovať Python 3 (brew install python alebo xcode-select --install).":
+            "No olvide instalar también Python 3 (brew install python o xcode-select --install).",
     ]
     static let cs: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nNěkteré disky Koš nemají – zkuste Smazat natrvalo.",
@@ -5154,6 +5244,36 @@ enum Translations {
         " · overené": " · ověřeno",
         "Po prenose sa zdroj a cieľ porovnávajú kontrolnými súčtami. Pri veľkých súboroch to chvíľu trvá.": "Po přenosu se zdroj a cíl porovnávají kontrolními součty. U velkých souborů to chvíli trvá.",
         "Zdroj a cieľ sa po prenose zhodujú (overené kontrolnými súčtami).": "Zdroj a cíl se po přenosu shodují (ověřeno kontrolními součty).",
+        "Terminálová verzia…":
+            "Verze pro Terminál…",
+        "Terminálová verzia (rscc)":
+            "Verze pro Terminál (rscc)",
+        "V Termináli môžete kopírovať, presúvať, zrkadliť a overovať aj bez okna – s tými istými obľúbenými a servermi, napríklad:":
+            "V Terminálu můžete kopírovat, přesouvat, zrcadlit a ověřovat i bez okna – se stejnými oblíbenými a servery, například:",
+        "Príkaz má dve mená: rscc a rsync-commander-cli. Celý návod: man rscc alebo rscc --help.":
+            "Příkaz má dvě jména: rscc a rsync-commander-cli. Celý návod: man rscc nebo rscc --help.",
+        "Chýba Python 3 – rscc ho potrebuje. Nainštalujte ho v Termináli jedným z príkazov:":
+            "Chybí Python 3, který rscc potřebuje. Nainstalujte ho v Terminálu jedním z těchto příkazů:",
+        "Príkaz je pripravený: %@":
+            "Příkaz je připraven: %@",
+        "~/.local/bin/rscc dnes ukazuje inam: %@":
+            "~/.local/bin/rscc dnes ukazuje jinam: %@",
+        "Pridať príkaz rscc":
+            "Přidat příkaz rscc",
+        "Príkaz rscc sa nepodarilo pridať":
+            "Příkaz rscc se nepodařilo přidat",
+        "%@ už existuje a nie je to odkaz – appka ho neprepíše.":
+            "%@ už existuje a není to odkaz – appka ho nepřepíše.",
+        "V balíku appky chýba rscc.py.":
+            "V balíčku appky chybí rscc.py.",
+        "Príkaz rscc je pridaný":
+            "Příkaz rscc je přidán",
+        "Otvorte nové okno Terminálu a skúste: rscc --help":
+            "Otevřete nové okno Terminálu a zkuste: rscc --help",
+        "Priečinok ~/.local/bin ešte nie je v PATH. Pridajte do ~/.zprofile tento riadok a otvorte nové okno Terminálu:":
+            "Složka ~/.local/bin ještě není v PATH. Přidejte do ~/.zprofile tento řádek a otevřete nové okno Terminálu:",
+        "Nezabudnite ešte nainštalovať Python 3 (brew install python alebo xcode-select --install).":
+            "Nezapomeňte ještě nainstalovat Python 3 (brew install python nebo xcode-select --install).",
     ]
     static let pl: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nNiektóre woluminy nie mają kosza – spróbuj Usuń trwale.",
@@ -6185,6 +6305,36 @@ enum Translations {
         " · overené": " · zweryfikowano",
         "Po prenose sa zdroj a cieľ porovnávajú kontrolnými súčtami. Pri veľkých súboroch to chvíľu trvá.": "Po przesłaniu źródło i cel są porównywane sumami kontrolnymi. Przy dużych plikach trwa to chwilę.",
         "Zdroj a cieľ sa po prenose zhodujú (overené kontrolnými súčtami).": "Źródło i cel są zgodne po przesłaniu (zweryfikowano sumami kontrolnymi).",
+        "Terminálová verzia…":
+            "Wersja terminalowa…",
+        "Terminálová verzia (rscc)":
+            "Wersja terminalowa (rscc)",
+        "V Termináli môžete kopírovať, presúvať, zrkadliť a overovať aj bez okna – s tými istými obľúbenými a servermi, napríklad:":
+            "W aplikacji Terminal możesz kopiować, przenosić, tworzyć lustrzane kopie i weryfikować także bez okna – z tymi samymi ulubionymi i serwerami, na przykład:",
+        "Príkaz má dve mená: rscc a rsync-commander-cli. Celý návod: man rscc alebo rscc --help.":
+            "Polecenie ma dwie nazwy: rscc i rsync-commander-cli. Pełna instrukcja: man rscc lub rscc --help.",
+        "Chýba Python 3 – rscc ho potrebuje. Nainštalujte ho v Termináli jedným z príkazov:":
+            "Brakuje Python 3, którego potrzebuje rscc. Zainstaluj go w aplikacji Terminal jednym z poleceń:",
+        "Príkaz je pripravený: %@":
+            "Polecenie jest gotowe: %@",
+        "~/.local/bin/rscc dnes ukazuje inam: %@":
+            "~/.local/bin/rscc wskazuje obecnie gdzie indziej: %@",
+        "Pridať príkaz rscc":
+            "Dodaj polecenie rscc",
+        "Príkaz rscc sa nepodarilo pridať":
+            "Nie udało się dodać polecenia rscc",
+        "%@ už existuje a nie je to odkaz – appka ho neprepíše.":
+            "%@ już istnieje i nie jest dowiązaniem – aplikacja go nie nadpisze.",
+        "V balíku appky chýba rscc.py.":
+            "W pakiecie aplikacji brakuje rscc.py.",
+        "Príkaz rscc je pridaný":
+            "Polecenie rscc zostało dodane",
+        "Otvorte nové okno Terminálu a skúste: rscc --help":
+            "Otwórz nowe okno aplikacji Terminal i spróbuj: rscc --help",
+        "Priečinok ~/.local/bin ešte nie je v PATH. Pridajte do ~/.zprofile tento riadok a otvorte nové okno Terminálu:":
+            "Folderu ~/.local/bin nie ma jeszcze w PATH. Dodaj do ~/.zprofile tę linię i otwórz nowe okno aplikacji Terminal:",
+        "Nezabudnite ešte nainštalovať Python 3 (brew install python alebo xcode-select --install).":
+            "Pamiętaj, aby zainstalować też Python 3 (brew install python lub xcode-select --install).",
     ]
 
     static func table(_ language: String) -> [String: String] {

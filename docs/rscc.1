@@ -1,0 +1,358 @@
+.TH RSCC 1 "2026-12-12" "rscc 3.0.1" "Rsync Commander"
+.SH NAME
+rscc, rsync-commander-cli \- Rsync Commander in the terminal
+.SH SYNOPSIS
+.B rscc
+.I command
+.RI [ options ]
+.IR arguments ...
+.br
+.B rscc copy
+.RI [ options ]
+.IR SOURCE ...
+.I DEST
+.br
+.B rscc move
+.RI [ options ]
+.IR SOURCE ...
+.I DEST
+.br
+.B rscc mirror
+.RI [ options ]
+.I SOURCE DEST
+.br
+.B rscc verify
+.RI [ options ]
+.I SOURCE DEST
+.br
+.B rscc compare
+.RB [ \-c ]
+.RB [ \-\-exclude
+.IR PATTERN ]
+.RB [ \-\-json ]
+.I A B
+.br
+.B rscc ls
+.RB [ \-a ]
+.RB [ \-\-json ]
+.RI [ PATH ...]
+.br
+.B rscc sum
+.RB [ \-\-sha256 | \-\-md5 | \-\-sha1 | \-\-sha512 | \-\-crc32 ]
+.IR FILE ...
+.br
+.B rscc sum \-\-check
+.I SHA256SUMS
+.br
+.B rscc fav
+.RB [ \-\-json ]
+.br
+.B rscc
+.RB [ \-\-help " | " \-\-version ]
+.SH DESCRIPTION
+.B rscc
+is the command line version of Rsync Commander, a two-pane rsync file manager.
+.B rsync-commander-cli
+is the same program under a longer name; on Linux it is also the name of the package that contains
+only the terminal version (no Qt, meant for servers).
+.PP
+The commands that need no interface (copy, move, mirror, verify, compare, ls, sum, fav) require only
+Python 3.9 or newer and the engine of the Rsync Commander application.
+Transfers are done by the same engine as in the application window, so
+copying, moving, mirroring and the checksum verification behave identically.
+Favorites, SSH ports and key files, and stored passwords are taken from the same places as in
+the window.
+.PP
+After a copy or a move, the contents are verified with checksums unless
+.B \-\-no\-verify
+is given. A move deletes the source only after a successful verification.
+.PP
+The messages are shown in the language set in the application, otherwise in the language of the
+environment or system (Slovak, English, French, Spanish, Czech, Polish; English is the fallback).
+.SH COMMANDS
+.TP
+.BI "copy " "SOURCE... DEST"
+Copy the sources into the folder DEST. Changed files are transferred again, identical ones are skipped.
+.TP
+.BI "move " "SOURCE... DEST"
+Move the sources into the folder DEST. The source is deleted only after the transfer and a successful verification.
+.TP
+.BI "mirror " "SOURCE DEST"
+Make DEST/name-of-source an exact copy of SOURCE; files that are only in the destination are deleted.
+Only one source is accepted. It asks for confirmation; without a terminal on standard input it refuses
+unless
+.B \-\-yes
+or
+.B \-\-dry\-run
+is given.
+.TP
+.BI "verify " "SOURCE DEST"
+Compare SOURCE with DEST/name-of-source using checksums. Changes nothing. Exit status 2 if they differ.
+.TP
+.BI "compare " "A B"
+List the differences between two folders (also on servers): what is only on one side and what is newer.
+Exit status 0 if they match, 2 if differences were found.
+.TP
+.BI "ls " "[PATH...]"
+List a folder on this computer or on a server. Without an argument, lists the current folder.
+.TP
+.BI "sum " "FILE..."
+Print checksums in the
+.BR sha256sum (1)
+format (SHA-256 by default), or with
+.B \-\-check
+verify files against a file of checksums (sha256sum and BSD formats). Exit status 2 on a mismatch.
+.TP
+.B fav
+List the favorite folders and servers of the application. They can be used in paths as
+.BR +name .
+.SH OPTIONS
+.SS copy, move, mirror, verify
+.TP
+.BR \-n ", " \-\-dry\-run
+Show what would happen, change nothing.
+.TP
+.B \-\-no\-verify
+Skip the checksum verification after the transfer.
+.TP
+.B \-\-contents
+Transfer the contents of a folder instead of the folder itself (same as a trailing slash on the source).
+.TP
+.BI \-\-bw " MB"
+Limit the speed to MB megabytes per second (for example
+.BR "\-\-bw 10" ).
+.TP
+.BI \-\-exclude " PATTERN"
+Skip files matching the pattern, for example
+.BR "\-\-exclude '*.tmp'" .
+May be repeated.
+.TP
+.BR \-u ", " \-\-update
+Overwrite only older files in the destination.
+.TP
+.B \-\-skip\-existing
+Leave files that already exist in the destination alone.
+.TP
+.BR \-c ", " \-\-checksum
+Compare files by content, not by size and time.
+.TP
+.BR \-z ", " \-\-compress
+Compress during the transfer (slow networks).
+.TP
+.B \-\-via\-ssh
+For a server without rsync: transfer over ssh and tar (without verification).
+.TP
+.BI \-\-rsync\-args " 'ARGS'"
+Additional parameters passed to rsync.
+.TP
+.BR \-y ", " \-\-yes
+Do not ask (mirroring in a script or in cron).
+.TP
+.BR \-q ", " \-\-quiet
+Print only errors.
+.TP
+.B \-\-json
+Print the progress as one JSON object per line, for scripts.
+.TP
+.BR \-h ", " \-\-help
+Show the help of the command.
+.SS compare
+.TP
+.BR \-c ", " \-\-checksum
+Also compare the contents of files of the same size.
+.TP
+.BI \-\-exclude " PATTERN"
+Skip files matching the pattern.
+.TP
+.B \-\-json
+Output in JSON.
+.SS ls
+.TP
+.BR \-a ", " \-\-all
+Include hidden files.
+.TP
+.B \-\-json
+Output in JSON.
+.SS sum
+.TP
+.BR \-\-sha256 ", " \-\-md5 ", " \-\-sha1 ", " \-\-sha512 ", " \-\-crc32
+Choose the algorithm (default SHA-256).
+.TP
+.BI \-\-check " FILE"
+Verify files against the checksums listed in FILE.
+.SS fav
+.TP
+.B \-\-json
+Output in JSON.
+.SS General
+.TP
+.BR \-V ", " \-\-version
+Print the version.
+.TP
+.BR \-h ", " \-\-help
+Print the help. The help of one command: \fBrscc \fIcommand\fB \-\-help\fR.
+.SH PATHS
+.TP
+.B /local/path, ~/Photos, C:\eData
+Files on this computer.
+.TP
+.B server:/path, user@server:/path
+A server over ssh. The port and the key file are taken from the application's settings.
+.TP
+.BI + name ", " + name /subfolder
+A favorite of the application by its name (list: \fBrscc fav\fR). A name that matches several
+favorites is refused with a list of the matches.
+.PP
+A trailing slash on a source (\fBPhotos/\fR) transfers the contents of the folder, not the folder itself.
+Copying is always done
+.I into
+the destination:
+.B rscc copy ~/Photos +backup
+creates
+.BR backup/Photos .
+.SH PASSWORDS
+Server passwords are taken from the same place as in the application window.
+.TP
+.B Linux
+The system wallet through
+.BR secret-tool (1)
+(package libsecret-tools), if it is installed.
+.TP
+.B Windows
+Windows Credential Manager.
+.TP
+.B macOS
+The Keychain; the passwords are handed out by the engine of the application itself.
+.PP
+A stored password is given only in answer to the exact prompt that ssh builds for that server
+(\(lquser@server's password:\(rq). When there is no stored password,
+.B rscc
+asks on the terminal directly (not on standard input), so it works with redirected input or output.
+Without a terminal (cron, a scheduled task) there is nobody to ask: use a key file or a stored password.
+.SH "EXIT STATUS"
+.TP
+.B 0
+Done; verification or comparison found no differences.
+.TP
+.B 1
+Error, a transfer failed, or the engine was not found.
+.TP
+.B 2
+Verification, comparison or checksums found differences.
+.TP
+.B 3
+Wrong usage (unknown command or option, missing source or destination, missing source file).
+.TP
+.B 4
+The server is unreachable or the login failed.
+.TP
+.B 130
+Interrupted (Ctrl+C). A running transfer is cancelled cleanly.
+.SH ENVIRONMENT
+.TP
+.B RSYNCCOMMANDER_ENGINE
+Path to the engine (the executable that does the transfers). Without it, rscc looks next to itself, in the
+installed application (Rsync Commander.app on macOS, the engine folder on Windows,
+~/.local/lib/rsync-commander and /usr/lib/rsync-commander on Linux) and in PATH.
+.TP
+.B RSYNCCOMMANDER_LANG
+Force the language of the messages (sk, en, fr, es, cs, pl).
+.TP
+.BR LC_ALL ", " LC_MESSAGES ", " LANGUAGE ", " LANG
+Language of the messages when it is not set in the application and not forced.
+.TP
+.B NO_COLOR
+Turn off colors. Colors are also off when the output is not a terminal or TERM is dumb.
+.TP
+.B XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_RUNTIME_DIR
+Linux locations of the settings, data and temporary files (defaults ~/.config, ~/.local/share, the temporary directory).
+.SH FILES
+The settings and favorites are read only; rscc never changes them.
+.TP
+.B Linux
+.I ~/.config/rsync-commander/rsync-commander.conf
+.TP
+.B macOS
+The preferences domain
+.I local.rsynccommander
+(read with \fBdefaults export\fR); data in
+.IR "~/Library/Application Support/RsyncCommander" .
+.TP
+.B Windows
+The registry key
+.I HKEY_CURRENT_USER\eSoftware\ersync-commander\ersync-commander
+and data in
+.IR "%LOCALAPPDATA%\eRsync Commander" .
+.SH EXAMPLES
+Copy a folder to a favorite and verify it:
+.PP
+.RS
+.nf
+rscc copy ~/Photos +backup
+.fi
+.RE
+.PP
+Try a mirror first, then do it in a script without asking:
+.PP
+.RS
+.nf
+rscc mirror \-\-dry\-run ~/Documents backup.example.com:/srv/backup
+rscc mirror \-\-yes ~/Documents backup.example.com:/srv/backup
+.fi
+.RE
+.PP
+Compare two folders and check the checksums of a copy:
+.PP
+.RS
+.nf
+rscc compare ~/Documents /Volumes/Backup/Documents
+rscc verify ~/invoices +backup
+.fi
+.RE
+.PP
+A nightly backup at 2:30 in cron (Linux), with the log in a file:
+.PP
+.RS
+.nf
+30 2 * * * rscc mirror \-\-yes \-q ~/Documents /mnt/backup >>~/rscc.log 2>&1
+.fi
+.RE
+.PP
+Check the exit status in a script:
+.PP
+.RS
+.nf
+#!/bin/sh
+rscc copy \-q ~/invoices backup.example.com:/srv/invoices
+status=$?
+if [ "$status" \-ne 0 ]; then
+    echo "Backup failed with code $status" | mail \-s "Backup" me@example.com
+fi
+.fi
+.RE
+.PP
+Checksums:
+.PP
+.RS
+.nf
+rscc sum report.pdf > SHA256SUMS
+rscc sum \-\-check SHA256SUMS
+.fi
+.RE
+.SH SECURITY
+File names, paths and messages that come from a server or from the engine are not trusted. Before they are
+printed, control characters in them are escaped as \exNN, so a crafted file name cannot drive the terminal
+(move the cursor, change the title, or hide text with escape sequences).
+.PP
+Mirroring deletes files in the destination, so it asks for confirmation, and it refuses to run without a
+terminal unless
+.B \-\-yes
+is given. Try it with
+.B \-\-dry\-run
+first.
+.SH "SEE ALSO"
+.BR rsync (1),
+.BR ssh (1),
+.BR sha256sum (1)
+.PP
+Project page and how-to guide: https://github.com/Lacike007/rsync-commander

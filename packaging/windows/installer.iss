@@ -32,6 +32,9 @@ WizardStyle=modern
 ; ostáva v paneli úloh. Znova ho spustí len /RELAUNCH (aktualizácia z appky).
 CloseApplications=no
 RestartApplications=no
+; rscc (Rsync Commander v termináli) sa dá spúšťať z PowerShellu: priečinok appky ide do PATH používateľa
+; (pri inštalácii pre všetkých do systémovej PATH). Odinštalovanie ho z PATH zase vyberie.
+ChangesEnvironment=yes
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
@@ -56,6 +59,12 @@ Type: filesandordirs; Name: "{app}\licenses"; Check: IsUpgrade
 
 [Files]
 Source: "..\..\build\windows\app\Rsync Commander\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+; Dlhé meno príkazu rscc (rovnaké ako balík pre Linux).
+Source: "rsync-commander-cli.cmd"; DestDir: "{app}"; Flags: ignoreversion
+
+[Registry]
+Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Check: NeedsAddPath(False)
+Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Control\Session Manager\Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Check: NeedsAddPath(True)
 
 [Icons]
 Name: "{autoprograms}\Rsync Commander"; Filename: "{app}\Rsync Commander.exe"
@@ -101,6 +110,75 @@ pl.AppStillRunning=Rsync Commander nadal działa. Zamknij go i spróbuj ponownie
 [Code]
 const
   AppMutex = 'RsyncCommanderApp';
+  SystemEnvironment = 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment';
+
+{ PATH (používateľa alebo systémová podľa spôsobu inštalácie) a jej kľúč v registri. }
+function PathRoot: Integer;
+begin
+  if IsAdminInstallMode then Result := HKEY_LOCAL_MACHINE else Result := HKEY_CURRENT_USER;
+end;
+
+function PathKey: String;
+begin
+  if IsAdminInstallMode then Result := SystemEnvironment else Result := 'Environment';
+end;
+
+{ Priečinok appky v PATH ešte nie je (porovnáva sa celá položka, bez ohľadu na veľkosť písmen a lomku na konci). }
+function NeedsAddPath(System: Boolean): Boolean;
+var
+  Path, Dir: String;
+begin
+  Result := False;
+  if System <> IsAdminInstallMode then
+    Exit;
+  Dir := Uppercase(RemoveBackslashUnlessRoot(ExpandConstant('{app}')));
+  if not RegQueryStringValue(PathRoot, PathKey, 'Path', Path) then
+  begin
+    Result := True;
+    Exit;
+  end;
+  Path := ';' + Uppercase(Path) + ';';
+  Result := (Pos(';' + Dir + ';', Path) = 0) and (Pos(';' + Dir + '\;', Path) = 0);
+end;
+
+{ Pri odinštalovaní vyberie priečinok appky z PATH (ostatné položky ostanú, ako sú). }
+procedure RemoveFromPath;
+var
+  Path, Dir, Item, Rest, Kept: String;
+  P: Integer;
+begin
+  if not RegQueryStringValue(PathRoot, PathKey, 'Path', Path) then
+    Exit;
+  Dir := Uppercase(RemoveBackslashUnlessRoot(ExpandConstant('{app}')));
+  Rest := Path;
+  Kept := '';
+  while Rest <> '' do
+  begin
+    P := Pos(';', Rest);
+    if P = 0 then
+    begin
+      Item := Rest;
+      Rest := '';
+    end else
+    begin
+      Item := Copy(Rest, 1, P - 1);
+      Rest := Copy(Rest, P + 1, Length(Rest));
+    end;
+    if (Item <> '') and (Uppercase(RemoveBackslashUnlessRoot(Item)) <> Dir) then
+    begin
+      if Kept <> '' then Kept := Kept + ';';
+      Kept := Kept + Item;
+    end;
+  end;
+  if Kept <> Path then
+    RegWriteExpandStringValue(PathRoot, PathKey, 'Path', Kept);
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then
+    RemoveFromPath;
+end;
 
 { V cieľovom priečinku už je Rsync Commander (aktualizácia, nie prvá inštalácia). }
 function IsUpgrade: Boolean;

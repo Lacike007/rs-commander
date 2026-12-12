@@ -22,20 +22,22 @@ PUBLISH=0
 
 VERSION="$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' "$ROOT/linux/rsync_commander.py")"
 DEB="$(ls "$ROOT"/dist/rsync-commander_"$VERSION"_*.deb 2> /dev/null | head -1)"
-[ -n "$DEB" ] || { echo "Najprv vyrobte balík: ./scripts/linux/package.sh" >&2; exit 1; }
+# Od 3.0.2 dva balíky: rsync-commander (okno) závisí od rsync-commander-cli (jadro + rscc, nesie zdroj repozitára).
+CLI_DEB="$(ls "$ROOT"/dist/rsync-commander-cli_"$VERSION"_*.deb 2> /dev/null | head -1)"
+[ -n "$DEB" ] && [ -n "$CLI_DEB" ] || { echo "Najprv vyrobte balíky: ./scripts/linux/package.sh" >&2; exit 1; }
 KEY="$(gpg --list-secret-keys --with-colons 2> /dev/null | awk -F: '/^fpr/ {print $10; exit}')"
 [ -n "$KEY" ] || { echo "Chýba podpisový kľúč v $GNUPGHOME" >&2; exit 1; }
 [ "$(gpg --export "$KEY" | sha256sum)" = "$(sha256sum < "$ROOT/linux/apt/rsync-commander.gpg")" ] || {
     echo "Kľúč v $GNUPGHOME nesedí s linux/apt/rsync-commander.gpg" >&2; exit 1; }
-dpkg-deb --contents "$DEB" | grep "etc/apt/sources.list.d/rsync-commander.sources" > /dev/null || {
-    echo "Balík $DEB je starý (bez zdroja repozitára): spustite ./scripts/linux/package.sh" >&2; exit 1; }
+dpkg-deb --contents "$CLI_DEB" | grep "etc/apt/sources.list.d/rsync-commander.sources" > /dev/null || {
+    echo "Balík $CLI_DEB je starý (bez zdroja repozitára): spustite ./scripts/linux/package.sh" >&2; exit 1; }
 
 rm -rf "$SITE"
 POOL="pool/main/r/rsync-commander"
 DISTS="dists/stable"
 mkdir -p "$SITE/$POOL" "$SITE/$DISTS/main/binary-amd64" "$SITE/$DISTS/main/dep11" \
          "$SITE/media/icons/64x64" "$SITE/media/icons/128x128"
-cp "$DEB" "$SITE/$POOL/"
+cp "$DEB" "$CLI_DEB" "$SITE/$POOL/"
 
 # Zoznam balíkov
 (cd "$SITE" && apt-ftparchive packages pool > "$DISTS/main/binary-amd64/Packages")

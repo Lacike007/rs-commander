@@ -92,6 +92,7 @@ EN = {
     "Neznáma voľba „%s“ pri príkaze %s. Pomoc: rscc %s --help": "Unknown option “%s” for %s. Help: rscc %s --help",
     "Voľba %s potrebuje hodnotu.": "Option %s needs a value.",
     "Chýba zdroj alebo cieľ. Pomoc: rscc %s --help": "Source or destination missing. Help: rscc %s --help",
+    "Overiť sa dá len jeden zdroj voči jednému cieľu.": "Verify takes exactly one source and one destination.",
     "Zrkadliť sa dá len jeden zdroj.": "Only one source can be mirrored.",
     "%s: --bw potrebuje číslo v MB/s.": "%s: --bw needs a number in MB/s.",
     "Jadro Rsync Commandera sa nenašlo.": "The Rsync Commander engine was not found.",
@@ -786,7 +787,7 @@ def run_transfer(mode: str, args: list[str]) -> int:
     sources, destination = resolved[:-1], resolved[-1]
     if mode in ("mirror", "verify") and len(sources) != 1:
         raise UsageError(T("Zrkadliť sa dá len jeden zdroj.") if mode == "mirror" else
-                         T("Chýba zdroj alebo cieľ. Pomoc: rscc %s --help") % mode)
+                         T("Overiť sa dá len jeden zdroj voči jednému cieľu."))
     for source in sources:
         if not is_remote(source) and not os.path.lexists(source.rstrip("/\\") or source):
             raise UsageError(T("Zdroj neexistuje: %s") % source)
@@ -1168,7 +1169,7 @@ Kopíruje sa DO cieľa: rscc copy ~/Foto +zaloha  →  zaloha/Foto
 Návratové kódy: 0 hotovo, 1 chyba, 2 našli sa rozdiely, 3 zlé použitie, 4 server nedostupný
 alebo prihlásenie zlyhalo, 130 prerušené.
 Pomoc k príkazu: rscc PRÍKAZ --help · návod: man rscc""",
-        "transfer": """rscc {mode} ZDROJ… CIEĽ [voľby]
+        "transfer": """rscc {mode} {sources} CIEĽ [voľby]
 {what}
 
 Voľby:
@@ -1228,7 +1229,7 @@ Copies INTO the destination: rscc copy ~/Photos +backup  →  backup/Photos
 Exit codes: 0 done, 1 error, 2 differences found, 3 wrong usage, 4 server unreachable or
 login failed, 130 interrupted.
 Help for a command: rscc COMMAND --help · manual: man rscc""",
-        "transfer": """rscc {mode} SOURCE… DEST [options]
+        "transfer": """rscc {mode} {sources} DEST [options]
 {what}
 
 Options:
@@ -1270,7 +1271,9 @@ Favorite folders and servers from the Rsync Commander app. Use them in commands 
 def help_text(topic: str = "main") -> str:
     table = HELP["sk"] if LANG_CODE == "sk" else HELP["en"]
     if topic in ("copy", "move", "mirror", "verify"):
-        return table["transfer"].format(mode=topic, what=table[topic])
+        many = topic in ("copy", "move")
+        sources = ("ZDROJ…" if many else "ZDROJ") if table is HELP["sk"] else ("SOURCE…" if many else "SOURCE")
+        return table["transfer"].format(mode=topic, what=table[topic], sources=sources)
     return table.get(topic, table["main"]).format(version=VERSION)
 
 

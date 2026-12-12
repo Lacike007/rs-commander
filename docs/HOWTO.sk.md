@@ -45,6 +45,7 @@ Postupy pre bežné úlohy, krok za krokom.
 - [Ikona v menu lište alebo v Docku](#ikona-v-menu-lište-alebo-v-docku)
 - [Zmeniť jazyk](#zmeniť-jazyk)
 - [Skontrolovať aktualizácie](#skontrolovať-aktualizácie)
+- [Terminál a skripty (rscc)](#terminál-a-skripty-rscc)
 - [Keď niečo nejde](#keď-niečo-nejde)
 
 ## Prvé spustenie
@@ -791,6 +792,100 @@ aktualizácie…** v menu appky alebo v menu ikony v lište. Dennú kontrolu vyp
 Na Windowse a na Linuxe nainštalovanom z apt repozitára je v okne aj **Aktualizovať teraz**.
 Windows stiahne podpísaný inštalátor a overí ho; Linux nainštaluje novú verziu cez apt (systém
 si vypýta heslo správcu, aktualizuje sa len Rsync Commander). Potom sa appka znova spustí.
+
+## Terminál a skripty (rscc)
+
+**`rscc`** je Rsync Commander v termináli: to isté jadro ako okno appky, takže kopírovanie, presun,
+zrkadlenie aj overenie kontrolnými súčtami fungujú rovnako a obľúbené položky, porty, kľúče a heslá k
+serverom sa berú z appky. Hodí sa na server bez pracovnej plochy, do skriptu alebo do plánovanej zálohy.
+Funguje aj dlhší názov `rsync-commander-cli`.
+
+**Inštalácia**
+- **Linux:** balík `rsync-commander-cli` (bez Qt, určený pre servery), alebo z tar.gz
+  `./install.sh --cli` na počítači bez pracovnej plochy. Ak je nainštalovaná appka, `rscc` tam už je.
+- **macOS:** v appke **Pomocník → Terminálová verzia…** pripojí `rscc` do vášho PATH. Potrebuje Python 3,
+  ktorý macOS nemá: `brew install python`, alebo `xcode-select --install` (Command Line Tools).
+- **Windows:** inštalátor pridá `rscc` do PATH; funguje v PowerShelli aj vo Windows Terminal.
+
+**Bežné príkazy** (`rscc --help`, `rscc copy --help`, `man rscc`):
+
+```sh
+rscc copy ~/Foto +zaloha                     # kopírovať a overiť kontrolnými súčtami
+rscc copy --dry-run ~/Dokumenty me@nas:/srv  # len ukázať, čo by sa stalo
+rscc move ~/Stiahnuté/faktúry +zaloha        # zdroj sa zmaže po overení
+rscc mirror --dry-run ~/Dokumenty +zaloha    # potom bez --dry-run (najprv sa opýta)
+rscc verify ~/Foto +zaloha                   # len porovnať kontrolné súčty
+rscc compare ~/Dokumenty /Volumes/Zaloha/Dokumenty
+rscc ls -a me@nas:/srv
+rscc sum správa.pdf                          # SHA-256; --check SHA256SUMS overí
+```
+
+- Cesty: miestna, `server:/cesta` alebo `user@server:/cesta` a **`+meno`** pre obľúbenú položku z appky
+  (`rscc fav` ich vypíše; funguje aj `+meno/podpriečinok`).
+- Kopíruje sa **do** cieľa: `rscc copy ~/Foto +zaloha` vytvorí `zaloha/Foto`. Lomka na konci zdroja
+  (`Foto/`) alebo `--contents` prenesie len obsah priečinka.
+- Užitočné voľby: `-n` nanečisto, `--bw 10` limit rýchlosti v MB/s, `--exclude '*.tmp'`, `-u` prepísať len
+  staršie súbory, `--skip-existing`, `-c` porovnať podľa obsahu, `-q` len chyby, `--json` priebeh pre skripty.
+- **Zrkadlenie** maže navyše súbory v cieli, preto sa pýta. V skripte potrebuje `--yes`, inak odmietne bežať.
+- Heslo k serveru sa berie z peňaženky systému (Linux: `secret-tool`, Windows: Správca poverení, macOS:
+  Kľúčenka); ak tam nie je, rscc sa opýta v termináli. Plánovaná úloha terminál nemá, preto pri serveroch
+  použite súbor s kľúčom alebo uložené heslo.
+
+**Návratové kódy** – podľa nich sa skript rozhoduje: `0` hotovo, `1` chyba, `2` overenie alebo porovnanie
+našlo rozdiely, `3` zlé použitie, `4` server nedostupný alebo prihlásenie zlyhalo, `130` prerušené.
+
+**Plánovanie**
+
+*Linux – cron* (`crontab -e`), každú noc o 2:30 (cron má krátky `PATH`: pri inštalácii z tar.gz píšte
+`~/.local/bin/rscc` namiesto `rscc`):
+
+```
+30 2 * * * rscc mirror --yes -q ~/Dokumenty /mnt/zaloha >>~/rscc.log 2>&1
+```
+
+*macOS – launchd.* Uložte ako `~/Library/LaunchAgents/local.backup.plist` (upravte cesty – launchd
+nerozvinie `~`; `PATH` je tam preto, aby `rscc` našiel Python 3 z Homebrew) a potom `launchctl load ~/Library/LaunchAgents/local.backup.plist`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>local.backup</string>
+  <key>ProgramArguments</key><array>
+    <string>/Users/me/.local/bin/rscc</string><string>mirror</string><string>--yes</string><string>-q</string>
+    <string>/Users/me/Documents</string><string>/Volumes/Backup</string>
+  </array>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>StartCalendarInterval</key><dict>
+    <key>Hour</key><integer>2</integer><key>Minute</key><integer>30</integer>
+  </dict>
+</dict></plist>
+```
+
+*Windows – Plánovač úloh*, každý deň o 2:30 (v PowerShelli alebo v príkazovom riadku):
+
+```
+schtasks /create /tn "Záloha dokumentov" /sc daily /st 02:30 /tr "rscc mirror --yes -q C:\Users\me\Documents D:\Backup"
+```
+
+**E-mail, keď záloha zlyhá** (Linux a macOS, s fungujúcim príkazom `mail`):
+
+```sh
+#!/bin/sh
+rscc copy -q ~/faktúry zaloha.example.com:/srv/faktury
+status=$?
+if [ "$status" -ne 0 ]; then
+    echo "Záloha faktúr zlyhala (kód $status)" | mail -s "Záloha zlyhala" me@example.com
+fi
+```
+
+Skript spúšťajte z cronu alebo z launchd namiesto riadku s `rscc`. Kód `2` znamená, že kontrolné súčty
+našli rozdiel, kód `4`, že sa nepodarilo spojiť so serverom.
+
+**Bezpečnosť.** Názvy súborov, cesty a hlásenia zo servera alebo z jadra sa vypisujú s riadiacimi znakmi
+nahradenými zápisom `\xNN`, takže zlomyseľne pomenovaný súbor nemôže ovládať váš terminál.
 
 ## Keď niečo nejde
 

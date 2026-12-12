@@ -102,4 +102,10 @@ enum Help {
         URL(string: "https://github.com/Lacike007/rsync-commander/blob/main/docs/"
             + (["sk", "cs"].contains(Lang.current) ? "HOWTO.sk.md" : "HOWTO.md"))!
     }
+
+    /// Kapitola o príkaze rscc (Terminál a skripty).
+    static var terminalURL: URL {
+        URL(string: url.absoluteString + (["sk", "cs"].contains(Lang.current)
+            ? "#termin%C3%A1l-a-skripty-rscc" : "#terminal-and-scripts-rscc"))!
+    }
 }

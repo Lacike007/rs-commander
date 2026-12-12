@@ -22,7 +22,7 @@ python3 - "$DIR" "$VERSION" "$SETUP" <<'PY'
 import hashlib, json, os, sys
 folder, version, setup = sys.argv[1:4]
 names = {"windows": setup, "linux": f"rsync-commander-{version}-linux-x86_64.tar.gz",
-         "deb": f"rsync-commander_{version}_amd64.deb", "macos": "RsyncCommander.zip"}
+         "deb": f"rsync-commander_{version}_all.deb", "deb-cli": f"rsync-commander-cli_{version}_amd64.deb", "macos": "RsyncCommander.zip"}
 missing = [name for name in names.values() if not os.path.isfile(f"{folder}/{name}")]
 if missing:
     # get.sh od 2.8 bez podpísaného súčtu inštaláciu odmietne – manifest musí pokryť všetky súbory.

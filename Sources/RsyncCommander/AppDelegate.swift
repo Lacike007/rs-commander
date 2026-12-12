@@ -504,6 +504,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         menu.addItem(item(L("Nastavenia…"), #selector(showSettings)))
         menu.addItem(languageMenuItem())
         menu.addItem(item(L("Návod…"), #selector(openHelp)))
+        menu.addItem(item(L("Terminálová verzia…"), #selector(showTerminalCommand)))
         menu.addItem(item(L("Skontrolovať aktualizácie…"), #selector(checkForUpdates)))
         menu.addItem(item(L("Pomocné nástroje…"), #selector(showDependencies)))
         menu.addItem(item(L("O aplikácii Rsync Commander"), #selector(showAbout)))
@@ -650,6 +651,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     @objc private func openHelp() {
         NSWorkspace.shared.open(Help.url)
+    }
+
+    @objc private func showTerminalCommand() {
+        NSApp.activate(ignoringOtherApps: true)
+        TerminalCommand.show()
     }
 
     @objc private func checkForUpdates() {
@@ -969,6 +975,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let guide = NSMenuItem(title: L("Návod…"), action: #selector(openHelp), keyEquivalent: "?")
         guide.target = self
         helpMenu.addItem(guide)
+        let terminal = NSMenuItem(title: L("Terminálová verzia…"), action: #selector(showTerminalCommand), keyEquivalent: "")
+        terminal.target = self
+        helpMenu.addItem(terminal)
         helpMenu.addItem(.separator())
         let helpAbout = NSMenuItem(title: L("O aplikácii Rsync Commander"), action: #selector(showAbout), keyEquivalent: "")
         helpAbout.target = self

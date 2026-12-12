@@ -40,6 +40,9 @@ four more languages. [Release notes](https://github.com/Lacike007/rsync-commande
 - **For network devices:** serial console over a USB cable and TFTP upload/download (firmware, configurations)
 - **AI:** ask Claude, ChatGPT or Gemini about selected files, open an AI agent (Claude Code, Gemini CLI, Codex)
   in the folder, or use your own API key for answers right in the app
+- **In the terminal:** `rscc` (package `rsync-commander-cli` on Linux servers) – copy, move, mirror and verify from
+  a script or cron, with the same engine, favorites and passwords as the window, e.g. `rscc copy ~/Photos +backup`.
+  See [Terminal and scripts](docs/HOWTO.md#terminal-and-scripts-rscc) and `man rscc`
 
 | | |
 |---|---|
@@ -419,12 +422,13 @@ it the first time it is needed (the system asks for the password), and Help → 
 **Install Missing** button.
 Key fingerprint: `7F31 5B66 7CEB C34F 2885  D116 7FFC 8235 A573 62CD`.
 
-**Without a terminal:** download `rsync-commander_<version>_amd64.deb` from the
-[releases page](https://github.com/Lacike007/rsync-commander/releases/latest) and open it
-(Discover or `sudo apt install ./rsync-commander_*.deb`). The package adds the same repository by itself
+**Without a terminal:** download `rsync-commander-cli_<version>_amd64.deb` and `rsync-commander_<version>_all.deb`
+from the [releases page](https://github.com/Lacike007/rsync-commander/releases/latest) and open them in this order
+(Discover, or both at once: `sudo apt install ./rsync-commander*.deb`). The first one is the engine with the
+terminal command `rscc`, the second the window. The packages add the same repository by themselves
 (as Chrome does), so later updates come through Discover.
 
-**Uninstall:** `sudo apt remove rsync-commander`; remove the repository with
+**Uninstall:** `sudo apt remove rsync-commander rsync-commander-cli`; remove the repository with
 `sudo rm /etc/apt/sources.list.d/rsync-commander.sources /usr/share/keyrings/rsync-commander.gpg`.
 
 It needs glibc 2.38 or newer (Ubuntu 24.04+, Debian 13+, Mint 22+) and an x86_64 CPU.

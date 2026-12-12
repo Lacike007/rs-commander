@@ -45,6 +45,7 @@ Step-by-step recipes for common tasks.
 - [Menu bar icon or Dock](#menu-bar-icon-or-dock)
 - [Change the language](#change-the-language)
 - [Check for updates](#check-for-updates)
+- [Terminal and scripts (rscc)](#terminal-and-scripts-rscc)
 - [When something doesn't work](#when-something-doesnt-work)
 
 ## First launch
@@ -809,6 +810,101 @@ On Windows and on Linux installed from the apt repository the window also has **
 Windows downloads the signed installer and verifies it; Linux installs the new version through apt
 (the system asks for the administrator password, only Rsync Commander is updated). Then the app
 restarts.
+
+## Terminal and scripts (rscc)
+
+**`rscc`** is Rsync Commander in the terminal: the same engine as the window, so copies, moves, mirroring and
+checksum verification behave identically, and favorites, server ports, keys and passwords are taken from the
+app. Use it on a server without a desktop, in a script, or in a scheduled backup. The long name
+`rsync-commander-cli` works too.
+
+**Installing it**
+- **Linux:** the package `rsync-commander-cli` (no Qt, meant for servers), or from the tar.gz
+  `./install.sh --cli` on a machine without a desktop. With the app installed, `rscc` is already there.
+- **macOS:** in the app **Help → Terminal version…** links `rscc` into your PATH. It needs Python 3, which
+  macOS does not ship: `brew install python`, or `xcode-select --install` (Command Line Tools).
+- **Windows:** the installer puts `rscc` on PATH; it works in PowerShell and in Windows Terminal.
+
+**Everyday commands** (`rscc --help`, `rscc copy --help`, `man rscc`):
+
+```sh
+rscc copy ~/Photos +backup                   # copy and verify with checksums
+rscc copy --dry-run ~/Documents me@nas:/srv  # only show what would happen
+rscc move ~/Downloads/invoices +backup       # the source is deleted after verification
+rscc mirror --dry-run ~/Documents +backup    # then without --dry-run (asks first)
+rscc verify ~/Photos +backup                 # only compare checksums
+rscc compare ~/Documents /Volumes/Backup/Documents
+rscc ls -a me@nas:/srv
+rscc sum report.pdf                          # SHA-256; --check SHA256SUMS verifies
+```
+
+- Paths: a local one, `server:/path` or `user@server:/path`, and **`+name`** for a favorite from the app
+  (`rscc fav` lists them; `+name/subfolder` works too).
+- Copying goes **into** the destination: `rscc copy ~/Photos +backup` creates `backup/Photos`. A slash at the
+  end of the source (`Photos/`) or `--contents` transfers just the contents of the folder.
+- Useful options: `-n` dry run, `--bw 10` speed limit in MB/s, `--exclude '*.tmp'`, `-u` overwrite only older
+  files, `--skip-existing`, `-c` compare by content, `-q` only errors, `--json` progress for scripts.
+- **Mirroring** deletes extra files in the destination, so it asks. In a script it needs `--yes`, otherwise
+  it refuses.
+- A server password comes from the system wallet (Linux: `secret-tool`, Windows: Credential Manager, macOS:
+  Keychain); if there is none, rscc asks in the terminal. A scheduled task has no terminal, so for servers
+  use a key file or a stored password.
+
+**Exit codes** – the script decides by them: `0` done, `1` error, `2` verification or comparison found
+differences, `3` wrong usage, `4` server unreachable or login failed, `130` interrupted.
+
+**Scheduling**
+
+*Linux – cron* (`crontab -e`), every night at 2:30 (cron has a short `PATH`: with the tar.gz install write
+`~/.local/bin/rscc` instead of `rscc`):
+
+```
+30 2 * * * rscc mirror --yes -q ~/Documents /mnt/backup >>~/rscc.log 2>&1
+```
+
+*macOS – launchd.* Save as `~/Library/LaunchAgents/local.backup.plist` (change the paths – launchd
+does not expand `~`; `PATH` is there so that `rscc` finds Python 3 from Homebrew), then `launchctl load ~/Library/LaunchAgents/local.backup.plist`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>local.backup</string>
+  <key>ProgramArguments</key><array>
+    <string>/Users/me/.local/bin/rscc</string><string>mirror</string><string>--yes</string><string>-q</string>
+    <string>/Users/me/Documents</string><string>/Volumes/Backup</string>
+  </array>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>StartCalendarInterval</key><dict>
+    <key>Hour</key><integer>2</integer><key>Minute</key><integer>30</integer>
+  </dict>
+</dict></plist>
+```
+
+*Windows – Task Scheduler*, every day at 2:30 (in PowerShell or Command Prompt):
+
+```
+schtasks /create /tn "Backup documents" /sc daily /st 02:30 /tr "rscc mirror --yes -q C:\Users\me\Documents D:\Backup"
+```
+
+**An e-mail when it fails** (Linux and macOS, with a working `mail` command):
+
+```sh
+#!/bin/sh
+rscc copy -q ~/invoices backup.example.com:/srv/invoices
+status=$?
+if [ "$status" -ne 0 ]; then
+    echo "Backup of invoices failed (code $status)" | mail -s "Backup failed" me@example.com
+fi
+```
+
+Run the script from cron or launchd instead of the `rscc` line. Exit code `2` means that the checksums
+found a difference, code `4` that the server could not be reached.
+
+**Security.** File names, paths and messages that come from a server or from the engine are printed with
+control characters escaped as `\xNN`, so a crafted file name cannot drive your terminal.
 
 ## When something doesn't work
 

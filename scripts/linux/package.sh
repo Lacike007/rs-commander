@@ -1,6 +1,7 @@
 #!/bin/sh
 # Zabalí Rsync Commander pre Linux na inštaláciu na inom počítači. Výsledok je v dist/:
-#   rsync-commander_<verzia>_<arch>.deb             balík pre Debian, Ubuntu, KDE neon, Mint (inštaluje aj závislosti)
+#   rsync-commander-cli_<verzia>_<arch>.deb         jadro + príkaz rscc bez Qt (Debian, Ubuntu…, aj servery)
+#   rsync-commander_<verzia>_all.deb                okno (Qt); závisí od rsync-commander-cli
 #   rsync-commander-<verzia>-linux-<arch>.tar.gz    pre ostatné distribúcie: rozbaliť a spustiť ./install.sh (bez sudo)
 #   SHA256SUMS                                   kontrolné súčty oboch súborov
 # Predtým: ./scripts/linux/build.sh (jadro). Balík .deb sa vyrobí, len ak je v systéme dpkg-deb.
@@ -27,15 +28,24 @@ done
 VENV_REQUIREMENTS="$ROOT/packaging/linux/requirements.txt"
 [ -f "$VENV_REQUIREMENTS" ] || { echo "Chýba $VENV_REQUIREMENTS" >&2; exit 1; }
 
-# Súbory appky: jadro, okno a obrázky ikon obľúbených.
-payload() {
-    mkdir -p "$1/emoji"
+MANPAGE="$ROOT/docs/rscc.1"
+[ -f "$MANPAGE" ] || { echo "Chýba $MANPAGE (man stránka príkazu rscc)" >&2; exit 1; }
+
+# Súbory appky. Terminálová časť (balík rsync-commander-cli, bez Qt – aj pre servery): jadro, príkaz rscc a preklady.
+payload_cli() {
+    mkdir -p "$1"
     install -m 755 "$ENGINE" "$1/rsynccommander"
-    install -m 644 "$ROOT/linux/rsync_commander.py" "$1/rsync_commander.py"
+    install -m 644 "$ROOT/linux/rscc.py" "$1/rscc.py"
     install -m 644 "$ROOT/linux/l10n.json" "$1/l10n.json"
+}
+# Okno (balík rsync-commander): okno a obrázky ikon obľúbených.
+payload_gui() {
+    mkdir -p "$1/emoji"
+    install -m 644 "$ROOT/linux/rsync_commander.py" "$1/rsync_commander.py"
     install -m 644 "$ROOT"/Resources/Emoji/*.png "$1/emoji/"
     install -m 644 "$ROOT/Resources/Emoji/LICENSE" "$1/emoji/LICENSE"
 }
+payload() { payload_cli "$1"; payload_gui "$1"; }
 
 # Popis pre Discover / GNOME Softvér (AppStream): názov, autor, licencia, ikona.
 # Zoznam vydaní ostane, ako je; chýba v ňom táto verzia (zostavenie pred set-version.sh), pridá sa navrch.
@@ -75,24 +85,31 @@ install -m 644 "$ROOT/LICENSE" "$TREE/LICENSE"
 mkdir -p "$TREE/licenses"
 for text in $ENGINE_LICENSES; do install -m 644 "$LICENSES/$text" "$TREE/licenses/$text"; done
 install -m 644 "$VENV_REQUIREMENTS" "$TREE/requirements.txt"
+install -m 644 "$MANPAGE" "$TREE/rscc.1"
 cat > "$TREE/install.sh" <<'INSTALLER'
 #!/bin/sh
 # Nainštaluje Rsync Commander do domovského priečinka (bez sudo):
-#   ~/.local/lib/rsync-commander/   jadro, okno a ikony
-#   ~/.local/bin/rsync-commander    spúšťač
+#   ~/.local/lib/rsync-commander/   jadro, okno, príkaz rscc a ikony
+#   ~/.local/bin/rsync-commander    spúšťač okna
+#   ~/.local/bin/rscc               Rsync Commander v termináli (aj ako rsync-commander-cli)
 #   položka v menu aplikácií a ikona
+#   ./install.sh --cli         len terminálová verzia rscc (bez okna a bez Qt – napr. na server)
 #   ./install.sh --venv        PySide6 si stiahne do vlastného priečinka (keď ho distribúcia nemá v balíkoch)
 #   ./install.sh --uninstall   všetko odstráni (nastavenia a obľúbené ostanú)
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 LIB="$HOME/.local/lib/rsync-commander"
 BIN="$HOME/.local/bin/rsync-commander"
+RSCC="$HOME/.local/bin/rscc"
+RSCC_LONG="$HOME/.local/bin/rsync-commander-cli"
+MAN="$HOME/.local/share/man/man1/rscc.1"
 DESKTOP="$HOME/.local/share/applications/rsync-commander.desktop"
 ICON="$HOME/.local/share/icons/hicolor/512x512/apps/rsync-commander.png"
 
 if [ "${1:-}" = "--uninstall" ]; then
     rm -rf "$LIB"
-    rm -f "$BIN" "$DESKTOP" "$ICON" "$HOME/.local/share/metainfo/io.github.lacike007.rsynccommander.metainfo.xml"
+    rm -f "$BIN" "$RSCC" "$RSCC_LONG" "$MAN" "$HOME/.local/share/man/man1/rsync-commander-cli.1"
+    rm -f "$DESKTOP" "$ICON" "$HOME/.local/share/metainfo/io.github.lacike007.rsynccommander.metainfo.xml"
     command -v update-desktop-database > /dev/null && update-desktop-database -q "$HOME/.local/share/applications" || true
     echo "Odstránené / Removed. Nastavenia: ~/.config/rsync-commander, logy: ~/.local/state/rsynccommander."
     exit 0
@@ -110,6 +127,32 @@ command -v python3 > /dev/null || { echo "Chýba python3 / python3 is missing." 
     echo "The engine does not run on this system (needs the packaged architecture, glibc 2.38+ and libcurl)." >&2
     exit 1
 }
+
+# Terminálová časť: jadro, rscc a jeho man stránka. Inštaluje sa vždy, s --cli len ona.
+install_cli() {
+    mkdir -p "$LIB/licenses" "$(dirname "$RSCC")" "$(dirname "$MAN")"
+    install -m 755 "$HERE/lib/rsynccommander" "$LIB/rsynccommander"
+    install -m 644 "$HERE/lib/rscc.py" "$LIB/rscc.py"
+    install -m 644 "$HERE/lib/l10n.json" "$LIB/l10n.json"
+    install -m 644 "$HERE/LICENSE" "$LIB/LICENSE"
+    install -m 644 "$HERE"/licenses/* "$LIB/licenses/"
+    for launcher in "$RSCC" "$RSCC_LONG"; do
+        printf '#!/bin/sh\nexec python3 "%s/rscc.py" "$@"\n' "$LIB" > "$launcher"
+        chmod 755 "$launcher"
+    done
+    install -m 644 "$HERE/rscc.1" "$MAN"
+    ln -sf rscc.1 "$(dirname "$MAN")/rsync-commander-cli.1"
+}
+if [ "${1:-}" = "--cli" ]; then
+    install_cli
+    for tool in rsync ssh; do
+        command -v "$tool" > /dev/null || echo "Upozornenie / Warning: chýba $tool – nainštalujte ho z balíkov distribúcie."
+    done
+    echo "Nainštalované / Installed: $RSCC (= $RSCC_LONG), návod / manual: man rscc"
+    case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo "Poznámka / Note: ~/.local/bin nie je v PATH / is not in PATH." ;; esac
+    exit 0
+fi
+
 PYTHON=python3
 if [ "${1:-}" = "--venv" ]; then
     mkdir -p "$LIB"
@@ -170,14 +213,10 @@ if [ -t 0 ] && [ "${RSC_NO_TOOLS:-}" != 1 ]; then
     fi
 fi
 
+install_cli
 mkdir -p "$LIB/emoji" "$(dirname "$BIN")" "$(dirname "$DESKTOP")" "$(dirname "$ICON")"
-install -m 755 "$HERE/lib/rsynccommander" "$LIB/rsynccommander"
 install -m 644 "$HERE/lib/rsync_commander.py" "$LIB/rsync_commander.py"
-install -m 644 "$HERE/lib/l10n.json" "$LIB/l10n.json"
 install -m 644 "$HERE"/lib/emoji/* "$LIB/emoji/"
-mkdir -p "$LIB/licenses"
-install -m 644 "$HERE/LICENSE" "$LIB/LICENSE"
-install -m 644 "$HERE"/licenses/* "$LIB/licenses/"
 install -m 644 "$HERE/rsync-commander.png" "$ICON"
 mkdir -p "$HOME/.local/share/metainfo"
 install -m 644 "$HERE/rsync-commander.metainfo.xml" "$HOME/.local/share/metainfo/io.github.lacike007.rsynccommander.metainfo.xml"
@@ -190,6 +229,7 @@ sed "s|^Exec=.*|Exec=\"$BIN\"|" "$HERE/rsync-commander.desktop" > "$DESKTOP"
 command -v update-desktop-database > /dev/null && update-desktop-database -q "$HOME/.local/share/applications" || true
 command -v gtk-update-icon-cache > /dev/null && gtk-update-icon-cache -q -t "$HOME/.local/share/icons/hicolor" 2> /dev/null || true
 echo "Nainštalované / Installed: $BIN (v menu aplikácií ako Rsync Commander)"
+echo "V termináli / In the terminal: rscc (man rscc)"
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo "Poznámka: ~/.local/bin nie je v PATH – spúšťajte z menu alebo celou cestou." ;; esac
 INSTALLER
 chmod 755 "$TREE/install.sh"
@@ -199,14 +239,16 @@ cat > "$TREE/README.txt" <<TEXT
 Rsync Commander $VERSION pre Linux ($MACHINE)
 
 Inštalácia (bez sudo, do ~/.local):   ./install.sh
+Len terminál (rscc, bez Qt, server):  ./install.sh --cli
 Keď distribúcia nemá PySide6:         ./install.sh --venv
 Odinštalovanie:                       ./install.sh --uninstall
 
-Treba: python3, PySide6 (Qt pre Python), rsync, ssh, glibc 2.38 alebo novší (Ubuntu 24.04+, Debian 13+, Fedora 39+).
+Treba: python3, PySide6 (Qt pre Python; pre --cli netreba), rsync, ssh, glibc 2.38 alebo novší (Ubuntu 24.04+, Debian 13+, Fedora 39+).
 Odporúčané: bsdtar (archívy), 7z, secret-tool (heslá v peňaženke), gio/gvfs (disky SMB, NFS).
 Licencie: LICENSE (MIT); jadro obsahuje knižnicu Swiftu a ICU – texty v priečinku licenses.
 
 Install (no sudo, into ~/.local):     ./install.sh
+Terminal only (rscc, no Qt, server):  ./install.sh --cli
 If your distribution lacks PySide6:   ./install.sh --venv
 Uninstall:                            ./install.sh --uninstall
 Licenses: LICENSE (MIT); the engine contains the Swift runtime/Foundation and ICU – see the licenses folder.
@@ -217,25 +259,31 @@ echo "Vytvorené: dist/$NAME.tar.gz"
 
 # --- balík .deb -------------------------------------------------------------------------------------
 if command -v dpkg-deb > /dev/null; then
-    DEB="$WORK/deb"
-    payload "$DEB/usr/lib/rsync-commander"
-    # Repozitár s aktualizáciami (ako pri Chrome): apt potom nové verzie nájde sám.
-    mkdir -p "$DEB/etc/apt/sources.list.d" "$DEB/usr/share/keyrings" "$DEB/DEBIAN"
-    install -m 644 "$ROOT/linux/apt/rsync-commander.sources" "$DEB/etc/apt/sources.list.d/rsync-commander.sources"
-    install -m 644 "$ROOT/linux/apt/rsync-commander.gpg" "$DEB/usr/share/keyrings/rsync-commander.gpg"
-    echo /etc/apt/sources.list.d/rsync-commander.sources > "$DEB/DEBIAN/conffiles"
-    mkdir -p "$DEB/usr/share/metainfo"
-    metainfo > "$DEB/usr/share/metainfo/io.github.lacike007.rsynccommander.metainfo.xml"
-    mkdir -p "$DEB/usr/bin" "$DEB/usr/share/applications" "$DEB/usr/share/icons/hicolor/512x512/apps" \
-             "$DEB/usr/share/doc/rsync-commander" "$DEB/DEBIAN"
-    cat > "$DEB/usr/bin/rsync-commander" <<'LAUNCHER'
-#!/bin/sh
-RSYNCCOMMANDER_ENGINE=/usr/lib/rsync-commander/rsynccommander exec python3 /usr/lib/rsync-commander/rsync_commander.py "$@"
-LAUNCHER
-    chmod 755 "$DEB/usr/bin/rsync-commander"
-    desktop_entry rsync-commander > "$DEB/usr/share/applications/rsync-commander.desktop"
-    install -m 644 "$ROOT/docs/icon.png" "$DEB/usr/share/icons/hicolor/512x512/apps/rsync-commander.png"
-    for text in $ENGINE_LICENSES; do install -m 644 "$LICENSES/$text" "$DEB/usr/share/doc/rsync-commander/$text"; done
+    build_deb() {  # priečinok, meno súboru
+        if command -v fakeroot > /dev/null; then
+            fakeroot dpkg-deb --build "$1" "$DIST/$2" > /dev/null
+        else
+            dpkg-deb --root-owner-group --build "$1" "$DIST/$2" > /dev/null
+        fi
+        echo "Vytvorené: dist/$2"
+    }
+
+    # --- rsync-commander-cli: jadro + rscc, bez Qt (aj pre servery). Nesie aj zdroj apt repozitára, takže
+    # aktualizácie chodia aj tam, kde okno nie je. Do verzie 3.0.1 boli tieto súbory v balíku rsync-commander
+    # (preto Replaces/Breaks: apt najprv rozbalí tento balík, ten súbory prevezme, až potom nové okno).
+    CLI="$WORK/deb-cli"
+    payload_cli "$CLI/usr/lib/rsync-commander"
+    mkdir -p "$CLI/etc/apt/sources.list.d" "$CLI/usr/share/keyrings" "$CLI/DEBIAN" "$CLI/usr/bin" \
+             "$CLI/usr/share/man/man1" "$CLI/usr/share/doc/rsync-commander-cli"
+    install -m 644 "$ROOT/linux/apt/rsync-commander.sources" "$CLI/etc/apt/sources.list.d/rsync-commander.sources"
+    install -m 644 "$ROOT/linux/apt/rsync-commander.gpg" "$CLI/usr/share/keyrings/rsync-commander.gpg"
+    echo /etc/apt/sources.list.d/rsync-commander.sources > "$CLI/DEBIAN/conffiles"
+    printf '#!/bin/sh\nexec python3 /usr/lib/rsync-commander/rscc.py "$@"\n' > "$CLI/usr/bin/rscc"
+    chmod 755 "$CLI/usr/bin/rscc"
+    ln -s rscc "$CLI/usr/bin/rsync-commander-cli"
+    gzip -9n < "$MANPAGE" > "$CLI/usr/share/man/man1/rscc.1.gz"
+    ln -s rscc.1.gz "$CLI/usr/share/man/man1/rsync-commander-cli.1.gz"
+    for text in $ENGINE_LICENSES; do install -m 644 "$LICENSES/$text" "$CLI/usr/share/doc/rsync-commander-cli/$text"; done
     {
         cat "$ROOT/LICENSE"
         cat <<COPYRIGHT
@@ -244,42 +292,16 @@ LAUNCHER
 Third-party code in /usr/lib/rsync-commander/rsynccommander (statically linked with --static-swift-stdlib):
 
   Swift standard library, Foundation, Dispatch – Apache-2.0 with Runtime Library Exception
-    /usr/share/doc/rsync-commander/Swift-Apache-2.0-with-Runtime-Library-Exception.txt
+    /usr/share/doc/rsync-commander-cli/Swift-Apache-2.0-with-Runtime-Library-Exception.txt
     https://github.com/swiftlang
   ICU (inside Foundation) – Unicode License v3
-    /usr/share/doc/rsync-commander/ICU-Unicode-3.0.txt
+    /usr/share/doc/rsync-commander-cli/ICU-Unicode-3.0.txt
     https://github.com/unicode-org/icu
-
-Fluent Emoji (/usr/lib/rsync-commander/emoji/*.png) – Microsoft, MIT
-    /usr/lib/rsync-commander/emoji/LICENSE
-    https://github.com/microsoft/fluentui-emoji
 COPYRIGHT
-    } > "$DEB/usr/share/doc/rsync-commander/copyright"
-    chmod -R u=rwX,go=rX "$DEB"
-    SIZE="$(du -sk "$DEB/usr" | cut -f1)"
-    cat > "$DEB/DEBIAN/control" <<CONTROL
-Package: rsync-commander
-Version: $VERSION
-Architecture: $DEB_ARCH
-Maintainer: Lacike007 <noreply@users.noreply.github.com>
-Installed-Size: $SIZE
-Depends: python3, python3-pyside6.qtcore, python3-pyside6.qtgui, python3-pyside6.qtwidgets, python3-cryptography, rsync, openssh-client, libc6 (>= 2.38), libcurl4t64 | libcurl4, libstdc++6
-Recommends: libarchive-tools, libsecret-tools, 7zip | p7zip-full, gvfs-backends, gvfs-fuse, libheif-examples, poppler-utils
-Suggests: tesseract-ocr, tesseract-ocr-slk
-Replaces: rs-commander
-Conflicts: rs-commander
-Section: utils
-Priority: optional
-Homepage: https://github.com/Lacike007/rsync-commander
-Description: Two-pane file manager over rsync
- Rsync Commander copies, moves, mirrors and verifies files with rsync, locally
- and over SSH, from a two-pane window: transfer queue, folder compare,
- archives as folders, favorites, saved jobs and server passwords kept in the
- system wallet.
-CONTROL
+    } > "$CLI/usr/share/doc/rsync-commander-cli/copyright"
     # Balík sa vo verziách 2.5 a 2.6 volal inak a mal vlastný zdroj repozitára na adrese, ktorá už neexistuje.
     # Jeho zdroj a kľúč sa po inštalácii odstránia, inak by „apt update“ hlásil chybu.
-    cat > "$DEB/DEBIAN/postinst" <<'POSTINST'
+    cat > "$CLI/DEBIAN/postinst" <<'POSTINST'
 #!/bin/sh
 set -e
 if [ "$1" = "configure" ]; then
@@ -294,13 +316,12 @@ if [ "$1" = "configure" ] && [ -f "$SAVED" ]; then
 fi
 exit 0
 POSTINST
-    chmod 755 "$DEB/DEBIAN/postinst"
     # Po „apt remove“ by ostal zdroj repozitára (conffile – dpkg ho pri remove necháva), no kľúč
     # /usr/share/keyrings/rsync-commander.gpg je obyčajný súbor a zmizne – každý „apt update“ by potom hlásil
     # chybu. Preto postrm pri remove zdroj presunie do /var/lib/rsync-commander (nezmaže: dpkg zmazaný conffile
     # pri opätovnej inštalácii sám neobnoví a prišli by sme o aktualizácie aj o úpravy používateľa); postinst ho
     # vráti. Pri purge sa zmaže všetko (zdroj, odložená kópia aj kľúč, keby ostal).
-    cat > "$DEB/DEBIAN/postrm" <<'POSTRM'
+    cat > "$CLI/DEBIAN/postrm" <<'POSTRM'
 #!/bin/sh
 set -e
 SOURCES=/etc/apt/sources.list.d/rsync-commander.sources
@@ -318,16 +339,84 @@ case "$1" in
 esac
 exit 0
 POSTRM
-    chmod 755 "$DEB/DEBIAN/postrm"
-    PACKAGE="rsync-commander_${VERSION}_${DEB_ARCH}.deb"
-    if command -v fakeroot > /dev/null; then
-        fakeroot dpkg-deb --build "$DEB" "$DIST/$PACKAGE" > /dev/null
-    else
-        dpkg-deb --root-owner-group --build "$DEB" "$DIST/$PACKAGE" > /dev/null
-    fi
-    echo "Vytvorené: dist/$PACKAGE"
+    chmod 755 "$CLI/DEBIAN/postinst" "$CLI/DEBIAN/postrm"
+    chmod -R u=rwX,go=rX "$CLI/usr" "$CLI/etc"
+    SIZE="$(du -sk "$CLI/usr" | cut -f1)"
+    cat > "$CLI/DEBIAN/control" <<CONTROL
+Package: rsync-commander-cli
+Version: $VERSION
+Architecture: $DEB_ARCH
+Maintainer: Lacike007 <noreply@users.noreply.github.com>
+Installed-Size: $SIZE
+Depends: python3 (>= 3.9), rsync, openssh-client, libc6 (>= 2.38), libcurl4t64 | libcurl4, libstdc++6
+Recommends: libsecret-tools
+Replaces: rsync-commander (<< 3.0.2~), rs-commander
+Breaks: rsync-commander (<< 3.0.2~)
+Conflicts: rs-commander
+Section: utils
+Priority: optional
+Homepage: https://github.com/Lacike007/rsync-commander
+Description: Rsync Commander in the terminal (rscc)
+ The rscc command copies, moves, mirrors and verifies files with rsync,
+ locally and over SSH, and checks the result with checksums – the same
+ engine, favorites and saved servers as the Rsync Commander window, without
+ Qt or a desktop, so it fits servers, cron jobs and scripts. Also installed
+ as rsync-commander-cli.
+CONTROL
+    build_deb "$CLI" "rsync-commander-cli_${VERSION}_${DEB_ARCH}.deb"
+
+    # --- rsync-commander: okno (Qt), závisí od rsync-commander-cli tej istej verzie ----------------------
+    DEB="$WORK/deb"
+    payload_gui "$DEB/usr/lib/rsync-commander"
+    mkdir -p "$DEB/usr/share/metainfo" "$DEB/usr/bin" "$DEB/usr/share/applications" \
+             "$DEB/usr/share/icons/hicolor/512x512/apps" "$DEB/usr/share/doc/rsync-commander" "$DEB/DEBIAN"
+    metainfo > "$DEB/usr/share/metainfo/io.github.lacike007.rsynccommander.metainfo.xml"
+    cat > "$DEB/usr/bin/rsync-commander" <<'LAUNCHER'
+#!/bin/sh
+RSYNCCOMMANDER_ENGINE=/usr/lib/rsync-commander/rsynccommander exec python3 /usr/lib/rsync-commander/rsync_commander.py "$@"
+LAUNCHER
+    chmod 755 "$DEB/usr/bin/rsync-commander"
+    desktop_entry rsync-commander > "$DEB/usr/share/applications/rsync-commander.desktop"
+    install -m 644 "$ROOT/docs/icon.png" "$DEB/usr/share/icons/hicolor/512x512/apps/rsync-commander.png"
+    {
+        cat "$ROOT/LICENSE"
+        cat <<COPYRIGHT
+
+----------------------------------------------------------------------------------------------------
+The engine (/usr/lib/rsync-commander/rsynccommander) comes in the package rsync-commander-cli;
+its third-party licences are in /usr/share/doc/rsync-commander-cli.
+
+Fluent Emoji (/usr/lib/rsync-commander/emoji/*.png) – Microsoft, MIT
+    /usr/lib/rsync-commander/emoji/LICENSE
+    https://github.com/microsoft/fluentui-emoji
+COPYRIGHT
+    } > "$DEB/usr/share/doc/rsync-commander/copyright"
+    chmod -R u=rwX,go=rX "$DEB/usr"
+    SIZE="$(du -sk "$DEB/usr" | cut -f1)"
+    cat > "$DEB/DEBIAN/control" <<CONTROL
+Package: rsync-commander
+Version: $VERSION
+Architecture: all
+Maintainer: Lacike007 <noreply@users.noreply.github.com>
+Installed-Size: $SIZE
+Depends: rsync-commander-cli (= $VERSION), python3, python3-pyside6.qtcore, python3-pyside6.qtgui, python3-pyside6.qtwidgets, python3-cryptography
+Recommends: libarchive-tools, libsecret-tools, 7zip | p7zip-full, gvfs-backends, gvfs-fuse, libheif-examples, poppler-utils
+Suggests: tesseract-ocr, tesseract-ocr-slk
+Replaces: rs-commander
+Conflicts: rs-commander
+Section: utils
+Priority: optional
+Homepage: https://github.com/Lacike007/rsync-commander
+Description: Two-pane file manager over rsync
+ Rsync Commander copies, moves, mirrors and verifies files with rsync, locally
+ and over SSH, from a two-pane window: transfer queue, folder compare,
+ archives as folders, favorites, saved jobs and server passwords kept in the
+ system wallet. The terminal command rscc comes with it (package
+ rsync-commander-cli).
+CONTROL
+    build_deb "$DEB" "rsync-commander_${VERSION}_all.deb"
 else
-    echo "dpkg-deb tu nie je – balík .deb sa nevyrobil."
+    echo "dpkg-deb tu nie je – balíky .deb sa nevyrobili."
 fi
 
 (cd "$DIST" && sha256sum rsync-commander*"$VERSION"* > SHA256SUMS)
