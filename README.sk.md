@@ -255,6 +255,22 @@ pozastaviť, zrušiť, zmeniť jej limit rýchlosti alebo otvoriť okno Terminá
 
 ## Bezpečnosť
 
+- **Terminálová verzia (`rscc`, `rscc ui`):** názvy súborov, cesty a hlásenia zo servera, z archívu alebo z jadra
+  sa zobrazujú ako čistý text – riadiace znaky a znaky, ktoré obracajú smer textu (tie by z `faktúra\u202Efdp.exe`
+  urobili na pohľad `faktúraexe.pdf`), sa vypíšu ako `\xNN` / `\uNNNN`, do terminálu sa nedostanú a nikdy sa
+  nevykladajú ako formátovanie Rich/Textual. V paneloch sa heslo k ssh pýta v dialógu: `rscc --askpass` sa spojí
+  s panelmi cez 127.0.0.1 s náhodným jednorazovým tokenom, ktorý poznajú len procesy spustené z panelov; nič nejde
+  na disk ani do terminálu. Spustený ako root `rscc` nečíta ani nezapisuje skompilované súbory Pythonu.
+- **Uložené heslá na serveroch:** `rscc` použije peňaženku systému len pri počítači s plochou. Cez ssh a na serveri
+  bez plochy sa heslo z peňaženky nikdy nečíta ani sa do nej neukladá – opýta sa zakaždým a hneď sa zabudne.
+  Správca môže uložené heslá zakázať pre celý počítač (`saved-passwords = off` v `/etc/rsync-commander/policy.conf`,
+  vo Windowse `C:\ProgramData\Rsync Commander\policy.conf`); platí to pre `rscc`, okno appky aj jeho jadro.
+  Na serveroch používajte ssh kľúče.
+- **Naplánované zálohy:** upratovanie snímok zmaže len priečinky s názvom, aký appka sama vytvára (`2026-12-12_1500`),
+  a len tie, ktoré si sama zapísala; priečinok verzií (`_verzie`) a prepojenie so snímkou prijmú len bezpečné
+  relatívne názvy a jadro ich kontroluje znova. Duplikáty sa zmažú až po opätovnej kontrole každého súboru (ten
+  istý súbor, nezmenený obsah, kópia ostane). Hromadné premenovanie nikdy neprepíše iný súbor, ani pri zmene
+  len veľkosti písmen.
 - **Používajte rsync 3.1 alebo novší** (`brew install rsync`). Vstavaný rsync v macOS
   odovzdáva cestu na serveri shellu, takže názov súboru so špeciálnymi znakmi by sa na
   serveri mohol vykonať ako príkaz. Appka preto s novším rsyncom posiela názvy chránene

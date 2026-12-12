@@ -2153,6 +2153,11 @@ if not WIN:
 # Zálohy: staré verzie do _verzie/dátum a snímky s prepojením na predošlú (najstaršia sa zmaže)
 job, extra, snap = rc.backup_run(dict(item, backup={"style": "versions"}), _dt.datetime(2026, 12, 12, 16, 0))
 check(extra == ["--backup-dir", "_verzie/2026-12-12_1600"] and snap is None, f"záloha: verzie {extra}")
+job, extra, snap = rc.backup_run(dict(item, job=dict(item["job"], destination="srv:"), backup={"style": "snapshots"}),
+                                 _dt.datetime(2026, 12, 12, 16, 0))
+check(job["destination"] == "srv:2026-12-12_1600", f"záloha: snímka v domovskom priečinku servera {job['destination']}")
+check(not rc.SNAPSHOT_NAME_RE.fullmatch("Documents") and rc.SNAPSHOT_NAME_RE.fullmatch("2026-12-12_1600-7"),
+      "záloha: upratovanie maže len názvy snímok")
 snap_dst = base / "plan-snimky"
 (snap_dst / "2026-01-01_0000").mkdir(parents=True)
 (snap_dst / "2026-01-02_0000" / "Photos").mkdir(parents=True)
@@ -2198,6 +2203,14 @@ check(rows == len(rc.ScheduledTransfers.load()) and rows >= 1, f"okno Prenosy uk
 window.transfers_window.close()
 rc.ScheduledTransfers.save([])
 scheduler.refresh()
+
+# Zákaz uložených hesiel: okno nečíta ani neukladá heslá a pýta sa vlastným dialógom (nie ksshaskpass s KWalletom)
+os.environ["RSCC_SAVED_PASSWORDS"] = "off"
+check(not rc.saved_passwords_allowed() and not rc.Secrets.available(), "heslá: RSCC_SAVED_PASSWORDS=off zakáže peňaženku")
+blocked_env = rc.engine_environment()
+check(blocked_env.value("RSCC_SAVED_PASSWORDS") == "off" and "askpass" in blocked_env.value("SSH_ASKPASS"),
+      "heslá: pri zákaze vlastný dialóg bez ukladania")
+del os.environ["RSCC_SAVED_PASSWORDS"]
 
 # Jedna bežiaca appka
 if WIN:

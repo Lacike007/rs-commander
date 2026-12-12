@@ -251,7 +251,18 @@ A stored password is given only in answer to the exact prompt that ssh builds fo
 (\(lquser@server's password:\(rq). When there is no stored password,
 .B rscc
 asks on the terminal directly (not on standard input), so it works with redirected input or output.
-Without a terminal (cron, a scheduled task) there is nobody to ask: use a key file or a stored password.
+Without a terminal (cron, a scheduled task) there is nobody to ask: use a key file.
+.PP
+The wallet is used only at a computer with a desktop. Over ssh (\fBSSH_CONNECTION\fR is set) and on a Linux
+system without a desktop (no \fBDISPLAY\fR or \fBWAYLAND_DISPLAY\fR) a password is neither read from nor saved
+to the wallet: it is asked every time and forgotten. An administrator can forbid saved passwords for the whole
+computer with the line
+.B saved-passwords = off
+in
+.I /etc/rsync-commander/policy.conf
+(Windows: \fI%ProgramData%\eRsync Commander\epolicy.conf\fR); a single user with
+.BR RSCC_SAVED_PASSWORDS=off .
+The rule also applies to the application window and its engine.
 .SH "EXIT STATUS"
 .TP
 .B 0

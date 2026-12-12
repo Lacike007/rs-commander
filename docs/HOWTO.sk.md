@@ -871,8 +871,12 @@ rscc sum správa.pdf                          # SHA-256; --check SHA256SUMS over
   staršie súbory, `--skip-existing`, `-c` porovnať podľa obsahu, `-q` len chyby, `--json` priebeh pre skripty.
 - **Zrkadlenie** maže navyše súbory v cieli, preto sa pýta. V skripte potrebuje `--yes`, inak odmietne bežať.
 - Heslo k serveru sa berie z peňaženky systému (Linux: `secret-tool`, Windows: Správca poverení, macOS:
-  Kľúčenka); ak tam nie je, rscc sa opýta v termináli. Plánovaná úloha terminál nemá, preto pri serveroch
-  použite súbor s kľúčom alebo uložené heslo.
+  Kľúčenka); ak tam nie je, rscc sa opýta v termináli. **Peňaženka sa použije len pri počítači s plochou:**
+  cez ssh a na serveri bez plochy sa heslo nečíta ani neukladá – opýta sa zakaždým a hneď sa zabudne.
+  Správca môže uložené heslá zakázať pre celý počítač riadkom `saved-passwords = off` v
+  `/etc/rsync-commander/policy.conf` (Windows: `C:\ProgramData\Rsync Commander\policy.conf`), jeden
+  používateľ premennou `RSCC_SAVED_PASSWORDS=off`. Platí to pre rscc aj pre okno appky. Na servery a do cronu
+  patrí súbor s kľúčom (ssh kľúč), nie heslo.
 
 **Návratové kódy** – podľa nich sa skript rozhoduje: `0` hotovo, `1` chyba, `2` overenie alebo porovnanie
 našlo rozdiely, `3` zlé použitie, `4` server nedostupný alebo prihlásenie zlyhalo, `130` prerušené.

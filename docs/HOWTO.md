@@ -889,8 +889,12 @@ rscc sum report.pdf                          # SHA-256; --check SHA256SUMS verif
 - **Mirroring** deletes extra files in the destination, so it asks. In a script it needs `--yes`, otherwise
   it refuses.
 - A server password comes from the system wallet (Linux: `secret-tool`, Windows: Credential Manager, macOS:
-  Keychain); if there is none, rscc asks in the terminal. A scheduled task has no terminal, so for servers
-  use a key file or a stored password.
+  Keychain); if it is not there, rscc asks on the terminal. **The wallet is used only at a computer with a
+  desktop:** over ssh and on a server without a desktop a password is neither read nor saved – it is asked every
+  time and forgotten right away. An administrator can forbid saved passwords for the whole computer with the line
+  `saved-passwords = off` in `/etc/rsync-commander/policy.conf` (Windows: `C:\ProgramData\Rsync Commander\policy.conf`),
+  a single user with `RSCC_SAVED_PASSWORDS=off`. This applies to rscc and to the app window. Servers and cron
+  should use a key file (ssh key), not a password.
 
 **Exit codes** – the script decides by them: `0` done, `1` error, `2` verification or comparison found
 differences, `3` wrong usage, `4` server unreachable or login failed, `130` interrupted.

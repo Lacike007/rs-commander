@@ -2259,6 +2259,8 @@ enum Translations {
             "relative path only, without “..”",
         "len ../meno":
             "only ../name",
+        "Appka beží z obrazu disku alebo z dočasného miesta. Presuňte ju najprv do priečinka Aplikácie a potom príkaz pridajte znova.":
+            "The app is running from a disk image or a temporary location. Move it to the Applications folder first, then add the command again.",
     ]
     static let fr: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nCertains volumes n’ont pas de Corbeille – essayez Supprimer définitivement.",
@@ -3488,6 +3490,8 @@ enum Translations {
             "chemin relatif uniquement, sans « .. »",
         "len ../meno":
             "uniquement ../nom",
+        "Appka beží z obrazu disku alebo z dočasného miesta. Presuňte ju najprv do priečinka Aplikácie a potom príkaz pridajte znova.":
+            "L’app s’exécute depuis une image disque ou un emplacement temporaire. Déplacez-la d’abord dans le dossier Applications, puis ajoutez de nouveau la commande.",
     ]
     static let es: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nAlgunos volúmenes no tienen Papelera; prueba Eliminar permanentemente.",
@@ -4717,6 +4721,8 @@ enum Translations {
             "solo ruta relativa, sin «..»",
         "len ../meno":
             "solo ../nombre",
+        "Appka beží z obrazu disku alebo z dočasného miesta. Presuňte ju najprv do priečinka Aplikácie a potom príkaz pridajte znova.":
+            "La app se ejecuta desde una imagen de disco o una ubicación temporal. Muévala primero a la carpeta Aplicaciones y vuelva a añadir el comando.",
     ]
     static let cs: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nNěkteré disky Koš nemají – zkuste Smazat natrvalo.",
@@ -5946,6 +5952,8 @@ enum Translations {
             "jen relativní cesta bez „..“",
         "len ../meno":
             "jen ../jméno",
+        "Appka beží z obrazu disku alebo z dočasného miesta. Presuňte ju najprv do priečinka Aplikácie a potom príkaz pridajte znova.":
+            "Aplikace běží z obrazu disku nebo z dočasného umístění. Nejprve ji přesuňte do složky Aplikace a pak příkaz přidejte znovu.",
     ]
     static let pl: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nNiektóre woluminy nie mają kosza – spróbuj Usuń trwale.",
@@ -7175,6 +7183,8 @@ enum Translations {
             "tylko ścieżka względna bez „..”",
         "len ../meno":
             "tylko ../nazwa",
+        "Appka beží z obrazu disku alebo z dočasného miesta. Presuňte ju najprv do priečinka Aplikácie a potom príkaz pridajte znova.":
+            "Aplikacja działa z obrazu dysku lub z tymczasowej lokalizacji. Najpierw przenieś ją do folderu Aplikacje, a potem dodaj polecenie ponownie.",
     ]
 
     static func table(_ language: String) -> [String: String] {

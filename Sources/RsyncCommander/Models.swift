@@ -32,6 +32,42 @@ enum JobMode: String, CaseIterable, Codable, Identifiable {
     }
 }
 
+/// Uložené heslá k serverom: zakázať ich môže správca pre celý počítač (súbor patrí rootovi / správcovi)
+/// riadkom „saved-passwords = off“ v /etc/rsync-commander/policy.conf (vo Windowse %ProgramData%\Rsync Commander\
+/// policy.conf), alebo jeden používateľ premennou RSCC_SAVED_PASSWORDS=off (tak ju posiela aj rscc cez ssh).
+/// Potom sa heslo z peňaženky nečíta ani neukladá – pýta sa zakaždým.
+enum PasswordPolicy {
+    static var file: String {
+        #if os(Windows)
+        return (ProcessInfo.processInfo.environment["ProgramData"] ?? "C:\\ProgramData") + "\\Rsync Commander\\policy.conf"
+        #else
+        return "/etc/rsync-commander/policy.conf"
+        #endif
+    }
+
+    static func value(_ key: String, in text: String) -> String? {
+        for raw in text.split(whereSeparator: { $0 == "\n" || $0 == "\r" }) {
+            let line = raw.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
+            let parts = line.split(separator: "=", maxSplits: 1)
+            if parts.count == 2, parts[0].trimmingCharacters(in: .whitespaces).lowercased() == key {
+                return parts[1].trimmingCharacters(in: .whitespaces).lowercased()
+            }
+        }
+        return nil
+    }
+
+    static let offValues: Set<String> = ["off", "no", "false", "0", "never"]
+
+    static var savedPasswordsAllowed: Bool {
+        if let env = ProcessInfo.processInfo.environment["RSCC_SAVED_PASSWORDS"],
+           offValues.contains(env.trimmingCharacters(in: .whitespaces).lowercased()) {
+            return false
+        }
+        guard let text = try? String(contentsOfFile: file, encoding: .utf8) else { return true }
+        return !offValues.contains(value("saved-passwords", in: text) ?? "")
+    }
+}
+
 struct JobOptions: Codable, Equatable {
     var mode: JobMode = .copy
     var sources: [String] = []

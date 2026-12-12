@@ -203,7 +203,8 @@ enum AskpassBroker {
             send(client, "rejected")
             return
         }
-        guard let host, Keychain.exists(host), userConfirms(host: host), let password = Keychain.get(host) else {
+        guard PasswordPolicy.savedPasswordsAllowed, let host, Keychain.exists(host), userConfirms(host: host),
+              let password = Keychain.get(host) else {
             send(client, "none")
             return
         }

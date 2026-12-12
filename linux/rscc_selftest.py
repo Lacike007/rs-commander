@@ -136,5 +136,25 @@ check("askpass: presná výzva", rscc.askpass_account("user@server", "user@serve
 check("askpass: cudzia výzva nie", rscc.askpass_account("user@server", "Verification code:") is None)
 check("askpass: podvrhnutý server nie", rscc.askpass_account("server", "x y@server's password:") is None)
 
+# Uložené heslá: cez ssh, bez plochy, so zákazom správcu alebo premennou sa peňaženka nepoužije.
+saved_env = {k: os.environ.pop(k) for k in ("SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY", "RSCC_SAVED_PASSWORDS") if k in os.environ}
+policy = work / "policy.conf"
+rscc.policy_file = lambda: policy
+os.environ["SSH_CONNECTION"] = "10.0.0.1 5000 10.0.0.2 22"
+check("heslá: cez ssh sa peňaženka nepoužije", rscc.Secrets.blocked() == "ssh" and not rscc.Secrets.available())
+check("heslá: rozhodnutie ide aj do jadra a askpass", rscc.engine_env().get("RSCC_SAVED_PASSWORDS") == "off")
+del os.environ["SSH_CONNECTION"]
+os.environ["RSCC_SAVED_PASSWORDS"] = "off"
+check("heslá: RSCC_SAVED_PASSWORDS=off", rscc.Secrets.blocked() == "env")
+del os.environ["RSCC_SAVED_PASSWORDS"]
+policy.write_text("# nastavenie správcu\nSaved-Passwords = Off   # žiadne uložené heslá\n", encoding="utf-8")
+check("heslá: zákaz správcu v policy.conf", rscc.Secrets.blocked() == "policy" and not rscc.Secrets.available())
+policy.write_text("saved-passwords = on\n", encoding="utf-8")
+if not rscc.ON_WINDOWS and not rscc.ON_MAC:
+    display = {k: os.environ.pop(k) for k in ("DISPLAY", "WAYLAND_DISPLAY") if k in os.environ}
+    check("heslá: bez plochy (server) sa peňaženka nepoužije", rscc.Secrets.blocked() == "desktop")
+    os.environ.update(display)
+os.environ.update(saved_env)
+
 print("Všetko prešlo." if not failed else f"Zlyhalo: {failed}")
 sys.exit(1 if failed else 0)

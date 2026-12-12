@@ -375,6 +375,14 @@ if CommandLine.arguments.contains("--schedule-selftest") {
     flag(JobOptions.isSafeBackupDir("_verzie/2026-12-12_1500") && !JobOptions.isSafeBackupDir("../x") && !JobOptions.isSafeBackupDir("a/../b")
          && !JobOptions.isSafeBackupDir("/abs") && JobOptions.isSafeLinkDest("../2026-12-11_1500") && !JobOptions.isSafeLinkDest("../a/b"),
          "kontrola názvov záloh")
+    flag(BackupSettings.join("server:", "2026-12-12_1500") == "server:2026-12-12_1500"
+         && BackupSettings.join("/zaloha/", "x") == "/zaloha/x" && BackupSettings.join("", "x") == "x",
+         "snímka v domovskom priečinku servera (nie v koreni)")
+    flag(BackupSettings.isSnapshotName("2026-12-12_1500") && BackupSettings.isSnapshotName("2026-12-12_1500-7")
+         && !BackupSettings.isSnapshotName("Documents") && !BackupSettings.isSnapshotName("2026-12-12_1500\n"),
+         "upratovanie maže len názvy snímok")
+    flag(PasswordPolicy.value("saved-passwords", in: "# správca\nSaved-Passwords = Off # nič\n") == "off"
+         && PasswordPolicy.value("saved-passwords", in: "iné = x\n") == nil, "zákaz uložených hesiel v policy.conf")
     exit(failed == 0 ? 0 : 1)
 }
 

@@ -113,9 +113,24 @@ struct BackupSettings: Codable, Equatable {
         return formatter.string(from: date)
     }
 
-    /// Cieľ snímky: priečinok zálohy + názov snímky (aj na serveri „server:/cesta“).
+    /// Cieľ snímky: priečinok zálohy + názov snímky (aj na serveri „server:/cesta“; „server:“ a prázdna cesta
+    /// znamenajú domovský priečinok, nie koreň disku).
     static func join(_ base: String, _ name: String) -> String {
-        base.hasSuffix("/") ? base + name : base + "/" + name
+        if base.isEmpty || base.hasSuffix(":") { return base + name }
+        return base.hasSuffix("/") ? base + name : base + "/" + name
+    }
+
+    /// Len názvy, aké appka sama vytvára (2026-12-12_1500, prípadne -NN) – nič iné sa pri upratovaní nezmaže,
+    /// ani keby niekto upravil uložený zoznam snímok.
+    /// Kontrola po znakoch (regulárny výraz s „$“ by vo Foundation pre Linux pustil aj nový riadok na konci).
+    static func isSnapshotName(_ name: String) -> Bool {
+        let c = Array(name.utf8)
+        guard [15, 17, 18].contains(c.count) else { return false }
+        func digits(_ range: Range<Int>) -> Bool { range.allSatisfy { (48...57).contains(c[$0]) } }
+        guard digits(0..<4), c[4] == 45, digits(5..<7), c[7] == 45, digits(8..<10), c[10] == 95, digits(11..<15) else {
+            return false
+        }
+        return c.count == 15 || (c[15] == 45 && digits(16..<c.count))
     }
 }
 
@@ -374,7 +389,7 @@ final class TransferScheduler {
 
     /// Staré snímky (len tie, ktoré appka sama vytvorila) – na disku aj na serveri.
     private func removeSnapshots(_ names: [String], in base: String) {
-        let safe = names.filter { JobOptions.isSafeBackupDir($0) && !$0.contains("/") }
+        let safe = names.filter { BackupSettings.isSnapshotName($0) }
         guard !safe.isEmpty else { return }
         if let remote = RemoteLocation(base) {
             let paths = safe.map { "'" + BackupSettings.join(remote.path, $0).replacingOccurrences(of: "'", with: "'\\''") + "'" }

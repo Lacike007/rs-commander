@@ -221,6 +221,14 @@ enum SSH {
         #if !canImport(AppKit)
         return nil
         #else
+        // rscc cez ssh alebo so zákazom uložených hesiel: heslo sa pýta rscc v termináli (okno jadra by cez ssh
+        // nebolo vidieť a Kľúčenka sa nemá použiť). Len spustiteľný súbor vlastníka.
+        if let own = ProcessInfo.processInfo.environment["RSCC_ASKPASS"], own.hasPrefix("/"),
+           FileManager.default.isExecutableFile(atPath: own),
+           let owner = (try? FileManager.default.attributesOfItem(atPath: own))?[.ownerAccountID] as? NSNumber,
+           owner.uint32Value == getuid() {
+            return own
+        }
         guard let binary = Bundle.main.executablePath else { return nil }
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("RsyncCommander", isDirectory: true)

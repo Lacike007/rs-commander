@@ -340,6 +340,9 @@ async def main() -> int:
             screen.query_one("#mask", rscc_tui.Input).value = "c"
             await pilot.pause()
             check(screen.query_one("#yes", rscc_tui.Button).disabled, "premenovanie: dve položky na rovnaký názov sa nepustí")
+            # Zmena len veľkosti písmen nesmie prepísať inú položku (disk, ktorý veľkosť rozlišuje: Foto.jpg vedľa foto.jpg).
+            check(screen.problem(["Foto.jpg"]) == "" and rscc_tui.RenameScreen(["foto.jpg"], {"Foto.jpg", "foto.jpg"})
+                  .problem(["Foto.jpg"]) != "", "premenovanie: zmena veľkosti písmen neprepíše inú položku")
             # Výmena a ↔ b sa maskou zadať nedá – výsledok dialógu podstrčíme priamo, overuje sa poradie krokov.
             screen.dismiss(["b.txt", "a.txt"])
             await wait_for(pilot, lambda: not lp.loading and (rn / "a.txt").read_text(encoding="utf-8") == "B", 15)
@@ -410,6 +413,12 @@ async def main() -> int:
                     break
                 await pilot.pause(0.1)
             check(process.poll() == 0 and process.stdout.read().strip() == "s3cret", "askpass vráti heslo z dialógu")
+            weird = ask("é")   # token s diakritikou nesmie zhodiť server na heslá
+            for _ in range(100):
+                if weird.poll() is not None:
+                    break
+                await pilot.pause(0.1)
+            check(weird.poll() == 1 and app.askpass.slots._value == 8, "askpass: token s diakritikou odmietnutý, server žije")
             bad = ask("0" * 64)
             for _ in range(100):
                 if bad.poll() is not None:

@@ -244,7 +244,8 @@ enum FavoritesTransfer {
             guard let host = host(of: item.path) else { continue }
             if let port = item.port, SSH.port(for: host) == nil { SSH.setPort(port, for: host) }
             if let key = item.key, SSH.keyFile(for: host) == nil { SSH.setKeyFile(key, for: host) }
-            if withPasswords, let password = item.password, !Keychain.exists(host), Keychain.set(password, for: host) {
+            if withPasswords, PasswordPolicy.savedPasswordsAllowed, let password = item.password, !Keychain.exists(host),
+               Keychain.set(password, for: host) {
                 outcome.passwords += 1
             }
         }

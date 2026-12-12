@@ -558,10 +558,11 @@ def extract_archive(paths: list[str], env: dict) -> tuple[list[str], str | None]
     if done.returncode != 0 or not lines or lines[0].startswith("chyba"):
         raise OSError((lines[0].partition(": ")[2] if lines else "") or done.stderr.strip() or f"exit {done.returncode}")
     # Jadro rozbaľuje do <temp>/rsc-archive-XXXXXX/<uuid>/…; zmaže sa celý jeho priečinok rsc-archive-*.
+    # Priečinok jadra leží priamo v dočasnom priečinku systému – priečinok s takým menom vnútri archívu sa neráta.
     cleanup = None
-    probe = Path(lines[0])
-    for folder in probe.parents:
-        if folder.name.startswith("rsc-archive-"):
+    temp = Path(tempfile.gettempdir()).resolve()
+    for folder in Path(lines[0]).resolve().parents:
+        if folder.name.startswith("rsc-archive-") and folder.parent == temp:
             cleanup = str(folder)
             break
     return lines, cleanup
@@ -656,6 +657,7 @@ class AskpassServer:
         self.sock.bind(("127.0.0.1", 0))
         self.sock.listen(4)
         self.port = self.sock.getsockname()[1]
+        self.slots = threading.BoundedSemaphore(8)   # najviac 8 spojení naraz (iný používateľ by ich mohol otvárať donekonečna)
         threading.Thread(target=self._serve, daemon=True).start()
 
     @property
@@ -668,11 +670,20 @@ class AskpassServer:
                 connection, _ = self.sock.accept()
             except OSError:
                 return
-            threading.Thread(target=self._handle, args=(connection,), daemon=True).start()
+            if not self.slots.acquire(blocking=False):
+                connection.close()
+                continue
+            threading.Thread(target=self._handle_slot, args=(connection,), daemon=True).start()
+
+    def _handle_slot(self, connection: socket.socket) -> None:
+        try:
+            self._handle(connection)
+        finally:
+            self.slots.release()
 
     def _handle(self, connection: socket.socket) -> None:
         with connection:
-            connection.settimeout(600)
+            connection.settimeout(5)   # kým sa token neoverí; potom sa čaká na odpoveď v dialógu
             try:
                 raw = b""
                 while not raw.endswith(b"\n") and len(raw) < 65536:
@@ -683,8 +694,14 @@ class AskpassServer:
                 request = json.loads(raw.decode("utf-8"))
             except (OSError, ValueError):
                 return
-            if not isinstance(request, dict) or not tokens.compare_digest(str(request.get("token", "")), self.token):
+            try:
+                token_ok = isinstance(request, dict) and tokens.compare_digest(
+                    str(request.get("token", "")).encode("utf-8"), self.token.encode("utf-8"))
+            except (TypeError, UnicodeError):
+                token_ok = False
+            if not token_ok:
                 return
+            connection.settimeout(600)
             answer: dict = {"answer": None, "save": False}
             done = threading.Event()
 
@@ -1047,9 +1064,11 @@ class RenameScreen(ModalScreen):
     """
     BINDINGS = [Binding("escape", "cancel", show=False)]
 
-    def __init__(self, names: list[str], taken: set[str]):
+    def __init__(self, names: list[str], existing: set[str]):
         super().__init__()
-        self.names, self.taken = names, taken
+        self.names = names
+        self.existing = set(existing)                       # skutočné mená v priečinku
+        self.taken = {n.casefold() for n in existing}
         self.results: list[str] | None = None
         self.presets = [(T(t), T(e), v) for t, e, v in RENAME_PRESETS] + [
             (p["title"], str(p.get("example", "")), p) for p in user_rename_presets()]
@@ -1106,10 +1125,15 @@ class RenameScreen(ModalScreen):
             return T("Niektorý nový názov je prázdny alebo obsahuje lomku.")
         if len({r.casefold() for r in results}) != len(results):
             return T("Dve položky by dostali rovnaký názov.")
-        clash = next((r for r, old in zip(results, self.names) if r.casefold() in self.taken and r.casefold() != old.casefold()
-                      and r.casefold() not in {n.casefold() for n in self.names}), None)
+        selected = set(self.names)
+        selected_cf = {n.casefold() for n in self.names}
+        # Iná položka s presne týmto menom (aj pri zmene len veľkosti písmen – na disku, ktorý ju rozlišuje, by
+        # sa „Foto.jpg“ prepísala), alebo s menom, ktoré sa líši len veľkosťou (disk, ktorý ju nerozlišuje).
+        clash = next((r for r, old in zip(results, self.names) if r != old and (
+            (r in self.existing and r not in selected)
+            or (r.casefold() in self.taken and r.casefold() != old.casefold() and r.casefold() not in selected_cf))), None)
         if clash:
-            return T("Položka s názvom %s už v priečinku je.") % clash
+            return T("Položka s názvom %s už v priečinku je.") % core.safe(clash)
         return ""
 
     def update_preview(self) -> None:
@@ -1335,7 +1359,7 @@ class Viewer(ModalScreen):
 
     def __init__(self, title: str, data: bytes, truncated: bool):
         super().__init__()
-        self.title_text, self.data, self.truncated = title, data, truncated
+        self.title_text, self.data, self.truncated = core.safe(title), data, truncated
 
     def compose(self) -> ComposeResult:
         note = ("  · " + T("Zobrazených je len prvých %s.") % human(self.LIMIT)) if self.truncated else ""
@@ -2405,7 +2429,7 @@ class Commander(App):
         if not names:
             self.notify(T("Nič nie je vybraté."), severity="warning", markup=False)
             return
-        taken = {e["name"].casefold() for e in pane.all_entries}
+        taken = {e["name"] for e in pane.all_entries}
 
         def done(results) -> None:
             if results:
@@ -2429,8 +2453,12 @@ class Commander(App):
         if is_remote(pane.path):
             host, inner = split_remote(pane.path)
             quote = lambda name: remote_arg(posixpath.join(inner, name) if inner else name)  # noqa: E731
-            body = " ".join(f"if [ -e {quote(b)} ] || [ -L {quote(b)} ]; then echo exists >&2; exit 17; fi; "
-                            f"mv -- {quote(a)} {quote(b)} || exit 1;" for a, b in steps)
+            # Po chybe sa vráti, čo sa už premenovalo (aj dočasné názvy pri výmene), v opačnom poradí.
+            undo = " ".join(f"if [ -e {quote(b)} ] || [ -L {quote(b)} ]; then [ -e {quote(a)} ] || [ -L {quote(a)} ] || "
+                            f"mv -- {quote(b)} {quote(a)}; fi;" for a, b in reversed(steps)) or ":;"
+            body = f"undo() {{ {undo} }}; " + " ".join(
+                f"if [ -e {quote(b)} ] || [ -L {quote(b)} ]; then echo exists >&2; undo; exit 17; fi; "
+                f"mv -- {quote(a)} {quote(b)} || {{ undo; exit 1; }};" for a, b in steps)
             code, output = run_ssh(host, "sh -c " + shlex.quote(body), self.ssh_env)
             if code != 0:
                 error = output or f"exit {code}"
@@ -2439,7 +2467,9 @@ class Commander(App):
             try:
                 for old, new in steps:
                     source, target = join(pane.path, old), join(pane.path, new)
-                    if os.path.lexists(target) and old.casefold() != new.casefold():
+                    # Nič sa neprepíše: cieľ smie existovať len ako tá istá položka (zmena veľkosti písmen na disku,
+                    # ktorý ju nerozlišuje) – nie ako iný súbor, napr. „Foto.jpg“ vedľa „foto.jpg“.
+                    if os.path.lexists(target) and not (os.path.lexists(source) and os.path.samefile(source, target)):
                         raise FileExistsError(17, os.strerror(17), new)
                     os.rename(source, target)
                     done.append((old, new))
@@ -2485,7 +2515,8 @@ class Commander(App):
             host, inner = split_remote(folder)
             command = [ssh_tool(), "-t", *ssh_options(host), "--", host,
                        ("cd -- " + remote_arg(inner) + " && " if inner else "") + 'exec "${SHELL:-/bin/sh}" -l']
-            cwd = None
+            # Windows: ssh z MSYS2 číta úvodzovky inak – ako pri ostatných príkazoch cez skript pre pribalený sh.
+            command, cwd = exact_command(command)
         else:
             shell = os.environ.get("COMSPEC", "cmd.exe") if core.ON_WINDOWS else os.environ.get("SHELL") or "/bin/sh"
             command, cwd = [shell], folder
@@ -2761,7 +2792,7 @@ class Commander(App):
 
     def _transfer_done(self, job: Job, result: dict) -> None:
         for folder in job.cleanup:
-            if Path(folder).name.startswith("rsc-archive-"):
+            if Path(folder).name.startswith("rsc-archive-") and Path(folder).parent == Path(tempfile.gettempdir()).resolve():
                 shutil.rmtree(folder, ignore_errors=True)
         cancelled = job.state == "cancelled"
         job.result = result

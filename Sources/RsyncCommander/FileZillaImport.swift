@@ -137,7 +137,7 @@ enum FileZillaImport {
             }
             if !site.name.isEmpty { names[location] = site.name }
 
-            if includePasswords, let password = site.password, !password.isEmpty {
+            if includePasswords, PasswordPolicy.savedPasswordsAllowed, let password = site.password, !password.isEmpty {
                 if Keychain.set(password, for: hostKey) { outcome.passwords += 1 }
             }
         }

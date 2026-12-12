@@ -262,6 +262,22 @@ or cancel each job, change its speed limit, or open a Terminal window with the p
 
 ## Security
 
+- **Terminal version (`rscc`, `rscc ui`):** file names, paths and messages from a server, an archive or the engine
+  are shown as plain text – control characters and characters that reverse the text direction (which could make
+  `invoice\u202Efdp.exe` look like `invoiceexe.pdf`) are written as `\xNN` / `\uNNNN`, never passed to the terminal,
+  and never interpreted as Rich/Textual markup. In the panes the ssh password is asked in a dialog: `rscc --askpass`
+  connects to the panes over 127.0.0.1 with a random one-time token that only the processes started by the panes
+  know; nothing goes to disk or to the terminal. Run as root, `rscc` does not read or write compiled Python files.
+- **Saved passwords on servers:** `rscc` uses the system wallet only at a computer with a desktop. Over ssh and on a
+  server without a desktop a password is never read from or saved to a wallet – it is asked each time and forgotten.
+  An administrator can forbid saved passwords for the whole computer (`saved-passwords = off` in
+  `/etc/rsync-commander/policy.conf`, on Windows `C:\ProgramData\Rsync Commander\policy.conf`); this applies to
+  `rscc`, the app window and its engine. Use ssh keys on servers.
+- **Scheduled backups:** the snapshot cleanup deletes only folders named like the ones the app creates
+  (`2026-12-12_1500`) and only those it has recorded itself; the versions folder (`_verzie`) and the snapshot link
+  accept only safe relative names, checked again by the engine. Duplicates are deleted only after each file is
+  checked again (same file, unchanged content, a copy remains). Renaming several items never overwrites another
+  file, also when only the letter case changes.
 - **Use rsync 3.1 or newer** (`brew install rsync`). The rsync built into macOS passes the
   path on the server to a shell, so a file name with special characters could be executed
   as a command on the server. With a newer rsync the app therefore sends names protected

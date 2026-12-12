@@ -91,6 +91,12 @@ enum TerminalCommand {
     /// neprepíše – vráti chybu.
     static func link() throws {
         guard let script else { throw TerminalCommandError(message: L("V balíku appky chýba rscc.py.")) }
+        // Appka z obrazu disku alebo z dočasného miesta macOS (App Translocation): odkaz by po odpojení ukazoval
+        // do prázdna a neskôr možno na iný disk s rovnakým menom.
+        let bundle = Bundle.main.bundlePath
+        if bundle.hasPrefix("/Volumes/") || bundle.contains("/AppTranslocation/") {
+            throw TerminalCommandError(message: L("Appka beží z obrazu disku alebo z dočasného miesta. Presuňte ju najprv do priečinka Aplikácie a potom príkaz pridajte znova."))
+        }
         let files = FileManager.default
         try files.createDirectory(at: binFolder, withIntermediateDirectories: true)
         var pairs = names.map { (binFolder.appendingPathComponent($0), script) }

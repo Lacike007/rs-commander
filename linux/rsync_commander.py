@@ -1491,7 +1491,12 @@ def engine_environment() -> QProcessEnvironment:
     env.insert("RSC_SSH_KEYS", json.dumps({h: Servers.key(h) for h in Servers._load("sshKeys") if Servers.key(h)}))
     # Heslá v peňaženke systému: pýta sa toto okno samo (aj keď má plocha nastavený vlastný ssh-askpass).
     # Bez secret-tool ostáva ssh-askpass systému; RSC_SYSTEM_ASKPASS=1 ho vynúti.
-    own = askpass_script() if Secrets.available() and not os.environ.get("RSC_SYSTEM_ASKPASS") else None
+    # So zákazom uložených hesiel vždy vlastný dialóg (bez ukladania): ssh-askpass plochy (ksshaskpass) by si heslo
+    # vedel zapamätať v KWallete sám a zákaz by obišiel.
+    blocked = not saved_passwords_allowed()
+    own = askpass_script() if blocked or (Secrets.available() and not os.environ.get("RSC_SYSTEM_ASKPASS")) else None
+    if blocked:
+        env.insert("RSCC_SAVED_PASSWORDS", "off")
     if own:
         env.insert("SSH_ASKPASS", own)
     elif not env.contains("SSH_ASKPASS"):
@@ -2914,6 +2919,26 @@ class WindowsCredentials:
             return False
 
 
+def saved_passwords_allowed() -> bool:
+    """Správca môže uložené heslá k serverom zakázať pre celý počítač: riadok „saved-passwords = off“
+    v /etc/rsync-commander/policy.conf (vo Windowse %ProgramData%\\Rsync Commander\\policy.conf); jeden používateľ
+    premennou RSCC_SAVED_PASSWORDS=off. Potom sa heslo nečíta ani neukladá (rovnako ako rscc a jadro)."""
+    off = ("off", "no", "false", "0", "never")
+    if os.environ.get("RSCC_SAVED_PASSWORDS", "").strip().lower() in off:
+        return False
+    path = (Path(os.environ.get("ProgramData") or r"C:\ProgramData") / "Rsync Commander" / "policy.conf") if ON_WINDOWS \
+        else Path("/etc/rsync-commander/policy.conf")
+    try:
+        lines = path.read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, ValueError):
+        return True
+    for line in lines:
+        name, sep, value = line.split("#", 1)[0].partition("=")
+        if sep and name.strip().lower() == "saved-passwords" and value.strip().lower() in off:
+            return False
+    return True
+
+
 class Secrets:
     """Heslá k serverom v peňaženke systému (KWallet, GNOME Keyring) cez secret-tool. Účet je `user@server`."""
     TOOL = "secret-tool"
@@ -2923,6 +2948,8 @@ class Secrets:
 
     @staticmethod
     def available() -> bool:
+        if not saved_passwords_allowed():
+            return False
         return ON_WINDOWS or shutil.which(Secrets.TOOL) is not None
 
     @staticmethod
@@ -7105,7 +7132,7 @@ class Scheduler(QObject):
 
     def remove_snapshots(self, base: str, names: list[str]) -> None:
         """Staré snímky – len tie, ktoré appka sama vytvorila (zoznam v nastaveniach), na disku aj na serveri."""
-        names = [n for n in names if BACKUP_NAME_RE.match(n) and n not in (".", "..")]
+        names = [n for n in names if isinstance(n, str) and SNAPSHOT_NAME_RE.fullmatch(n)]
         if not names:
             return
         if is_remote(base):
@@ -7189,7 +7216,9 @@ class Scheduler(QObject):
 
 
 SCHEDULER: Scheduler | None = None
-BACKUP_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+BACKUP_NAME_RE = re.compile(r"[A-Za-z0-9._-]+")
+# Len názvy, aké appka sama vytvára – nič iné sa pri upratovaní snímok nezmaže, ani keby niekto upravil nastavenia.
+SNAPSHOT_NAME_RE = re.compile(r"\d{4}-\d{2}-\d{2}_\d{4}(-\d{1,2})?")
 
 
 def backup_run(item: dict, now: datetime.datetime | None = None) -> tuple[dict, list[str], str | None]:
@@ -7204,11 +7233,12 @@ def backup_run(item: dict, now: datetime.datetime | None = None) -> tuple[dict, 
     if backup.get("style") == "snapshots":
         name = stamp if stamp not in (backup.get("snapshots") or []) else f"{stamp}-{int(time.time()) % 100}"
         base = job["destination"]
-        job["destination"] = base + ("" if base.endswith(("/", "\\")) else "/") + name
+        # „server:“ = domovský priečinok na serveri – snímka ide doň, nie do koreňa disku.
+        job["destination"] = base + ("" if base.endswith(("/", "\\", ":")) else "/") + name
         if job["mode"] == "mirror":
             job["mode"] = "copy"   # nový priečinok je vždy presná kópia zdroja
         last = backup.get("lastGood")
-        extra = ["--link-dest", f"../{last}"] if isinstance(last, str) and BACKUP_NAME_RE.match(last) else []
+        extra = ["--link-dest", f"../{last}"] if isinstance(last, str) and BACKUP_NAME_RE.fullmatch(last) else []
         return job, extra, name
     return job, [], None
 

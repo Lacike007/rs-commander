@@ -34,8 +34,11 @@ ON_WINDOWS = sys.platform == "win32"
 ON_MAC = sys.platform == "darwin"
 HERE = Path(__file__).resolve().parent
 # Skompilovaný Python (__pycache__) do cache používateľa, nikdy vedľa rscc: v appke na macOS by porušil jej podpis,
-# v /usr/lib sa tam aj tak zapisovať nedá.
-if not os.environ.get("PYTHONPYCACHEPREFIX") and not getattr(sys, "frozen", False):
+# v /usr/lib sa tam aj tak zapisovať nedá. Pod rootom (sudo -E s HOME používateľa) sa cache nečíta ani nepíše:
+# podvrhnutý .pyc v cudzom priečinku by inak bežal ako root.
+if hasattr(os, "geteuid") and os.geteuid() == 0:
+    sys.dont_write_bytecode = True
+elif not os.environ.get("PYTHONPYCACHEPREFIX") and not getattr(sys, "frozen", False):
     sys.pycache_prefix = str(
         (Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "Rsync Commander" / "pycache")
         if ON_WINDOWS else Path.home() / "Library" / "Caches" / "RsyncCommander" / "pycache" if ON_MAC
@@ -139,6 +142,8 @@ EN = {
     "Dvojpanelové rozhranie potrebuje terminál. Príkazy bez rozhrania: rscc --help":
         "The two-pane interface needs a terminal. Commands without the interface: rscc --help",
     "Chyba: %s": "Error: %s",
+    "Heslo sa nepodarilo uložiť (peňaženka je zamknutá alebo nedostupná) – nabudúce sa opýta znova.":
+        "The password could not be saved (the wallet is locked or unavailable) – it will be asked again next time.",
     "Použitie: rscc ui [ĽAVÝ [PRAVÝ]]": "Usage: rscc ui [LEFT [RIGHT]]",
     "Dva panely: rscc ui · aby sa spúšťali samotným rscc: rscc ui --default":
         "Two panes: rscc ui · to open them with plain rscc: rscc ui --default",
@@ -205,7 +210,28 @@ def data_dir() -> Path:
 
 
 def runtime_dir() -> Path:
-    return Path(tempfile.gettempdir() if ON_WINDOWS else os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir())
+    """Priečinok len pre tohto používateľa: XDG_RUNTIME_DIR, inak vlastný priečinok s právami 0700 (nie spoločné /tmp,
+    kde by iný používateľ mohol vopred vytvoriť súbor s rovnakým menom alebo odkaz)."""
+    if not ON_WINDOWS and os.environ.get("XDG_RUNTIME_DIR"):
+        return Path(os.environ["XDG_RUNTIME_DIR"])
+    folder = data_dir() / "run"
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        if not ON_WINDOWS:
+            folder.chmod(0o700)
+    except OSError:
+        pass
+    return folder
+
+
+def touch_private(path: Path) -> None:
+    """Prázdna značka bez nasledovania odkazu (O_NOFOLLOW), len pre vlastníka."""
+    flags = os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        os.close(os.open(path, flags, 0o600))   # odkaz na mieste značky = chyba (O_NOFOLLOW), nič sa nevytvorí inde
+        os.utime(path)
+    except OSError:
+        pass
 
 
 def user_tag() -> str:
@@ -418,13 +444,55 @@ class Servers:
 
 # MARK: - Heslá -----------------------------------------------------------------------------------
 
+def policy_file() -> Path:
+    """Nastavenie správcu pre celý počítač (patrí rootovi / správcovi, bežný používateľ ho nezmení)."""
+    if ON_WINDOWS:
+        return Path(os.environ.get("ProgramData") or r"C:\ProgramData") / "Rsync Commander" / "policy.conf"
+    return Path("/etc/rsync-commander/policy.conf")
+
+
+def policy_value(key: str) -> str | None:
+    """Riadok „kľúč = hodnota“ z policy.conf (# komentár)."""
+    try:
+        lines = policy_file().read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, ValueError):
+        return None
+    for line in lines:
+        name, sep, value = line.split("#", 1)[0].partition("=")
+        if sep and name.strip().lower() == key:
+            return value.strip().lower()
+    return None
+
+
+OFF_VALUES = ("off", "no", "false", "0", "never")
+
+
 class Secrets:
     """Heslá k serverom: Linux peňaženka systému cez secret-tool, Windows Správca poverení – tie isté položky ako
-    v okne appky. Na macOS heslá z Kľúčenky vydáva jadro appky samo."""
+    v okne appky. Na macOS heslá z Kľúčenky vydáva jadro appky samo.
+
+    Peňaženka sa použije len pri počítači s plochou. Cez ssh, na serveri bez plochy, so zákazom správcu
+    (policy.conf: saved-passwords = off) alebo s RSCC_SAVED_PASSWORDS=off sa heslo uložené nečíta ani neukladá –
+    opýta sa zakaždým a hneď sa zabudne."""
     SERVICE = "Rsync Commander"
 
     @staticmethod
+    def blocked() -> str | None:
+        """Prečo sa peňaženka nepoužije (None = môže sa)."""
+        if (policy_value("saved-passwords") or "") in OFF_VALUES:
+            return "policy"
+        if os.environ.get("RSCC_SAVED_PASSWORDS", "").strip().lower() in OFF_VALUES:
+            return "env"
+        if os.environ.get("SSH_CONNECTION") or os.environ.get("SSH_CLIENT") or os.environ.get("SSH_TTY"):
+            return "ssh"
+        if not ON_WINDOWS and not ON_MAC and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+            return "desktop"
+        return None
+
+    @staticmethod
     def available() -> bool:
+        if Secrets.blocked():
+            return False
         return ON_WINDOWS or (not ON_MAC and shutil.which("secret-tool") is not None)
 
     @staticmethod
@@ -542,10 +610,7 @@ def askpass_main(prompt: str) -> int:
         except OSError:
             recent = False
         if stored is not None and not recent:
-            try:
-                marker.touch(mode=0o600)
-            except OSError:
-                pass
+            touch_private(marker)
             print(stored)
             return 0
         rejected = stored is not None
@@ -571,8 +636,9 @@ def askpass_main(prompt: str) -> int:
         if account and password and Secrets.available():
             writer.write(T("Uložiť heslo do peňaženky systému? [a/N] "))
             writer.flush()
-            if yes(reader.readline()):
-                Secrets.set(account, password)
+            if yes(reader.readline()) and not Secrets.set(account, password):
+                writer.write(T("Heslo sa nepodarilo uložiť (peňaženka je zamknutá alebo nedostupná) – nabudúce sa opýta znova.") + "\n")
+                writer.flush()
         print(password)
         return 0 if password else 1
     finally:
@@ -594,10 +660,7 @@ def askpass_via_interface(prompt: str, host: str, account: str | None) -> int:
         except OSError:
             recent = False
         if stored is not None and not recent:
-            try:
-                marker.touch(mode=0o600)
-            except OSError:
-                pass
+            touch_private(marker)
             print(stored)
             return 0
         rejected = stored is not None
@@ -711,6 +774,14 @@ def engine_or_exit() -> str:
 def engine_env() -> dict:
     env = dict(os.environ)
     env.update(Servers.environment())
+    # Rozhodnutie o peňaženke padne tu (nižšie sa pre askpass doplní DISPLAY, ktorý by ho zmiatol) a dostanú ho aj
+    # jadro a rscc --askpass. Na macOS sa pri zákaze heslo pýta cez rscc (v termináli), nie cez okno jadra s Kľúčenkou.
+    if Secrets.blocked():
+        env["RSCC_SAVED_PASSWORDS"] = "off"
+        if ON_MAC:
+            own = askpass_script()
+            if own:
+                env["RSCC_ASKPASS"] = own
     if ON_WINDOWS:
         env.setdefault("HOME", str(Path.home()))
         env["MSYS"] = "noglob"
@@ -782,7 +853,9 @@ def enable_windows_ansi() -> None:
         pass
 
 
-_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+# Riadiace znaky a znaky, ktoré menia smer textu (U+202A–202E, U+2066–2069, U+200E/F): „faktúra\u202Efdp.exe“
+# by sa inak ukázala ako „faktúraexe.pdf“.
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 
 
 def is_terminal(stream) -> bool:
@@ -807,7 +880,8 @@ def is_terminal(stream) -> bool:
 def safe(text) -> str:
     """Názvy a texty zo servera alebo z jadra do terminálu: riadiace znaky (ESC a ďalšie) ako viditeľné \\xNN,
     aby podvrhnutý názov súboru nemohol ovládať terminál (meniť farby, nadpis okna, prepisovať výstup)."""
-    return _CONTROL.sub(lambda m: f"\\x{ord(m.group()):02x}", str(text))
+    return _CONTROL.sub(lambda m: f"\\x{ord(m.group()):02x}" if ord(m.group()) < 0x100 else f"\\u{ord(m.group()):04x}",
+                        str(text))
 
 
 def fail(message: str) -> None:

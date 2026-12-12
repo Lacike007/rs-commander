@@ -120,13 +120,14 @@ enum Askpass {
             alert.messageText = L("Server \(host ?? "") sa pýta")
         }
         alert.informativeText = askedRecently ? L("Uložené heslo server neprijal.") + "\n" + prompt : prompt
-        let field = NSSecureTextField(frame: NSRect(x: 0, y: account != nil ? 28 : 0, width: 300, height: 24))
+        // Uloženie do Kľúčenky sa ponúka len pri bežnom hesle k serveru a keď ho správca nezakázal.
+        let offerSave = account != nil && PasswordPolicy.savedPasswordsAllowed
+        let field = NSSecureTextField(frame: NSRect(x: 0, y: offerSave ? 28 : 0, width: 300, height: 24))
         let save = NSButton(checkboxWithTitle: L("Uložiť do Kľúčenky"), target: nil, action: nil)
         save.frame = NSRect(x: 0, y: 0, width: 300, height: 20)
-        let box = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: account != nil ? 54 : 24))
+        let box = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: offerSave ? 54 : 24))
         box.addSubview(field)
-        if let account {
-            // Uloženie ponúkame len pri bežnom hesle k serveru.
+        if let account, offerSave {
             save.state = Keychain.exists(account) ? .on : .off
             box.addSubview(save)
         }
@@ -137,7 +138,7 @@ enum Askpass {
         guard alert.runKeyed() == .alertFirstButtonReturn else { exit(1) }
 
         let password = field.stringValue
-        if let account, save.state == .on {
+        if let account, save.state == .on, PasswordPolicy.savedPasswordsAllowed {
             Keychain.set(password, for: account)
         }
         print(password)
