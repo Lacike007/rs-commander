@@ -5,6 +5,8 @@
 # Vedľa okna je konzolový rscc.exe (Rsync Commander v termináli, linux/rscc.py); zdieľa s oknom _internal.
 from pathlib import Path
 
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+
 ROOT = Path(SPECPATH).parent.parent
 
 a = Analysis(
@@ -24,11 +26,14 @@ a = Analysis(
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="Rsync Commander", console=False,
           icon=str(Path(SPECPATH) / "build" / "rsync-commander.ico"))
-# rscc potrebuje len štandardnú knižnicu Pythonu a l10n.json (ten už je v datas okna).
+# rscc: príkazy bez rozhrania potrebujú len štandardnú knižnicu, dvojpanelové rozhranie (rscc_tui) Textual
+# z packaging/tui/requirements.txt. Textual, Rich a Pygments načítavajú časti až za behu – preto všetky podmoduly.
 b = Analysis(
     [str(ROOT / "linux" / "rscc.py")],
-    pathex=[],
-    datas=[(str(ROOT / "linux" / "l10n.json"), ".")],
+    pathex=[str(ROOT / "linux")],
+    datas=[(str(ROOT / "linux" / "l10n.json"), ".")] + collect_data_files("textual"),
+    hiddenimports=["rscc_tui"] + collect_submodules("textual") + collect_submodules("rich")
+    + collect_submodules("pygments"),
     excludes=["tkinter", "pytest", "PyInstaller", "PIL", "pillow_heif", "PySide6", "shiboken6", "cryptography", "pypdf"],
     noarchive=False,
 )

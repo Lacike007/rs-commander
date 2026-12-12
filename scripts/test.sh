@@ -228,6 +228,16 @@ elif RSYNCCOMMANDER_ENGINE="$BIN" python3 "$ROOT/linux/rscc_selftest.py" > "$WOR
 else
     fail "príkaz rscc (linux/rscc_selftest.py)"; grep -v "^ok" "$WORK/rscc.txt" | sed 's/^/        /'
 fi
+# Dvojpanelové rozhranie rscc (Textual z build/tui-vendor; stiahne sa raz, potrebuje sieť k PyPI).
+if ! command -v python3 > /dev/null; then
+    print -- "skip  rozhranie rscc: chýba python3"
+elif ! "$ROOT/scripts/tui-vendor.sh" > "$WORK/tui-vendor.txt" 2>&1; then
+    print -- "skip  rozhranie rscc: Textual sa nedal stiahnuť (scripts/tui-vendor.sh)"
+elif RSYNCCOMMANDER_ENGINE="$BIN" python3 "$ROOT/linux/rscc_tui_selftest.py" > "$WORK/rscc-tui.txt" 2>&1; then
+    pass "rozhranie rscc (linux/rscc_tui_selftest.py)"
+else
+    fail "rozhranie rscc (linux/rscc_tui_selftest.py)"; grep -v "^ok" "$WORK/rscc-tui.txt" | tail -30 | sed 's/^/        /'
+fi
 
 # Okno pre Linux (Qt), ak je PySide6: preklikne ho bez obrazovky.
 if (( ! MAC )) && python3 -c "import PySide6.QtWidgets" 2> /dev/null; then

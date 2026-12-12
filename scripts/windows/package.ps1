@@ -38,6 +38,12 @@ if (-not $run.WaitForExit(60000)) { $run.Kill(); throw "Zabalená appka sa do mi
 Remove-Item Env:QT_QPA_PLATFORM
 if (-not (Test-Path $shot)) { throw "Zabalená appka nevykreslila okno (kód $($run.ExitCode))." }
 Write-Output "ok    zabalená appka sa spustila a vykreslila okno"
+# rscc.exe: príkazy aj pribalený Textual pre dvojpanelové rozhranie.
+& (Join-Path $app "rscc.exe") --version
+if ($LASTEXITCODE -ne 0) { throw "rscc.exe sa nespustil." }
+& (Join-Path $app "rscc.exe") --tui-selfcheck
+if ($LASTEXITCODE -ne 0) { throw "rscc.exe nenašiel Textual (dvojpanelové rozhranie)." }
+Write-Output "ok    rscc.exe beží a má Textual"
 
 $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw "Inno Setup 6 nie je nainštalovaný (choco install innosetup)." }

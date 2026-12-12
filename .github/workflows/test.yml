@@ -119,6 +119,8 @@ jobs:
           # Pevné verzie s hashmi (aj tranzitívne): z tohto behu vzniká podpísaný inštalátor pre aktualizácie.
           # Zmena verzií: packaging/windows/requirements.in + python3 scripts/windows/pin-requirements.py
           python -m pip install --quiet --require-hashes -r packaging/windows/requirements.txt
+          # Textual pre dvojpanelové rozhranie rscc.exe (pevné verzie: packaging/tui/requirements.in)
+          python -m pip install --quiet --require-hashes -r packaging/tui/requirements.txt
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $env:PYTHONUTF8 = "1"
           $env:QT_QPA_PLATFORM = "offscreen"

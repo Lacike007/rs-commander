@@ -28,6 +28,9 @@ done
 VENV_REQUIREMENTS="$ROOT/packaging/linux/requirements.txt"
 [ -f "$VENV_REQUIREMENTS" ] || { echo "Chýba $VENV_REQUIREMENTS" >&2; exit 1; }
 
+# Textual pre dvojpanelové rozhranie rscc (čistý Python, pevné verzie) – stiahne sa raz do build/tui-vendor.
+"$ROOT/scripts/tui-vendor.sh"
+VENDOR="$ROOT/build/tui-vendor"
 MANPAGE="$ROOT/docs/rscc.1"
 [ -f "$MANPAGE" ] || { echo "Chýba $MANPAGE (man stránka príkazu rscc)" >&2; exit 1; }
 
@@ -36,7 +39,10 @@ payload_cli() {
     mkdir -p "$1"
     install -m 755 "$ENGINE" "$1/rsynccommander"
     install -m 644 "$ROOT/linux/rscc.py" "$1/rscc.py"
+    install -m 644 "$ROOT/linux/rscc_tui.py" "$1/rscc_tui.py"
     install -m 644 "$ROOT/linux/l10n.json" "$1/l10n.json"
+    mkdir -p "$1/vendor"
+    (cd "$VENDOR" && tar -cf - --exclude .stamp --exclude __pycache__ .) | (cd "$1/vendor" && tar -xf -)
 }
 # Okno (balík rsync-commander): okno a obrázky ikon obľúbených.
 payload_gui() {
@@ -133,7 +139,10 @@ install_cli() {
     mkdir -p "$LIB/licenses" "$(dirname "$RSCC")" "$(dirname "$MAN")"
     install -m 755 "$HERE/lib/rsynccommander" "$LIB/rsynccommander"
     install -m 644 "$HERE/lib/rscc.py" "$LIB/rscc.py"
+    install -m 644 "$HERE/lib/rscc_tui.py" "$LIB/rscc_tui.py"
     install -m 644 "$HERE/lib/l10n.json" "$LIB/l10n.json"
+    rm -rf "$LIB/vendor"
+    cp -R "$HERE/lib/vendor" "$LIB/vendor"
     install -m 644 "$HERE/LICENSE" "$LIB/LICENSE"
     install -m 644 "$HERE"/licenses/* "$LIB/licenses/"
     for launcher in "$RSCC" "$RSCC_LONG"; do
@@ -245,13 +254,17 @@ Odinštalovanie:                       ./install.sh --uninstall
 
 Treba: python3, PySide6 (Qt pre Python; pre --cli netreba), rsync, ssh, glibc 2.38 alebo novší (Ubuntu 24.04+, Debian 13+, Fedora 39+).
 Odporúčané: bsdtar (archívy), 7z, secret-tool (heslá v peňaženke), gio/gvfs (disky SMB, NFS).
-Licencie: LICENSE (MIT); jadro obsahuje knižnicu Swiftu a ICU – texty v priečinku licenses.
+Licencie: LICENSE (MIT); jadro obsahuje knižnicu Swiftu a ICU – texty v priečinku licenses;
+Textual a jeho závislosti (lib/vendor, rozhranie rscc) – MIT, Pygments BSD-2-Clause, typing_extensions PSF-2.0,
+texty v lib/vendor/*.dist-info.
 
 Install (no sudo, into ~/.local):     ./install.sh
 Terminal only (rscc, no Qt, server):  ./install.sh --cli
 If your distribution lacks PySide6:   ./install.sh --venv
 Uninstall:                            ./install.sh --uninstall
-Licenses: LICENSE (MIT); the engine contains the Swift runtime/Foundation and ICU – see the licenses folder.
+Licenses: LICENSE (MIT); the engine contains the Swift runtime/Foundation and ICU – see the licenses folder;
+Textual and its dependencies (lib/vendor, the rscc interface) – MIT, Pygments BSD-2-Clause, typing_extensions
+PSF-2.0, texts in lib/vendor/*.dist-info.
 TEXT
 chmod -R u=rwX,go=rX "$TREE"
 tar -C "$WORK" -czf "$DIST/$NAME.tar.gz" --owner=0 --group=0 "$NAME"
@@ -297,6 +310,11 @@ Third-party code in /usr/lib/rsync-commander/rsynccommander (statically linked w
   ICU (inside Foundation) – Unicode License v3
     /usr/share/doc/rsync-commander-cli/ICU-Unicode-3.0.txt
     https://github.com/unicode-org/icu
+
+Textual and its dependencies for the two-pane terminal interface of rscc (/usr/lib/rsync-commander/vendor/, pure Python):
+  textual, rich, markdown-it-py, mdurl, mdit-py-plugins, linkify-it-py, uc-micro-py, platformdirs – MIT;
+  Pygments – BSD-2-Clause; typing_extensions – PSF-2.0. Versions and licence texts: /usr/lib/rsync-commander/vendor/*.dist-info
+  (pinned in packaging/tui/requirements.txt of the source repository).
 COPYRIGHT
     } > "$CLI/usr/share/doc/rsync-commander-cli/copyright"
     # Balík sa vo verziách 2.5 a 2.6 volal inak a mal vlastný zdroj repozitára na adrese, ktorá už neexistuje.

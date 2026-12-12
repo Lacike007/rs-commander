@@ -33,6 +33,13 @@ VERSION = "3.0.1"
 ON_WINDOWS = sys.platform == "win32"
 ON_MAC = sys.platform == "darwin"
 HERE = Path(__file__).resolve().parent
+# Skompilovaný Python (__pycache__) do cache používateľa, nikdy vedľa rscc: v appke na macOS by porušil jej podpis,
+# v /usr/lib sa tam aj tak zapisovať nedá.
+if not os.environ.get("PYTHONPYCACHEPREFIX") and not getattr(sys, "frozen", False):
+    sys.pycache_prefix = str(
+        (Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "Rsync Commander" / "pycache")
+        if ON_WINDOWS else Path.home() / "Library" / "Caches" / "RsyncCommander" / "pycache" if ON_MAC
+        else Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "rsync-commander" / "pycache")
 
 EXIT_OK, EXIT_FAILED, EXIT_DIFFERENCES, EXIT_USAGE, EXIT_CONNECTION, EXIT_INTERRUPTED = 0, 1, 2, 3, 4, 130
 # Kódy rsyncu, ktoré znamenajú problém so spojením alebo prihlásením: 255 ssh, 12 prerušený prenos dát,
@@ -129,6 +136,11 @@ EN = {
     "Zhoduje sa %d z %d.": "%d of %d match.",
     "Nedá sa prečítať %s: %s": "Cannot read %s: %s",
     "Terminálové rozhranie (dva panely) potrebuje knižnicu Textual.": "The terminal interface (two panes) needs the Textual library.",
+    "Dvojpanelové rozhranie potrebuje terminál. Príkazy bez rozhrania: rscc --help":
+        "The two-pane interface needs a terminal. Commands without the interface: rscc --help",
+    "Chyba: %s": "Error: %s",
+    "Textual je súčasťou balíkov Rsync Commandera; pri vlastnej inštalácii: python3 -m pip install textual":
+        "Textual comes with the Rsync Commander packages; for your own setup: python3 -m pip install textual",
     "Heslo pre %s: ": "Password for %s: ",
     "Uložené heslo server neprijal.": "The saved password was not accepted by the server.",
     "Uložiť heslo do peňaženky systému? [a/N] ": "Save the password in the system wallet? [y/N] ",
@@ -505,6 +517,8 @@ def askpass_main(prompt: str) -> int:
     """ssh volá rscc ako SSH_ASKPASS: uložené heslo z peňaženky, inak otázka priamo v termináli."""
     host = os.environ.get("RSC_HOST", "")
     account = askpass_account(host, prompt)
+    if os.environ.get("RSCC_TUI_ASKPASS"):
+        return askpass_via_interface(prompt, host, account)
     marker = runtime_dir() / f"rscc-askpass-{user_tag()}-{os.getppid()}-{hashlib.sha256((account or '').encode()).hexdigest()[:16]}"
     rejected = False
     if account and Secrets.available():
@@ -551,6 +565,52 @@ def askpass_main(prompt: str) -> int:
         reader.close()
         if writer is not reader:
             writer.close()
+
+
+def askpass_via_interface(prompt: str, host: str, account: str | None) -> int:
+    """Beží dvojpanelové rozhranie: terminál patrí jemu, preto sa heslo pýta v jeho dialógu (spojenie na 127.0.0.1
+    s tokenom, ktorý pozná len proces spustený z rozhrania). Uložené heslo z peňaženky sa vydá ako inokedy."""
+    port, _, token = os.environ.get("RSCC_TUI_ASKPASS", "").partition(":")
+    marker = runtime_dir() / f"rscc-askpass-{user_tag()}-{os.getppid()}-{hashlib.sha256((account or '').encode()).hexdigest()[:16]}"
+    rejected = False
+    if account and Secrets.available() and "(yes/no" not in prompt:
+        stored = Secrets.get(account)
+        try:
+            recent = time.time() - marker.stat().st_mtime < 120
+        except OSError:
+            recent = False
+        if stored is not None and not recent:
+            try:
+                marker.touch(mode=0o600)
+            except OSError:
+                pass
+            print(stored)
+            return 0
+        rejected = stored is not None
+    request = {"token": token, "prompt": prompt, "host": host, "rejected": rejected,
+               "kind": "hostkey" if "(yes/no" in prompt else "password",
+               "can_save": bool(account and Secrets.available())}
+    try:
+        import socket
+        with socket.create_connection(("127.0.0.1", int(port)), timeout=10) as connection:
+            connection.settimeout(660)
+            connection.sendall((json.dumps(request) + "\n").encode("utf-8"))
+            raw = b""
+            while not raw.endswith(b"\n"):
+                chunk = connection.recv(4096)
+                if not chunk:
+                    break
+                raw += chunk
+        reply = json.loads(raw.decode("utf-8")) if raw else {}
+    except (OSError, ValueError):
+        return 1
+    answer = reply.get("answer") if isinstance(reply, dict) else None
+    if not isinstance(answer, str) or not answer:
+        return 1
+    if reply.get("save") and account and request["kind"] == "password":
+        Secrets.set(account, answer)
+    print(answer)
+    return 0
 
 
 def _read_hidden(reader, writer) -> str:
@@ -1283,15 +1343,42 @@ COMMANDS = {"copy": None, "move": None, "mirror": None, "verify": None,
             "ls": cmd_ls, "compare": cmd_compare, "sum": cmd_sum, "fav": cmd_fav}
 
 
-def start_interface(paths: list[str]) -> int:
+def use_vendored_textual() -> None:
+    """Textual je pribalený vedľa rscc.py (vendor/, scripts/tui-vendor.sh); pri behu z repozitára build/tui-vendor."""
+    for folder in (HERE / "vendor", HERE.parent / "build" / "tui-vendor"):
+        if (folder / "textual").is_dir():
+            sys.path.insert(0, str(folder))
+            return
+
+
+def tui_selfcheck() -> int:
+    """Skúška balíka (scripts/windows/package.ps1): rozhranie a Textual sa dajú načítať."""
+    use_vendored_textual()
     try:
-        import rscc_tui  # noqa: F401 – terminálové rozhranie (Textual), druhá etapa
-    except ImportError:
+        import rscc_tui  # noqa: F401
+        import textual
+    except ImportError as problem:
+        fail(str(problem))
+        return EXIT_FAILED
+    print(f"textual {textual.__version__}")
+    return EXIT_OK
+
+
+def start_interface(paths: list[str]) -> int:
+    use_vendored_textual()
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        fail(T("Dvojpanelové rozhranie potrebuje terminál. Príkazy bez rozhrania: rscc --help"))
+        return EXIT_USAGE
+    try:
+        import rscc_tui  # terminálové rozhranie (Textual)
+    except ImportError as problem:
         print(T("Terminálové rozhranie (dva panely) potrebuje knižnicu Textual."))
+        print(T("Chyba: %s") % safe(problem))
+        print(T("Textual je súčasťou balíkov Rsync Commandera; pri vlastnej inštalácii: python3 -m pip install textual"))
         print()
         print(help_text())
-        return EXIT_USAGE if paths else EXIT_OK
-    return rscc_tui.run(paths)
+        return EXIT_USAGE if paths else EXIT_FAILED
+    return rscc_tui.run(paths, sys.modules[__name__])
 
 
 def main(argv: list[str]) -> int:
@@ -1302,6 +1389,8 @@ def main(argv: list[str]) -> int:
         return askpass_main(argv[1] if len(argv) > 1 else "")
     LANG_CODE = choose_language()
     load_translations()
+    if argv[:1] == ["--tui-selfcheck"]:
+        return tui_selfcheck()
     if argv[:1] in (["--version"], ["-V"]):
         print(f"rscc {VERSION}")
         return EXIT_OK

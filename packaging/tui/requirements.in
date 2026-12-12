@@ -1,0 +1,16 @@
+# Textual for the two-pane terminal interface of rscc (linux/rscc_tui.py), vendored into the packages
+# (scripts/tui-vendor.sh → <package>/vendor). Exact versions incl. transitive dependencies, all pure Python.
+# Python 3.9 must keep working (the Python of Apple's Command Line Tools is 3.9), hence the older
+# platformdirs / markdown-it-py / mdit-py-plugins / linkify-it-py lines.
+# Licences: MIT except Pygments (BSD-2-Clause) and typing_extensions (PSF-2.0); texts ship with the vendored copy.
+# After a change run: python3 scripts/windows/pin-requirements.py packaging/tui/requirements.in
+textual==8.2.8
+rich==15.0.0
+pygments==2.21.0
+typing_extensions==4.16.0
+platformdirs==4.4.0
+markdown-it-py==3.0.0
+mdurl==0.1.2
+mdit-py-plugins==0.4.2
+linkify-it-py==2.0.3
+uc-micro-py==1.0.3

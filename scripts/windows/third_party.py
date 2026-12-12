@@ -20,6 +20,17 @@ PYTHON_PACKAGES = [
     ("cffi", "cffi", "MIT-0", "https://github.com/python-cffi/cffi"),
     ("pycparser", "pycparser", "BSD-3-Clause", "https://github.com/eliben/pycparser"),
     ("pypdf", "pypdf (spájanie PDF)", "BSD-3-Clause", "https://github.com/py-pdf/pypdf"),
+    # Dvojpanelové rozhranie rscc v termináli (rscc.exe)
+    ("textual", "Textual (rozhranie rscc v termináli)", "MIT", "https://github.com/Textualize/textual"),
+    ("rich", "Rich", "MIT", "https://github.com/Textualize/rich"),
+    ("Pygments", "Pygments", "BSD-2-Clause", "https://github.com/pygments/pygments"),
+    ("typing_extensions", "typing_extensions", "PSF-2.0", "https://github.com/python/typing_extensions"),
+    ("platformdirs", "platformdirs", "MIT", "https://github.com/tox-dev/platformdirs"),
+    ("markdown-it-py", "markdown-it-py", "MIT", "https://github.com/executablebooks/markdown-it-py"),
+    ("mdurl", "mdurl", "MIT", "https://github.com/executablebooks/mdurl"),
+    ("mdit-py-plugins", "mdit-py-plugins", "MIT", "https://github.com/executablebooks/mdit-py-plugins"),
+    ("linkify-it-py", "linkify-it-py", "MIT", "https://github.com/tsutsu3/linkify-it-py"),
+    ("uc-micro-py", "uc-micro-py", "MIT", "https://github.com/tsutsu3/uc.micro-py"),
 ]
 
 
