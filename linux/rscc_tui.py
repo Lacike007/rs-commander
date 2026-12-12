@@ -11,6 +11,7 @@ procesu s náhodným tokenom z prostredia; heslo nejde na disk ani priamo do ter
 """
 from __future__ import annotations
 
+import fnmatch
 import json
 import os
 import posixpath
@@ -129,6 +130,53 @@ EN = {
     "Pomocník": "Help",
     "Zavrieť": "Close",
     "Hotovo": "Done",
+    "prípona": "extension",
+    "filter: %s": "filter: %s",
+    "Podľa mena": "By name",
+    "Podľa prípony": "By extension",
+    "Podľa dátumu zmeny": "By date modified",
+    "Podľa veľkosti": "By size",
+    "Triediť (opakovaním obrátiť poradie)": "Sort (choose again to reverse)",
+    "Triediť…": "Sort…",
+    "Filter": "Filter",
+    "Filter…": "Filter…",
+    "Zobraziť len súbory podľa masky (napr. *.jpg *.png; prázdne = všetko):":
+        "Show only files matching a mask (e.g. *.jpg *.png; empty = everything):",
+    "Len vyskúšať nanečisto (nič sa neprenesie)": "Dry run only (nothing is transferred)",
+    "Neoverovať obsah kontrolnými súčtami (rýchlejšie)": "Do not verify with checksums (faster)",
+    "Prepísať len staršie súbory v cieli": "Overwrite only older files in the destination",
+    "Preskočiť súbory, ktoré v cieli už sú": "Skip files that already exist in the destination",
+    "Kompresia pri prenose (pomalé siete)": "Compress during transfer (slow networks)",
+    "Obmedziť rýchlosť (MB/s):": "Limit speed (MB/s):",
+    "bez obmedzenia": "no limit",
+    "Vynechať (napr. *.tmp .DS_Store):": "Exclude (e.g. *.tmp .DS_Store):",
+    "Rýchlosť musí byť číslo v MB/s.": "The speed must be a number in MB/s.",
+    "nanečisto": "dry run",
+    "Prenosy": "Transfers",
+    "Prenosy…": "Transfers…",
+    "Stav": "State",
+    "Priebeh": "Progress",
+    "⏳ čaká": "⏳ waiting",
+    "▶ beží": "▶ running",
+    "✓ hotovo": "✓ done",
+    "✗ chyba": "✗ failed",
+    "■ zrušené": "■ cancelled",
+    "⏸ pozastavené": "⏸ paused",
+    "P pozastaviť / pokračovať · Delete zrušiť · X vymazať dokončené · Esc zavrieť":
+        "P pause / resume · Delete cancel · X clear finished · Esc close",
+    "Prenos je vo fronte – spustí sa po tom, ktorý práve beží (Ctrl+T).":
+        "The transfer is queued – it starts after the one that is running (Ctrl+T).",
+    "vo fronte: %d": "queued: %d",
+    "Overiť": "Verify",
+    "Veľkosť priečinkov": "Folder sizes",
+    "Počíta sa veľkosť…": "Calculating the size…",
+    "Kontrolné súčty…": "Checksums…",
+    "Kontrolné súčty": "Checksums",
+    "Vyberte súbory (priečinky sa nepočítajú).": "Select files (folders are not included).",
+    "Počítajú sa kontrolné súčty…": "Calculating checksums…",
+    "Chyba: %s": "Error: %s",
+    "Ukončiť": "Quit",
+    "Prenosy ešte bežia alebo čakajú (%d). Ukončiť a zrušiť ich?": "Transfers are still running or waiting (%d). Quit and cancel them?",
 }
 
 HELP_SK = """Rsync Commander v termináli – dva panely
@@ -145,6 +193,10 @@ HELP_SK = """Rsync Commander v termináli – dva panely
   F10, Ctrl+Q    koniec                     Ctrl+R         obnoviť
   Ctrl+U         vymeniť panely             Ctrl+H         skryté súbory
   Ctrl+G         ísť na cestu (aj server:/cesta, +obľúbená)
+  písmená        rýchle hľadanie – kurzor skočí na meno (Esc zruší)
+  Ctrl+F3 F4 F5 F6  triediť podľa mena, prípony, dátumu, veľkosti (znova = obrátene)
+  Ctrl+F         filter (napr. *.jpg)       Ctrl+Medzera   veľkosť priečinkov
+  Ctrl+T         prenosy: fronta, pozastaviť (P), zrušiť (Delete)
   Esc a číslica  namiesto F1–F10 (Esc 5 = F5), keď terminál F-klávesy neposiela
 
 Kopíruje a presúva sa do priečinka v druhom paneli; obsah sa po prenose overí kontrolnými súčtami.
@@ -164,6 +216,10 @@ HELP_EN = """Rsync Commander in the terminal – two panes
   F10, Ctrl+Q    quit                       Ctrl+R         refresh
   Ctrl+U         swap panes                 Ctrl+H         hidden files
   Ctrl+G         go to path (also server:/path, +favorite)
+  letters        quick search – the cursor jumps to the name (Esc cancels)
+  Ctrl+F3 F4 F5 F6  sort by name, extension, date, size (again = reversed)
+  Ctrl+F         filter (e.g. *.jpg)        Ctrl+Space     folder sizes
+  Ctrl+T         transfers: queue, pause (P), cancel (Delete)
   Esc and a digit  instead of F1–F10 (Esc 5 = F5) when the terminal does not send F keys
 
 Copy and move go to the folder in the other pane; the contents are verified with checksums afterwards.
@@ -326,7 +382,7 @@ def remote_arg(path: str) -> str:
     return shlex.quote(path if path.startswith("/") else "./" + path)
 
 
-def run_ssh(host: str, command: str, env: dict, timeout: int = 120) -> tuple[int, str]:
+def run_ssh(host: str, command: str, env: dict, timeout: int = 120, want_output: bool = False) -> tuple[int, str]:
     if not core.re.match(r"^(?!-)(?!@)[A-Za-z0-9._@-]+$", host) or "@-" in host:
         return 1, T("Neplatný názov servera")
     shared = [] if core.ON_WINDOWS else ["-o", "ControlMaster=auto", "-o", "ControlPath=~/.ssh/rsc-%C",
@@ -341,6 +397,8 @@ def run_ssh(host: str, command: str, env: dict, timeout: int = 120) -> tuple[int
         return 124, T("Server neodpovedal včas.")
     except OSError as error:
         return 127, str(error)
+    if want_output and done.returncode == 0:
+        return 0, done.stdout
     return done.returncode, (done.stderr or done.stdout).strip()
 
 
@@ -510,6 +568,160 @@ class Choose(Dialog):
         self.dismiss(event.option.id)
 
 
+class TransferDialog(Dialog):
+    """F5/F6: cieľ a voľby prenosu (nanečisto, bez overenia, len novšie, preskočiť existujúce, kompresia,
+    obmedzenie rýchlosti, vynechať). Voľby sa nepamätajú – každý prenos začína s bezpečnými predvoľbami."""
+    DEFAULT_CSS = """
+    TransferDialog Checkbox { height: auto; border: none; padding: 0; margin: 0; }
+    TransferDialog .row { height: auto; }
+    TransferDialog .row Input { width: 1fr; }
+    TransferDialog .lbl { width: 36; padding-top: 1; }
+    """
+
+    def __init__(self, title: str, label, destination: str, ok: str):
+        super().__init__()
+        self.title_text, self.label, self.destination, self.ok = title, label, destination, ok
+
+    def compose(self) -> ComposeResult:
+        with Vertical():
+            yield Static(Text(self.title_text), classes="title")
+            yield Static(self.label if isinstance(self.label, Text) else Text(self.label))
+            yield Input(value=self.destination, id="destination")
+            yield Checkbox(T("Len vyskúšať nanečisto (nič sa neprenesie)"), id="dry")
+            yield Checkbox(T("Neoverovať obsah kontrolnými súčtami (rýchlejšie)"), id="noverify")
+            yield Checkbox(T("Prepísať len staršie súbory v cieli"), id="update")
+            yield Checkbox(T("Preskočiť súbory, ktoré v cieli už sú"), id="skip")
+            yield Checkbox(T("Kompresia pri prenose (pomalé siete)"), id="compress")
+            with Horizontal(classes="row"):
+                yield Static(Text(T("Obmedziť rýchlosť (MB/s):")), classes="lbl")
+                yield Input(placeholder=T("bez obmedzenia"), id="bw")
+            with Horizontal(classes="row"):
+                yield Static(Text(T("Vynechať (napr. *.tmp .DS_Store):")), classes="lbl")
+                yield Input(id="exclude")
+            with Horizontal(classes="buttons"):
+                yield Button(T("Zrušiť"), id="no")
+                yield Button(self.ok, id="yes", variant="primary")
+
+    def on_mount(self) -> None:
+        self.query_one("#destination", Input).focus()
+
+    def _finish(self) -> None:
+        bw_text = self.query_one("#bw", Input).value.strip().replace(",", ".")
+        try:
+            bw = float(bw_text) if bw_text else 0.0
+            if bw < 0:
+                raise ValueError
+        except ValueError:
+            self.app.notify(T("Rýchlosť musí byť číslo v MB/s."), severity="error", markup=False)
+            return
+        self.dismiss({
+            "destination": self.query_one("#destination", Input).value.strip(),
+            "dry": self.query_one("#dry", Checkbox).value, "noverify": self.query_one("#noverify", Checkbox).value,
+            "update": self.query_one("#update", Checkbox).value, "skip": self.query_one("#skip", Checkbox).value,
+            "compress": self.query_one("#compress", Checkbox).value, "bw": bw,
+            "exclude": self.query_one("#exclude", Input).value.split(),
+        })
+
+    def on_input_submitted(self, _event: Input.Submitted) -> None:
+        self._finish()
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "yes":
+            self._finish()
+        else:
+            self.dismiss(None)
+
+
+class Job:
+    """Jeden prenos vo fronte."""
+    counter = 0
+
+    def __init__(self, mode: str, sources: list[str], destination: str, arguments: list[str], title: str):
+        Job.counter += 1
+        self.id = Job.counter
+        self.mode, self.sources, self.destination, self.arguments, self.title = mode, sources, destination, arguments, title
+        self.state = "queued"      # queued, running, done, failed, cancelled
+        self.paused = False
+        self.text = ""
+        self.percent = 0.0
+        self.process: subprocess.Popen | None = None
+        self.result: dict = {}
+
+    @property
+    def active(self) -> bool:
+        return self.state in ("queued", "running")
+
+    @property
+    def running_paused(self) -> bool:
+        return self.state == "running" and self.paused
+
+
+class TransfersScreen(ModalScreen):
+    """Ctrl+T / F9 → Prenosy: fronta s priebehom; P pozastaviť/pokračovať, Delete zrušiť, X vymazať dokončené."""
+    DEFAULT_CSS = """
+    TransfersScreen { align: center middle; }
+    TransfersScreen > Vertical { width: 96%; height: 80%; border: thick $primary; background: $surface; padding: 0 1; }
+    TransfersScreen .title { text-style: bold; height: 1; margin: 1 0; }
+    TransfersScreen DataTable { height: 1fr; }
+    TransfersScreen .hint { height: 1; color: $text-muted; }
+    """
+    BINDINGS = [Binding("escape,ctrl+t,f10", "close", show=False), Binding("p", "pause", show=False),
+                Binding("delete,c", "cancel_job", show=False), Binding("x", "clear", show=False)]
+
+    def compose(self) -> ComposeResult:
+        with Vertical():
+            yield Static(Text(T("Prenosy")), classes="title")
+            table = DataTable(cursor_type="row")
+            table.add_column(T("Stav"), key="state", width=14)
+            table.add_column(T("Prenos"), key="what")
+            table.add_column(T("Priebeh"), key="text")
+            yield table
+            yield Static(Text(T("P pozastaviť / pokračovať · Delete zrušiť · X vymazať dokončené · Esc zavrieť")),
+                         classes="hint")
+
+    def on_mount(self) -> None:
+        self.refresh_rows()
+        self.set_interval(0.5, self.refresh_rows)
+        self.query_one(DataTable).focus()
+
+    def refresh_rows(self) -> None:
+        table = self.query_one(DataTable)
+        keep = table.cursor_row
+        table.clear()
+        states = {"queued": T("⏳ čaká"), "running": T("▶ beží"), "done": T("✓ hotovo"), "failed": T("✗ chyba"),
+                  "cancelled": T("■ zrušené")}
+        for job in self.app.jobs:  # type: ignore[attr-defined]
+            state = T("⏸ pozastavené") if job.running_paused else states[job.state]
+            table.add_row(Text(state), shown(job.title), shown(job.text), key=str(job.id))
+        if table.row_count:
+            table.move_cursor(row=min(keep, table.row_count - 1), animate=False)
+
+    def selected_job(self):
+        table = self.query_one(DataTable)
+        if not table.row_count:
+            return None
+        key = table.coordinate_to_cell_key((table.cursor_row, 0)).row_key.value
+        return next((j for j in self.app.jobs if str(j.id) == key), None)  # type: ignore[attr-defined]
+
+    def action_pause(self) -> None:
+        job = self.selected_job()
+        if job:
+            self.app.toggle_pause(job)  # type: ignore[attr-defined]
+
+    def action_cancel_job(self) -> None:
+        job = self.selected_job()
+        if job:
+            self.app.cancel_job(job)  # type: ignore[attr-defined]
+            self.refresh_rows()
+
+    def action_clear(self) -> None:
+        self.app.jobs[:] = [j for j in self.app.jobs if j.active]  # type: ignore[attr-defined]
+        self.refresh_rows()
+
+    def action_close(self) -> None:
+        self.dismiss(None)
+
+
 class Viewer(ModalScreen):
     """F3: obsah súboru len na čítanie (prvý 1 MB); binárny súbor ako hex."""
     DEFAULT_CSS = """
@@ -570,6 +782,13 @@ class Pane(Vertical):
         self.error = ""
         self.free = ""
         self.anchor: int | None = None
+        self.all_entries: list[dict] = []      # všetko z priečinka; self.entries = po filtri a triedení
+        self.sort_key = "name"                 # name, ext, size, mtime
+        self.sort_reverse = False
+        self.filter = ""                       # masky oddelené medzerou alebo ; (priečinky sa zobrazujú vždy)
+        self.search = ""                       # rýchle hľadanie písaním
+        self.search_at = 0.0
+        self.dir_sizes: dict[str, int] = {}    # vypočítané veľkosti priečinkov (Ctrl+Medzera)
 
     def compose(self) -> ComposeResult:
         yield Static(Text(""), classes="path")
@@ -594,6 +813,8 @@ class Pane(Vertical):
     def load(self, path: str | None = None, focus_name: str | None = None) -> None:
         if path is not None and path != self.path:
             self.selected.clear()
+            self.dir_sizes.clear()
+            self.end_search()
             self.path = path
         self.loading = True
         self.error = ""
@@ -622,18 +843,62 @@ class Pane(Vertical):
         if path != self.path:
             return
         self.loading = False
-        self.entries = sorted(entries, key=lambda e: (not e["dir"], e["name"].casefold()))
-        names = {e["name"] for e in self.entries}
-        self.selected &= names
+        self.all_entries = entries
         self.free = free
         self.error = error
         if error:
             self.app_.notify(core.safe(T("Priečinok sa nedá otvoriť: %s") % error), severity="error", markup=False)
         self.populate(focus_name=focus_name)
 
+    def matches_filter(self, entry: dict) -> bool:
+        if not self.filter or entry["dir"]:
+            return True
+        name = entry["name"].casefold()
+        for mask in self.filter.replace(";", " ").split():
+            mask = mask.casefold()
+            if not any(c in mask for c in "*?["):
+                mask = f"*{mask}*"
+            if fnmatch.fnmatchcase(name, mask):
+                return True
+        return False
+
+    def sort_value(self, entry: dict):
+        # Veľkosť a dátum: obrátené poradie sa týka len hodnoty, rovnaké (aj neznáme) ostanú podľa mena abecedne.
+        sign = -1 if self.sort_reverse else 1
+        if self.sort_key == "size":
+            size = self.dir_sizes.get(entry["name"]) if entry["dir"] else entry.get("size")
+            return (size is None, sign * (size or 0), entry["name"].casefold())
+        if self.sort_key == "mtime":
+            return (sign * (entry.get("mtime") or 0), entry["name"].casefold())
+        if self.sort_key == "ext":
+            return (os.path.splitext(entry["name"])[1].casefold(), entry["name"].casefold())
+        return entry["name"].casefold()
+
+    def apply_view(self) -> None:
+        """Filter a triedenie; priečinky vždy navrchu. Výber skrytých položiek sa zruší (F8 nesmie zmazať, čo nevidno)."""
+        visible = [e for e in self.all_entries if self.matches_filter(e)]
+        textual_order = self.sort_reverse and self.sort_key in ("name", "ext")
+        folders = sorted((e for e in visible if e["dir"]), key=self.sort_value, reverse=textual_order)
+        files = sorted((e for e in visible if not e["dir"]), key=self.sort_value, reverse=textual_order)
+        self.entries = folders + files
+        self.selected &= {e["name"] for e in self.entries}
+
+    def update_header(self) -> None:
+        arrow = " ↓" if self.sort_reverse else " ↑"
+        labels = {"name": T("Názov") + (arrow if self.sort_key == "name" else
+                                         f" ({T('prípona')}){arrow}" if self.sort_key == "ext" else ""),
+                  "size": T("Veľkosť") + (arrow if self.sort_key == "size" else ""),
+                  "mtime": T("Zmenené") + (arrow if self.sort_key == "mtime" else "")}
+        for column in self.table.columns.values():
+            label = labels.get(column.key.value)
+            if label is not None:
+                column.label = Text(label, justify="right" if column.key.value == "size" else "left")
+
     def populate(self, keep: bool = False, focus_name: str | None = None) -> None:
         table = self.table
         current = self.current_name() if keep else None
+        self.apply_view()
+        self.update_header()
         # Šírka ešte nemusí byť známa (prvé naplnenie pred rozložením okna): vtedy sa nič neskracuje,
         # skutočnú šírku dorovná on_resize.
         width = max(10, table.size.width - 9 - 16 - 6) if table.size.width else 10_000
@@ -651,7 +916,8 @@ class Pane(Vertical):
             if len(label) > width:
                 label = label[:max(1, width - 1)] + "…"
             when = time.strftime("%Y-%m-%d %H:%M", time.localtime(entry["mtime"])) if entry.get("mtime") else ""
-            size = Text(human(entry.get("size")) if not entry["dir"] else "", justify="right", style=style)
+            size_value = self.dir_sizes.get(entry["name"]) if entry["dir"] else entry.get("size")
+            size = Text(human(size_value), justify="right", style=style)
             table.add_row(Text(label, style=style), size, Text(when, style=style), key=entry["name"])
         wanted = focus_name or current
         if wanted is not None:
@@ -662,12 +928,18 @@ class Pane(Vertical):
         self.update_info()
 
     def update_info(self) -> None:
+        if self.search:
+            self.query_one(".info", Static).update(Text("🔍 " + core.safe(self.search), style="bold"))
+            return
         if self.selected:
-            total = sum(e.get("size") or 0 for e in self.entries if e["name"] in self.selected and not e["dir"])
+            total = sum((self.dir_sizes.get(e["name"]) or 0) if e["dir"] else (e.get("size") or 0)
+                        for e in self.entries if e["name"] in self.selected)
             text = T("vybraté: %d · %s") % (len(self.selected), human(total)) if total \
                 else T("vybraté: %d") % len(self.selected)
         else:
             text = T("%d položiek") % len(self.entries)
+            if self.filter:
+                text = T("filter: %s") % core.safe(self.filter) + " · " + text
             if self.free:
                 text += " · " + T("voľné: %s") % self.free
         self.query_one(".info", Static).update(Text(text))
@@ -751,6 +1023,52 @@ class Pane(Vertical):
         names = {e["name"] for e in self.entries}
         self.selected = names if mode == "all" else set() if mode == "none" else names - self.selected
         self.populate(keep=True)
+
+    # Rýchle hľadanie: písmená a číslice skočia na položku, ktorej meno tak začína (inak ho obsahuje).
+    def end_search(self) -> None:
+        if self.search:
+            self.search = ""
+            self.update_info()
+
+    def find(self, text: str) -> bool:
+        low = text.casefold()
+        rows = [row.key.value for row in self.table.ordered_rows]
+        names = [n for n in rows if n != ".."]
+        hit = next((n for n in names if n.casefold().startswith(low)), None) \
+            or next((n for n in names if low in n.casefold()), None)
+        if hit is None:
+            return False
+        self.table.move_cursor(row=rows.index(hit), animate=False)
+        return True
+
+    def search_back(self) -> None:
+        self.search = self.search[:-1]
+        if self.search:
+            self.find(self.search)
+        self.update_info()
+
+    def on_key(self, event: events.Key) -> None:
+        app = self.app_
+        if len(app.screen_stack) > 1 or (app.escape_at and time.monotonic() - app.escape_at < 1.5):
+            return
+        if self.search and event.key in ("escape", "enter", "up", "down", "pageup", "pagedown", "home", "end", "tab"):
+            self.end_search()
+            if event.key == "escape":
+                event.stop()
+            return
+        char = event.character
+        if not char or len(char) != 1 or not char.isprintable() or char in "+-* " or event.key.startswith(("ctrl+", "alt+")):
+            return
+        now = time.monotonic()
+        if now - self.search_at > 4:
+            self.search = ""
+        self.search_at = now
+        if self.find(self.search + char):
+            self.search += char
+        else:
+            app.bell()
+        self.update_info()
+        event.stop()
 
     def on_data_table_row_selected(self, _event: DataTable.RowSelected) -> None:
         self.open_current()
@@ -844,6 +1162,13 @@ class Commander(App):
         Binding("plus", "select('all')", show=False),
         Binding("minus", "select('none')", show=False),
         Binding("asterisk", "select('invert')", show=False),
+        Binding("ctrl+f3", "sort('name')", show=False),
+        Binding("ctrl+f4", "sort('ext')", show=False),
+        Binding("ctrl+f5", "sort('mtime')", show=False),
+        Binding("ctrl+f6", "sort('size')", show=False),
+        Binding("ctrl+f", "filter", show=False),
+        Binding("ctrl+t", "transfers", show=False),
+        Binding("ctrl+space,ctrl+@", "dir_size", show=False),
     ]
 
     def __init__(self, left: str, right: str):
@@ -853,7 +1178,10 @@ class Commander(App):
         self.theme_key = self.settings.get("theme") if self.settings.get("theme") in THEMES else "modern"
         self.start = (left, right)
         self.escape_at = 0.0
-        self.transfer: subprocess.Popen | None = None
+        self.jobs: list[Job] = []
+        sort = self.settings.get("sort")
+        self.start_sort = (sort[0], bool(sort[1])) if isinstance(sort, list) and len(sort) == 2 \
+            and sort[0] in ("name", "ext", "size", "mtime") else ("name", False)
         self.askpass = AskpassServer(self)
         self.env = core.engine_env()
         self.env["RSCC_TUI_ASKPASS"] = self.askpass.variable
@@ -881,7 +1209,7 @@ class Commander(App):
     def save_settings(self) -> None:
         left, right = self.query_one("#left", Pane), self.query_one("#right", Pane)
         data = {"theme": self.theme_key, "hidden": self.show_hidden, "left": left.path, "right": right.path,
-                "default": core.panes_by_default()}
+                "default": core.panes_by_default(), "sort": [self.active.sort_key, self.active.sort_reverse]}
         try:
             self.settings_file().parent.mkdir(parents=True, exist_ok=True)
             self.settings_file().write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
@@ -928,6 +1256,8 @@ class Commander(App):
                                              "text-muted": "#b37b00", "input-selection-background": "#b37b00"}))
         self.theme = self.colors["theme"]
         left, right = self.query_one("#left", Pane), self.query_one("#right", Pane)
+        for pane in (left, right):
+            pane.sort_key, pane.sort_reverse = self.start_sort
         left.load()
         right.load()
         self.activate(left)
@@ -976,8 +1306,44 @@ class Commander(App):
             return False
         return True
 
+    @property
+    def transfer(self) -> subprocess.Popen | None:
+        """Proces bežiaceho prenosu (alebo None)."""
+        job = next((j for j in self.jobs if j.state == "running"), None)
+        return job.process if job else None
+
     def action_up(self) -> None:
+        if self.active.search:
+            self.active.search_back()
+            return
         self.active.go_up()
+
+    def action_sort(self, key: str) -> None:
+        pane = self.active
+        if pane.sort_key == key:
+            pane.sort_reverse = not pane.sort_reverse
+        else:
+            pane.sort_key, pane.sort_reverse = key, key in ("size", "mtime")  # najväčšie / najnovšie navrchu
+        pane.populate(keep=True)
+
+    def action_sort_menu(self) -> None:
+        options = [("name", T("Podľa mena")), ("ext", T("Podľa prípony")), ("mtime", T("Podľa dátumu zmeny")),
+                   ("size", T("Podľa veľkosti"))]
+        pane = self.active
+        options = [(k, ("✓ " if k == pane.sort_key else "  ") + label) for k, label in options]
+        self.push_screen(Choose(T("Triediť (opakovaním obrátiť poradie)"), options),
+                         lambda key: self.action_sort(key) if key else None)
+
+    def action_filter(self) -> None:
+        pane = self.active
+
+        def apply(value) -> None:
+            if value is None:
+                return
+            pane.filter = value.strip()
+            pane.populate(keep=True)
+        self.push_screen(Ask(T("Filter"), T("Zobraziť len súbory podľa masky (napr. *.jpg *.png; prázdne = všetko):"),
+                             pane.filter, "OK"), apply)
 
     def action_toggle(self) -> None:
         self.active.toggle()
@@ -1048,8 +1414,12 @@ class Commander(App):
         self.push_screen(Choose(T("Obľúbené"), options, T("Žiadne obľúbené – pridáte ich v okne appky.")), picked)
 
     def action_menu(self) -> None:
-        options = [("mirror", T("Zrkadliť do druhého panela…")), ("verify", T("Overiť voči druhému panelu")),
-                   ("compare", T("Porovnať panely")), ("same", T("Rovnaký priečinok v druhom paneli")),
+        running = sum(1 for j in self.jobs if j.active)
+        options = [("transfers", T("Prenosy…") + (f"  ({running})" if running else "")),
+                   ("mirror", T("Zrkadliť do druhého panela…")), ("verify", T("Overiť voči druhému panelu")),
+                   ("compare", T("Porovnať panely")), ("dir_size", T("Veľkosť priečinkov")),
+                   ("checksums", T("Kontrolné súčty…")), ("sort_menu", T("Triediť…")), ("filter", T("Filter…")),
+                   ("same", T("Rovnaký priečinok v druhom paneli")),
                    ("swap", T("Vymeniť panely")), ("goto", T("Ísť na cestu…")),
                    ("hidden", T("Skryté súbory: zobraziť / skryť")), ("theme", T("Téma…")),
                    ("default", ("✓ " if core.panes_by_default() else "  ") + T("Spúšťať panely samotným rscc")),
@@ -1211,9 +1581,6 @@ class Commander(App):
         self._ask_transfer("move")
 
     def _ask_transfer(self, mode: str) -> None:
-        if self.transfer is not None:
-            self.notify(T("Prenos už beží – počkajte, kým skončí, alebo ho zrušte (F9)."), severity="warning", markup=False)
-            return
         source = self.active
         items = source.chosen()
         if not items:
@@ -1223,38 +1590,42 @@ class Commander(App):
         title = T("Kopírovať") if mode == "copy" else T("Presunúť")
         label = (T("Kopírovať %s do:") if mode == "copy" else T("Presunúť %s do:")) % what
 
-        def go(destination) -> None:
-            if not destination:
+        def go(answer) -> None:
+            if not answer or not answer["destination"]:
                 return
             try:
-                destination = core.Favorites.resolve(destination.strip())
+                destination = core.Favorites.resolve(answer["destination"])
             except core.UsageError as problem:
                 self.notify(str(problem), severity="error", markup=False)
                 return
             sources = [join(source.path, e["name"]) for e in items]
             source.selected.clear()
             source.populate(keep=True)
-            self.run_transfer(mode, sources, destination)
-        self.push_screen(Ask(title, label, self.other.path, title), go)
+            extra = [flag for key, flag in (("dry", "--dry-run"), ("noverify", "--no-verify"), ("update", "--update-only"),
+                                             ("skip", "--skip-existing"), ("compress", "--compress")) if answer[key]]
+            if answer["bw"]:
+                extra += ["--bw", f"{answer['bw']:g}"]
+            if answer["exclude"]:
+                extra += ["--excludes", "\n".join(answer["exclude"])]
+            self.run_transfer(mode, sources, destination, extra=extra,
+                              title=f"{title}: {what} → {display_path(destination)}"
+                              + (" · " + T("nanečisto") if answer["dry"] else ""))
+        self.push_screen(TransferDialog(title, label, self.other.path, title), go)
 
     def action_mirror(self) -> None:
-        if self.transfer is not None:
-            self.notify(T("Prenos už beží – počkajte, kým skončí, alebo ho zrušte (F9)."), severity="warning", markup=False)
-            return
         source, target = self.active.path, self.other.path
         message = Text(T("Zrkadliť „%s“ do „%s“?") % (core.safe(display_path(source)), core.safe(display_path(target)))
                        + "\n\n" + T("Cieľ bude presnou kópiou zdroja: čo v cieli je a v zdroji nie, sa ZMAŽE."))
 
         def go(yes) -> None:
             if yes:
-                self.run_transfer("mirror", [source], target, contents=True)
+                self.run_transfer("mirror", [source], target, contents=True,
+                                  title=f"{T('Zrkadliť')}: {display_path(source)} → {display_path(target)}")
         self.push_screen(Confirm(T("Zrkadliť"), message, T("Zrkadliť"), danger=True), go)
 
     def action_verify(self) -> None:
-        if self.transfer is not None:
-            self.notify(T("Prenos už beží – počkajte, kým skončí, alebo ho zrušte (F9)."), severity="warning", markup=False)
-            return
-        self.run_transfer("verify", [self.active.path], self.other.path, contents=True)
+        self.run_transfer("verify", [self.active.path], self.other.path, contents=True,
+                          title=f"{T('Overiť')}: {display_path(self.active.path)} ↔ {display_path(self.other.path)}")
 
     def action_compare(self) -> None:
         self._compare(self.active.path, self.other.path)
@@ -1279,29 +1650,59 @@ class Commander(App):
         self.call_from_thread(self.push_screen, Viewer(T("Porovnanie") + f": {display_path(left)} ↔ {display_path(right)}",
                                                        text.encode("utf-8"), False))
 
-    def run_transfer(self, mode: str, sources: list[str], destination: str, contents: bool = False) -> None:
+    def run_transfer(self, mode: str, sources: list[str], destination: str, contents: bool = False,
+                     extra: list[str] | None = None, title: str = "") -> None:
+        """Prenos do fronty; ďalší sa spustí, keď predošlý skončí."""
         arguments = ["--headless", mode, destination, *sources]
         if contents:
             arguments.append("--contents")
-        progress = self.query_one("#progress")
-        progress.add_class("running")
-        self.query_one("#bar", ProgressBar).update(progress=0)
-        self.query_one("#progress-text", Static).update(Text(T("Prenos")))
-        self._transfer(mode, arguments, destination)
+        arguments += extra or []
+        job = Job(mode, sources, destination, arguments, title or f"{mode}: {display_path(destination)}")
+        self.jobs.append(job)
+        if any(j.state == "running" for j in self.jobs):
+            self.notify(T("Prenos je vo fronte – spustí sa po tom, ktorý práve beží (Ctrl+T)."), markup=False)
+        self.pump()
 
-    @work(thread=True, exclusive=True, group="transfer")
-    def _transfer(self, mode: str, arguments: list[str], destination: str) -> None:
-        command = [core.engine_or_exit(), "-language", core.LANG_CODE, *arguments, "--json", "--control"]
-        host = core.remote_host(destination) if is_remote(destination) else next(
-            (core.remote_host(a) for a in arguments[3:] if is_remote(a)), "")
+    def pump(self) -> None:
+        """Spustí ďalší čakajúci prenos a obnoví riadok s priebehom."""
+        if not any(j.state == "running" for j in self.jobs):
+            job = next((j for j in self.jobs if j.state == "queued"), None)
+            if job is not None:
+                job.state = "running"
+                job.text = T("Prenos")
+                self.query_one("#bar", ProgressBar).update(progress=0)
+                self._transfer(job)
+        self.show_progress()
+
+    def show_progress(self) -> None:
+        job = next((j for j in self.jobs if j.state == "running"), None)
+        panel = self.query_one("#progress")
+        if job is None:
+            panel.remove_class("running")
+            return
+        panel.add_class("running")
+        waiting = sum(1 for j in self.jobs if j.state == "queued")
+        text = ("⏸ " if job.paused else "🛡 " if job.result.get("phase") == "verify" else "") + core.safe(job.text)
+        if waiting:
+            text += "  · " + T("vo fronte: %d") % waiting
+        self.query_one("#progress-text", Static).update(Text(text, style="bold cyan" if job.result.get("phase") == "verify" else ""))
+        self.query_one("#bar", ProgressBar).update(progress=job.percent)
+
+    @work(thread=True, group="transfer")
+    def _transfer(self, job: Job) -> None:
+        command = [core.engine_or_exit(), "-language", core.LANG_CODE, *job.arguments, "--json", "--control"]
+        host = core.remote_host(job.destination) if is_remote(job.destination) else next(
+            (core.remote_host(a) for a in job.sources if is_remote(a)), "")
         env = {**self.env, "RSC_HOST": host} if host else self.env
         try:
             process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env, bufsize=0,
                                        **NO_WINDOW)
         except OSError as problem:
-            self.call_from_thread(self._transfer_done, {"ok": False, "text": str(problem)}, mode)
+            self.call_from_thread(self._transfer_done, job, {"ok": False, "text": str(problem)})
             return
-        self.transfer = process
+        job.process = process
+        if job.state == "cancelled":  # zrušený skôr, než sa stihol spustiť
+            self._send(job, "cancel")
         result: dict = {}
         for raw in process.stdout:
             try:
@@ -1314,49 +1715,170 @@ class Commander(App):
                 result = event
                 continue
             if event.get("state") in ("running", "paused"):
-                self.call_from_thread(self._transfer_progress, event)
+                self.call_from_thread(self._transfer_progress, job, event)
         process.wait()
-        self.transfer = None
-        self.call_from_thread(self._transfer_done, result or {"ok": False, "text": f"exit {process.returncode}"}, mode)
+        self.call_from_thread(self._transfer_done, job, result or {"ok": False, "text": f"exit {process.returncode}"})
 
-    def _transfer_progress(self, event: dict) -> None:
-        text = core.safe(event.get("text", ""))
+    def _transfer_progress(self, job: Job, event: dict) -> None:
+        text = event.get("text", "")
         file = event.get("file") or ""
         if file and event.get("phase") == "transfer" and not core.STATS_LINE.match(file):
-            text += "  " + core.safe(file)
-        style = "bold cyan" if event.get("phase") == "verify" else ""
-        self.query_one("#progress-text", Static).update(Text(("🛡 " if event.get("phase") == "verify" else "") + text,
-                                                             style=style))
+            text += "  " + file
+        job.text = text
+        job.paused = event.get("state") == "paused"
+        job.result["phase"] = event.get("phase")
         if isinstance(event.get("percent"), (int, float)):
-            self.query_one("#bar", ProgressBar).update(progress=event["percent"])
+            job.percent = float(event["percent"])
+        self.show_progress()
 
-    def _transfer_done(self, result: dict, mode: str) -> None:
-        self.query_one("#progress").remove_class("running")
-        text = core.safe(result.get("text", ""))
-        differences = result.get("differences") or []
+    def _transfer_done(self, job: Job, result: dict) -> None:
+        cancelled = job.state == "cancelled"
+        job.result = result
+        job.process = None
+        job.paused = False
         ok = bool(result.get("ok"))
+        job.state = "cancelled" if cancelled else ("done" if ok else "failed")
+        text = core.safe(result.get("text", ""))
+        job.text = text
+        differences = result.get("differences") or []
         severity = "information" if ok and not differences else ("warning" if ok else "error")
         if result.get("missingRsync"):
             text += "\n" + core.T("Server nemá rsync. Skúste --via-ssh (prenos cez ssh a tar, bez overenia) alebo nainštalujte rsync na server.")
         elif result.get("rsyncStatus") in core.CONNECTION_STATUSES:
             text += "\n" + core.T("Spojenie so serverom alebo prihlásenie zlyhalo. Skontrolujte adresu, sieť a heslo alebo kľúč (heslo sa dá uložiť v appke).")
-        self.notify(text, severity=severity, markup=False, timeout=8 if ok else 15)
+        self.notify((core.safe(job.title) + "\n" + text) if job.title else text, severity=severity, markup=False,
+                    timeout=8 if ok else 15)
         self.status(text.splitlines()[0] if text else "")
-        if differences:
+        if differences and len(self.screen_stack) == 1:
             body = (T("Rozdiely (%d):") % len(differences)) + "\n\n" + "\n".join(differences[:2000])
             self.push_screen(Viewer(T("Porovnanie"), body.encode("utf-8"), False))
         self.action_refresh()
+        self.pump()
 
-    def cancel_transfer(self) -> None:
-        process = self.transfer
+    def _send(self, job: Job, command: str) -> None:
+        process = job.process
         if process is None:
             return
-        self.status(T("Prenos sa ruší…"))
         try:
-            process.stdin.write(b"cancel\n")
+            process.stdin.write(command.encode() + b"\n")
             process.stdin.flush()
         except (OSError, ValueError):
             pass
+
+    def toggle_pause(self, job: Job) -> None:
+        if job.state == "running":
+            self._send(job, "pause")
+
+    def cancel_job(self, job: Job) -> None:
+        if job.state == "queued":
+            job.state = "cancelled"
+            job.text = T("Zrušené.")
+            self.show_progress()
+        elif job.state == "running":
+            job.state = "cancelled"
+            job.text = T("Prenos sa ruší…")
+            self._send(job, "cancel")
+
+    def cancel_transfer(self) -> None:
+        """Zruší bežiaci prenos (ponuka F9); čakajúce ostanú vo fronte."""
+        job = next((j for j in self.jobs if j.state == "running"), None)
+        if job is not None:
+            self.status(T("Prenos sa ruší…"))
+            self.cancel_job(job)
+
+    def action_transfers(self) -> None:
+        self.push_screen(TransfersScreen())
+
+    # --- veľkosť priečinkov a kontrolné súčty ---
+    def action_dir_size(self) -> None:
+        pane = self.active
+        if pane.selected:
+            names = [e["name"] for e in pane.entries if e["name"] in pane.selected and e["dir"]]
+        elif pane.current_name() == "..":
+            names = [e["name"] for e in pane.entries if e["dir"]]
+        else:
+            entry = pane.current_entry()
+            names = [entry["name"]] if entry and entry["dir"] else []
+        if names:
+            self.status(T("Počíta sa veľkosť…"))
+            self._dir_size(pane, pane.path, names)
+
+    @work(thread=True)
+    def _dir_size(self, pane: Pane, base: str, names: list[str]) -> None:
+        sizes: dict[str, int] = {}
+        error = ""
+        if is_remote(base):
+            host, inner = split_remote(base)
+            paths = [posixpath.join(inner, n) if inner else n for n in names]
+            code, output = run_ssh(host, "du -sk -- " + " ".join(remote_arg(p) for p in paths) + " 2>/dev/null; true",
+                                   self.ssh_env, timeout=600, want_output=True)
+            lines = [line.split("\t", 1)[0] for line in output.splitlines() if "\t" in line]
+            for name, value in zip(names, lines):
+                if value.isdigit():
+                    sizes[name] = int(value) * 1024
+            if not sizes and code != 0:
+                error = output
+        else:
+            for name in names:
+                total = 0
+                stack = [os.path.join(base, name)]
+                while stack:
+                    folder = stack.pop()
+                    try:
+                        with os.scandir(folder) as items:
+                            for item in items:
+                                try:
+                                    if item.is_dir(follow_symlinks=False):
+                                        stack.append(item.path)
+                                    else:
+                                        total += item.stat(follow_symlinks=False).st_size
+                                except OSError:
+                                    pass
+                    except OSError:
+                        pass
+                sizes[name] = total
+                self.call_from_thread(self._dir_sizes_found, pane, base, {name: total})
+        self.call_from_thread(self._dir_sizes_found, pane, base, sizes, True, error)
+
+    def _dir_sizes_found(self, pane: Pane, base: str, sizes: dict, finished: bool = False, error: str = "") -> None:
+        if pane.path != base:
+            return
+        pane.dir_sizes.update(sizes)
+        pane.populate(keep=True)
+        if finished:
+            self.status(core.safe(error) if error else "")
+
+    def action_checksums(self) -> None:
+        pane = self.active
+        files = [e for e in pane.chosen() if not e["dir"]]
+        if not files:
+            self.notify(T("Vyberte súbory (priečinky sa nepočítajú)."), severity="warning", markup=False)
+            return
+        options = [("sha256", "SHA-256"), ("md5", "MD5"), ("sha1", "SHA-1"), ("sha512", "SHA-512")]
+        if not is_remote(pane.path):
+            options.append(("crc32", "CRC32"))
+        self.push_screen(Choose(T("Kontrolné súčty"), options),
+                         lambda key: self._checksums(pane.path, [e["name"] for e in files], key) if key else None)
+
+    @work(thread=True)
+    def _checksums(self, base: str, names: list[str], algorithm: str) -> None:
+        self.call_from_thread(self.status, T("Počítajú sa kontrolné súčty…"))
+        lines = []
+        if is_remote(base):
+            host, inner = split_remote(base)
+            tool = {"sha256": "sha256sum", "md5": "md5sum", "sha1": "sha1sum", "sha512": "sha512sum"}[algorithm]
+            command = "cd -- " + remote_arg(inner or ".") + " && " + tool + " -- " + " ".join(shlex.quote(n) for n in names)
+            code, output = run_ssh(host, command, self.ssh_env, timeout=3600, want_output=True)
+            lines = output.splitlines() if code == 0 else [T("Chyba: %s") % output]
+        else:
+            for name in names:
+                try:
+                    lines.append(f"{core.file_digest(os.path.join(base, name), algorithm)}  {name}")
+                except OSError as problem:
+                    lines.append(f"{T('Chyba: %s') % problem}  {name}")
+        self.call_from_thread(self.status, "")
+        title = f"{algorithm.upper()} · {display_path(base)}"
+        self.call_from_thread(self.push_screen, Viewer(title, "\n".join(lines).encode("utf-8"), False))
 
     # --- heslá (volá AskpassServer z vlákna cez call_from_thread) ---
     def ask_password(self, request: dict, reply) -> None:
@@ -1379,7 +1901,20 @@ class Commander(App):
         self.push_screen(Ask(T("Heslo"), label, "", "OK", password=True, save_label=save), answered)
 
     def action_quit(self) -> None:
-        self.cancel_transfer()
+        active = [j for j in self.jobs if j.active]
+        if not active:
+            self.finish()
+            return
+
+        def answered(yes) -> None:
+            if yes:
+                for job in active:
+                    self.cancel_job(job)
+                self.finish()
+        self.push_screen(Confirm(T("Koniec"), T("Prenosy ešte bežia alebo čakajú (%d). Ukončiť a zrušiť ich?") % len(active),
+                                 T("Ukončiť"), danger=True), answered)
+
+    def finish(self) -> None:
         self.save_settings()
         self.askpass.close()
         self.exit()

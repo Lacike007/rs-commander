@@ -828,7 +828,8 @@ app. Use it on a server without a desktop, in a script, or in a scheduled backup
 
 **Two panes like mc:** `rscc ui` (or `rscc ui ~/Documents +backup`). Tab switches the pane, Insert or Shift+↑/↓ selects, F5 copies and F6
 moves to the other pane (verified with checksums), F7 new folder, F8 delete, F9 menu (mirror, verify, compare,
-theme), F10 quits, F1 lists all keys; Esc and a digit stand in for the F keys (Esc 5 = F5). Plain `rscc`
+theme), F10 quits, F1 lists all keys. Typing jumps to a name, Ctrl+F3–F6 sort, Ctrl+F filters, Ctrl+Space
+shows folder sizes; F5/F6 offer a dry run, speed limit and exclusions, and transfers queue up (Ctrl+T); Esc and a digit stand in for the F keys (Esc 5 = F5). Plain `rscc`
 prints the overview of commands (the first time it asks once whether to open the panes instead); after `rscc ui --default` (or F9 → Open the panes with plain rscc) it opens
 the panes instead – only in a terminal, scripts and cron are not affected. `rscc ui --no-default` switches back.
 

@@ -108,7 +108,8 @@ async def main() -> int:
             check(lp.selected == {"Photos"}, "Insert vyberie položku")
             await pilot.press("f5")
             await pilot.pause()
-            check(isinstance(app.screen, rscc_tui.Ask) and app.screen.query_one(rscc_tui.Input).value == str(right),
+            check(isinstance(app.screen, rscc_tui.TransferDialog)
+                  and app.screen.query_one("#destination", rscc_tui.Input).value == str(right),
                   "F5 ponúkne cieľ z druhého panela")
             await pilot.press("enter")
             await wait_for(pilot, lambda: (right / "Photos" / "a.jpg").exists() and app.transfer is None, 60)
@@ -123,7 +124,7 @@ async def main() -> int:
             lp.table.move_cursor(row=names(lp).index("notes.txt"))
             await pilot.press("escape", "6")
             await pilot.pause()
-            check(isinstance(app.screen, rscc_tui.Ask), "Esc a 6 otvorí presun (F6)")
+            check(isinstance(app.screen, rscc_tui.TransferDialog), "Esc a 6 otvorí presun (F6)")
             await pilot.press("enter")
             await wait_for(pilot, lambda: (right / "notes.txt").exists() and not (left / "notes.txt").exists()
                            and app.transfer is None, 60)
@@ -159,6 +160,83 @@ async def main() -> int:
             await wait_for(pilot, lambda: not (left / "x1.txt").exists() and not (left / "x2.txt").exists())
             check(not (left / "x1.txt").exists() and not (left / "x2.txt").exists() and (left / "x3.txt").exists(),
                   "F8 zmaže označené položky, ostatné nechá")
+
+            # rýchle hľadanie písaním, Backspace uberie znak, Esc zruší
+            lp.table.move_cursor(row=0)
+            await pilot.press("x", "3")
+            check(lp.current_name() == "x3.txt" and lp.search == "x3", "rýchle hľadanie skočí na meno")
+            await pilot.press("backspace")
+            check(lp.search == "x" and lp.path == str(left), "Backspace pri hľadaní uberie znak (nejde o úroveň vyššie)")
+            await pilot.press("escape")
+            check(lp.search == "", "Esc zruší hľadanie")
+            await pilot.pause(1.6)  # Esc a číslica (F-kláves) už neplatí
+
+            # triedenie a filter
+            (left / "big.bin").write_bytes(b"x" * 50_000)
+            await app.run_action("refresh")
+            await wait_for(pilot, lambda: "big.bin" in names(lp) and not lp.loading)
+            await app.run_action("sort('size')")
+            files = [n for n in names(lp) if n not in ("..", "Photos")]
+            check(files[0] == "big.bin" and lp.sort_key == "size", "triedenie podľa veľkosti (najväčšie navrchu)")
+            check("↓" in str(lp.table.columns[next(c for c in lp.table.columns if c.value == "size")].label),
+                  "šípka v hlavičke stĺpca")
+            await app.run_action("sort('name')")
+            lp.filter = "*.bin"
+            lp.populate()
+            check([n for n in names(lp) if n not in ("..", "Photos")] == ["big.bin"] and "Photos" in names(lp),
+                  "filter ukáže len zhodné súbory, priečinky ostanú")
+            lp.selected = {"x3.txt"}
+            lp.populate()
+            check(not lp.selected, "výber skrytých filtrom sa zruší")
+            lp.filter = ""
+            lp.populate()
+
+            # F5 nanečisto: nič sa neprenesie
+            lp.table.move_cursor(row=names(lp).index("big.bin"))
+            await pilot.press("f5")
+            await pilot.pause()
+            app.screen.query_one("#dry", rscc_tui.Checkbox).value = True
+            app.screen.query_one("#yes", rscc_tui.Button).press()
+            await pilot.pause(0.3)
+            await wait_for(pilot, lambda: app.transfer is None and not any(j.active for j in app.jobs), 60)
+            check(not (right / "big.bin").exists() and app.jobs[-1].state == "done", "F5 nanečisto nič neprenesie")
+
+            # fronta: dva prenosy, druhý čaká; čakajúci sa dá zrušiť
+            (left / "q1.bin").write_bytes(os.urandom(300_000))
+            (left / "q2.bin").write_bytes(os.urandom(300_000))
+            app.run_transfer("copy", [str(left / "q1.bin")], str(right), title="q1")
+            app.run_transfer("copy", [str(left / "q2.bin")], str(right), title="q2")
+            app.run_transfer("copy", [str(left / "x3.txt")], str(right), title="q3")
+            states = [j.state for j in app.jobs[-3:]]
+            check(states[0] == "running" and states[1:] == ["queued", "queued"], "druhý a tretí prenos čakajú vo fronte")
+            app.cancel_job(app.jobs[-1])
+            await wait_for(pilot, lambda: not any(j.active for j in app.jobs), 90)
+            check((right / "q1.bin").exists() and (right / "q2.bin").exists() and not (right / "x3.txt").exists()
+                  and app.jobs[-1].state == "cancelled", "fronta prebehne po jednom, zrušený sa nespustí")
+            await app.run_action("transfers")
+            await pilot.pause(0.6)
+            check(isinstance(app.screen, rscc_tui.TransfersScreen) and app.screen.query_one(rscc_tui.DataTable).row_count >= 3,
+                  "Ctrl+T ukáže prenosy")
+            await pilot.press("x")
+            await pilot.pause()
+            check(not app.jobs, "X vymaže dokončené")
+            await pilot.press("escape")
+
+            # veľkosť priečinka a kontrolné súčty
+            lp.table.move_cursor(row=names(lp).index("Photos"))
+            await app.run_action("dir_size")
+            await wait_for(pilot, lambda: "Photos" in lp.dir_sizes)
+            check(lp.dir_sizes.get("Photos") == 200_000, "veľkosť priečinka (Ctrl+Medzera)")
+            lp.table.move_cursor(row=names(lp).index("x3.txt"))
+            await app.run_action("checksums")
+            await pilot.pause()
+            app.screen.query_one(rscc_tui.OptionList).highlighted = 0
+            await pilot.press("enter")
+            await wait_for(pilot, lambda: isinstance(app.screen, rscc_tui.Viewer))
+            import hashlib
+            expected = hashlib.sha256(b"3").hexdigest()
+            check(isinstance(app.screen, rscc_tui.Viewer) and expected in app.screen.data.decode(), "kontrolné súčty SHA-256")
+            await pilot.press("escape")
 
             # téma
             before = app.theme

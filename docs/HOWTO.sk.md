@@ -810,7 +810,9 @@ Funguje aj dlhší názov `rsync-commander-cli`.
 
 **Dva panely ako v mc:** `rscc ui` (alebo `rscc ui ~/Dokumenty +zaloha`). Tab prepne panel, Insert alebo Shift+↑/↓ označuje, F5 kopíruje a F6
 presúva do druhého panela (s overením kontrolnými súčtami), F7 nový priečinok, F8 zmazať, F9 ponuka (zrkadlenie,
-overenie, porovnanie, téma), F10 koniec, F1 všetky klávesy; Esc a číslica nahradia F-klávesy (Esc 5 = F5).
+overenie, porovnanie, téma), F10 koniec, F1 všetky klávesy. Písaním skočíte na meno, Ctrl+F3–F6 triedi, Ctrl+F filtruje,
+Ctrl+Medzera ukáže veľkosť priečinkov; F5/F6 ponúkne nanečisto, limit rýchlosti a vynechanie súborov
+a prenosy čakajú vo fronte (Ctrl+T); Esc a číslica nahradia F-klávesy (Esc 5 = F5).
 Samotné `rscc` vypíše prehľad príkazov (prvýkrát sa raz opýta, či má radšej otvárať panely); po `rscc ui --default` (alebo F9 → Spúšťať panely samotným rscc) otvorí
 rovno panely – len v termináli, skripty a cron sa to netýka. Späť: `rscc ui --no-default`.
 
