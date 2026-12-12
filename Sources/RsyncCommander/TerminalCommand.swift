@@ -1,3 +1,5 @@
+// Len macOS: tento súbor potrebuje AppKit. Na Linuxe a vo Windowse sa zostavuje iba jadro bez okien.
+#if canImport(AppKit)
 import AppKit
 
 /// Pomocník → Terminálová verzia…: príkaz `rscc` (aj `rsync-commander-cli`) z balíka appky prepojí
@@ -162,3 +164,4 @@ enum TerminalCommand {
 struct TerminalCommandError: Error {
     let message: String
 }
+#endif
