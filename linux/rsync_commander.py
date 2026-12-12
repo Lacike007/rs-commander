@@ -42,7 +42,7 @@ import zlib
 import urllib.error
 import urllib.parse
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -375,6 +375,18 @@ EN = {
     "Disk je pripojený – nájdete ho aj v ponuke Disky.": "The disk is mounted – you also find it in the Disks menu.",
     "Disk je pripojený. Správca súborov ho otvorí; v paneloch chýba gvfs-fuse.":
         "The disk is mounted. The file manager opens it; the panes lack gvfs-fuse.",
+    "Už beží iný prenos": "Another transfer is already running",
+    "„%s“ môže začať hneď popri ňom, alebo počkať vo fronte, kým skončí to, čo beží teraz. Prenosy vo fronte idú po jednom.": "“%s” can start right away alongside it, or wait in the queue until what is running now has finished. Queued transfers run one at a time.",
+    "Do fronty": "Queue",
+    "Nabudúce sa nepýtať (dá sa zmeniť v Nastaveniach)": "Don’t ask next time (can be changed in Settings)",
+    "Posunúť vo fronte dopredu": "Move up in the queue",
+    "Posunúť vo fronte dozadu": "Move down in the queue",
+    "Opýtať sa": "Ask",
+    "Zaradiť do fronty": "Add to the queue",
+    "Spustiť hneď popri ňom": "Start now alongside it",
+    "Prenos vo fronte počká, kým skončí všetko, čo bežalo, keď ste ho zadali, a prenosy pred ním vo fronte. V okne Prenosy sa dá spustiť hneď alebo posunúť vo fronte.": "A queued transfer waits until everything that was running when you added it, and the transfers ahead of it in the queue, have finished. In the Transfers window you can start it right away or move it in the queue.",
+    "Keď už beží iný prenos:": "When another transfer is already running:",
+    "Beží viac prenosov naraz: ktorý ukázať vo výpise a v riadku s priebehom": "Several transfers are running: which one to show in the output and in the progress row",
     "Beží prenosov: %d": "Transfers running: %d", "Spustiť hneď": "Start Now",
     "Jadro rsynccommander sa nenašlo": "The rsynccommander engine was not found",
     "Prenosy…": "Transfers…", "Prenosy": "Transfers", "Okno so zoznamom prenosov": "Window with the list of transfers",
@@ -2696,6 +2708,15 @@ class Prefs:
     @staticmethod
     def set(key: str, value) -> None:
         Favorites.settings().setValue(key, value)
+
+    @staticmethod
+    def when_busy() -> str:
+        """Čo s novým prenosom, keď už iný beží: "ask", "queue" alebo "now" (ako na macOS). Staré nastavenie
+        „Prenosy spúšťať po jednom (fronta)“ sa prenesie ako „do fronty“."""
+        value = Prefs.text("whenBusy")
+        if value in ("ask", "queue", "now"):
+            return value
+        return "queue" if Prefs.flag("queueTransfers") else "ask"
 
 
 class Recents:
@@ -6013,6 +6034,11 @@ class Job:
     # Fáza z jadra (transfer, verify, delete, cleanup) a či overenie kontrolnými súčtami prešlo.
     phase: str = ""
     verified: bool = False
+    # Fronta: na ktoré prenosy čaká (tie, čo bežali pri zadaní) a či bol spustený z fronty.
+    waits_for: list = field(default_factory=list)
+    from_queue: bool = False
+    # Výstup rsyncu tohto prenosu (koniec), aby sa dal ukázať vo výpise aj po prepnutí z iného prenosu.
+    raw: str = ""
 
     @property
     def verifying(self) -> bool:
@@ -6040,8 +6066,18 @@ class Transfers(QWidget):
         self.jobs: list[Job] = []
         self.queue: list[Job] = []
         self.active: list[Job] = []
-        # Prenos, ktorého priebeh ukazuje riadok pod panelmi.
+        # Prenos, ktorého priebeh ukazuje riadok pod panelmi a výstup výpis.
         self.shown: Job | None = None
+        self.log_job: Job | None = None
+        # Pri viacerých bežiacich prenosoch výber, ktorý ukázať (ako na macOS).
+        self.picker = QComboBox()
+        self.picker.setToolTip(T("Beží viac prenosov naraz: ktorý ukázať vo výpise a v riadku s priebehom"))
+        self.picker.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.picker.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.picker.setMinimumContentsLength(18)
+        self.picker.hide()
+        self.picker.activated.connect(self._picked)
+        self._picker_jobs: list[Job] = []
 
         self.idle_text = T("Tab prepína panely · Enter otvorí · Backspace o úroveň vyššie · F4 upraviť · F5 kopírovať · F6 presunúť · F2 premenovať · F7 nový priečinok · F8 zmazať")
         self.label = QLabel(self.idle_text)
@@ -6077,6 +6113,7 @@ class Transfers(QWidget):
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
         row.addWidget(self.log_toggle)
+        row.addWidget(self.picker)
         row.addWidget(self.label, 1)
         row.addWidget(self.progress)
         row.addWidget(self.pause_button)
@@ -6107,8 +6144,34 @@ class Transfers(QWidget):
         self.cancel_button.setText(T("Zrušiť prenos") + (" ▾" if len(self.cancellable()) > 1 else ""))
         self.pause_button.setText(T("Pokračovať") if job and job.state == "paused" else T("Pozastaviť"))
 
+    def _update_picker(self) -> None:
+        if self._picker_jobs != self.active:
+            self._picker_jobs = list(self.active)
+            self.picker.clear()
+            for index, job in enumerate(self._picker_jobs):
+                self.picker.addItem(f"{index + 1}. {job.title}")
+        self.picker.setVisible(len(self.active) > 1)
+        if self.current in self._picker_jobs:
+            self.picker.setCurrentIndex(self._picker_jobs.index(self.current))
+
+    def _picked(self, index: int) -> None:
+        if 0 <= index < len(self._picker_jobs):
+            self.follow(self._picker_jobs[index])
+
+    def follow(self, job: Job) -> None:
+        """Výpis a riadok s priebehom ukážu tento prenos (výpis od začiatku jeho výstupu)."""
+        self.shown = self.log_job = job
+        self.log.clear()
+        self._output_open = False
+        self.note(f"— {job.title}")
+        if job.raw:
+            self.write_output(job.raw)
+        self._summary()
+        self.update_buttons()
+
     def _summary(self) -> None:
         """Riadok pod panelmi: zobrazený prenos, koľko ich beží a koľko čaká."""
+        self._update_picker()
         job = self.current
         if job is None:
             self.progress.hide()
@@ -6127,22 +6190,84 @@ class Transfers(QWidget):
             self.progress.setValue(job.percent)
         self.progress.show()
 
-    def add(self, job: Job) -> None:
+    def add(self, job: Job, how: str | None = None) -> bool:
+        """`how` "now" / "queue", None = podľa nastavenia „Keď už beží iný prenos“ (pri „Opýtať sa“ otázka).
+        Vráti False, keď používateľ prenos zrušil."""
+        if self.active or self.queue:
+            how = how or self.ask_when_busy(job)
+            if how is None:
+                return False
+        else:
+            how = "now"
         Recents.record(job.destination)
         job.state, job.text = "queued", T("čaká vo fronte")
         self.jobs.append(job)
-        if self.active and Prefs.flag("queueTransfers"):
+        if how == "queue":
+            job.waits_for = list(self.active)
             self.queue.append(job)
             self._summary()
             self.update_buttons()
+            self.start_next()
         else:
             self.start(job)
         self.changed.emit()
+        return True
+
+    def ask_when_busy(self, job: Job) -> str | None:
+        """Otázka, keď už iný prenos beží: hneď popri ňom, alebo do fronty. None = zrušiť."""
+        choice = Prefs.when_busy()
+        if choice != "ask":
+            return choice
+        box = QMessageBox(self.window())
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle("Rsync Commander")
+        box.setText(T("Už beží iný prenos"))
+        box.setInformativeText(T("„%s“ môže začať hneď popri ňom, alebo počkať vo fronte, kým skončí to, čo beží teraz. Prenosy vo fronte idú po jednom.") % job.title)
+        queue = box.addButton(T("Do fronty"), QMessageBox.ButtonRole.AcceptRole)
+        now = box.addButton(T("Spustiť hneď"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(T("Zrušiť"), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(queue)
+        remember = QCheckBox(T("Nabudúce sa nepýtať (dá sa zmeniť v Nastaveniach)"))
+        box.setCheckBox(remember)
+        box.exec()
+        clicked = box.clickedButton()
+        result = "queue" if clicked is queue else "now" if clicked is now else None
+        if result and remember.isChecked():
+            Prefs.set("whenBusy", result)
+        return result
+
+    def start_next(self) -> None:
+        """Spustí prvý prenos z fronty, keď skončilo všetko, na čo čaká, a nebeží iný prenos z fronty."""
+        if not self.queue:
+            return
+        job = self.queue[0]
+        if any(j.from_queue or j in job.waits_for for j in self.active):
+            return
+        job.from_queue = True
+        job.waits_for = []
+        self.start(job)
+
+    def move_in_queue(self, job: Job, delta: int) -> None:
+        """Posunie prenos vo fronte o jedno miesto (-1 = skôr, +1 = neskôr)."""
+        if job not in self.queue:
+            return
+        index = self.queue.index(job)
+        target = index + delta
+        if not 0 <= target < len(self.queue):
+            return
+        other = self.queue[target]
+        self.queue[index], self.queue[target] = other, job
+        # Fronta ide po jednom: obom stačí čakať na to, na čo čakal ktorýkoľvek z nich.
+        union = job.waits_for + [j for j in other.waits_for if j not in job.waits_for]
+        job.waits_for, other.waits_for = list(union), list(union)
+        self.changed.emit()
+        self.start_next()
 
     def start(self, job: Job) -> None:
         """Spustí úlohu hneď – novú, alebo čakajúcu vo fronte („Spustiť hneď“)."""
         if job in self.queue:
             self.queue.remove(job)
+            job.waits_for = []
         if job.process is not None or job not in self.jobs:
             return
         if not ENGINE:
@@ -6162,7 +6287,8 @@ class Transfers(QWidget):
             lambda error: self._done(job, 127) if error == QProcess.ProcessError.FailedToStart else None)
         job.process = process
         self.active.append(job)
-        self.shown = job
+        self.shown = self.log_job = job
+        job.raw = ""
         self.note(f"\n— {job.title}")
         self._summary()
         self.update_buttons()
@@ -6238,7 +6364,12 @@ class Transfers(QWidget):
                 self.note(raw.decode("utf-8", "replace"))
                 continue
             if "output" in event:
-                self.write_output(str(event["output"]))
+                chunk = str(event["output"])
+                job.raw = (job.raw + chunk)[-200_000:]
+                # Pri viacerých prenosoch by sa výstupy miešali: výpis ukazuje len sledovaný prenos.
+                if job is self.log_job or self.log_job not in self.active:
+                    self.log_job = job
+                    self.write_output(chunk)
                 continue
             job.text = event.get("text", "")
             job.phase = event.get("phase", job.phase)
@@ -6273,13 +6404,13 @@ class Transfers(QWidget):
         if self.active:
             self._summary()
         else:
+            self._update_picker()
             self.progress.hide()
             self.label.setText(f"{job.title}  ·  {result.get('text', '')}")
         self.update_buttons()
         # Ďalší prenos z fronty sa spustí skôr, než sa ukáže okno s výsledkom: inak by fronta stála,
         # kým okno niekto nezavrie.
-        if self.queue and not self.active:
-            self.start(self.queue[0])
+        self.start_next()
         self.finishedJob.emit(job, result)
         self.changed.emit()
 
@@ -6304,6 +6435,7 @@ class Transfers(QWidget):
             job.state, job.text = "cancelled", T("zrušené")
             self._summary()
             self.update_buttons()
+            self.start_next()
             self.changed.emit()
         elif job.process and job.process.processId():
             job.cancelling = True
@@ -6599,6 +6731,12 @@ def fill_job_menu(menu: QMenu, transfers: "Transfers", job: "Job") -> None:
     active = job.state in ("queued", "running", "paused")
     if job.state == "queued":
         menu.addAction(T("Spustiť hneď"), lambda: transfers.start(job))
+        if job in transfers.queue:
+            index = transfers.queue.index(job)
+            if index > 0:
+                menu.addAction(T("Posunúť vo fronte dopredu"), lambda: transfers.move_in_queue(job, -1))
+            if index < len(transfers.queue) - 1:
+                menu.addAction(T("Posunúť vo fronte dozadu"), lambda: transfers.move_in_queue(job, 1))
         menu.addSeparator()
     elif active:
         menu.addAction(T("Pokračovať") if job.state == "paused" else T("Pozastaviť"), lambda: transfers.toggle_pause(job))
@@ -7315,7 +7453,8 @@ class Scheduler(QObject):
         self.running[id(transfer)] = item_id
         self.jobs[id(transfer)] = transfer
         self.update(item_id, lambda i: i.update(lastRun=time.time(), runningSnapshot=snapshot))
-        self.window_.transfers.add(transfer)
+        # Pri naplánovanom prenose nikto nemusí sedieť pri počítači: bez otázky, „Opýtať sa“ = spustiť hneď.
+        self.window_.transfers.add(transfer, "queue" if Prefs.when_busy() == "queue" else "now")
 
     def job_finished(self, job: Job | None, result: dict) -> bool:
         """Volá okno po každom prenose. True = prenos spustil plánovač a sám ho vybavil (žiadne okno s chybou)."""
@@ -12658,8 +12797,12 @@ class SettingsDialog(QDialog):
             return box
         self.overwrite = toggle("Pred prepísaním súborov v cieli sa opýtať", "askBeforeOverwrite",
                                 "Pred kopírovaním a presunom appka zistí, ktoré súbory v cieli už sú a líšia sa, a spýta sa, čo s nimi. Pri veľkých priečinkoch na serveri to chvíľu trvá.")
-        self.queue = toggle("Prenosy spúšťať po jednom (fronta)", "queueTransfers",
-                            "Nový prenos počká, kým dobehne ten, čo práve beží. Čakajúci sa dá spustiť hneď z okna Prenosy.")
+        self.busy = QComboBox()
+        for value, title in (("ask", "Opýtať sa"), ("queue", "Zaradiť do fronty"), ("now", "Spustiť hneď popri ňom")):
+            self.busy.addItem(T(title), value)
+        self.busy.setCurrentIndex(max(0, self.busy.findData(Prefs.when_busy())))
+        self.busy.setToolTip(T("Prenos vo fronte počká, kým skončí všetko, čo bežalo, keď ste ho zadali, a prenosy pred ním vo fronte. V okne Prenosy sa dá spustiť hneď alebo posunúť vo fronte."))
+        self.busy.activated.connect(lambda _i: Prefs.set("whenBusy", self.busy.currentData()))
         self.updates = toggle("Raz denne skontrolovať, či vyšla nová verzia", "checkForUpdates",
                               "Pri štarte, najviac raz za deň, sa appka spýta GitHubu na číslo posledného vydania. Neposiela pri tom nič o vás ani o vašich súboroch (GitHub vidí len vašu IP adresu, ako pri návšteve stránky) a nič sama nesťahuje. Je to jej jediné spojenie mimo vašich serverov.")
         self.recent_limit = QComboBox()
@@ -12718,7 +12861,11 @@ class SettingsDialog(QDialog):
         layout.addWidget(tray_note)
         layout.addLayout(form)
         layout.addWidget(self.overwrite)
-        layout.addWidget(self.queue)
+        busy_row = QHBoxLayout()
+        busy_row.addWidget(QLabel(T("Keď už beží iný prenos:")))
+        busy_row.addWidget(self.busy)
+        busy_row.addStretch(1)
+        layout.addLayout(busy_row)
         layout.addWidget(self.updates)
         # Uložené heslá k serverom: osobne si ich vypne každý; pre celý počítač len správca (pkexec / UAC).
         self.passwords_box = QCheckBox(T("Ukladať heslá k serverom do peňaženky systému"))

@@ -40,6 +40,13 @@ from textual.widgets.option_list import Option
 core = None  # modul rscc (nastaví run)
 
 EN = {
+    "Spustiť hneď popri ňom": "Start now alongside it",
+    "Prenos zrušený – nič sa nezmenilo.": "Transfer cancelled – nothing changed.",
+    "P pozastaviť / pokračovať · N spustiť hneď · - + posunúť vo fronte · Delete zrušiť · X vymazať dokončené · Esc": "P pause / resume · N start now · - + move in the queue · Delete cancel · X clear finished · Esc",
+    "Už beží iný prenos – „%s“": "Another transfer is already running – “%s”",
+    "Do fronty – počká, kým skončí to, čo beží teraz": "Queue – waits until what is running now has finished",
+    "Prenos je vo fronte – spustí sa, keď skončí to, čo beží teraz (Ctrl+T).": "The transfer is queued – it starts when what is running now has finished (Ctrl+T).",
+    "beží: %d": "running: %d",
     "Názov": "Name",
     "Veľkosť": "Size",
     "Zmenené": "Modified",
@@ -967,6 +974,10 @@ class Job:
         self.process: subprocess.Popen | None = None
         self.result: dict = {}
         self.cleanup: list[str] = []   # dočasné priečinky (rozbalené z archívu), zmažú sa po prenose
+        # Fronta: či čaká vo fronte (inak sa spustí hneď), na ktoré prenosy čaká a či bol spustený z fronty.
+        self.queued = False
+        self.waits_for: set[int] = set()
+        self.from_queue = False
 
     @property
     def active(self) -> bool:
@@ -987,7 +998,9 @@ class TransfersScreen(ModalScreen):
     TransfersScreen .hint { height: 1; color: $text-muted; }
     """
     BINDINGS = [Binding("escape,ctrl+t,f10", "close", show=False), Binding("p", "pause", show=False),
-                Binding("delete,c", "cancel_job", show=False), Binding("x", "clear", show=False)]
+                Binding("delete,c", "cancel_job", show=False), Binding("x", "clear", show=False),
+                Binding("n", "start_now", show=False), Binding("minus", "earlier", show=False),
+                Binding("plus,equals_sign", "later", show=False)]
 
     def compose(self) -> ComposeResult:
         with Vertical():
@@ -997,7 +1010,7 @@ class TransfersScreen(ModalScreen):
             table.add_column(T("Prenos"), key="what")
             table.add_column(T("Priebeh"), key="text")
             yield table
-            yield Static(Text(T("P pozastaviť / pokračovať · Delete zrušiť · X vymazať dokončené · Esc zavrieť")),
+            yield Static(Text(T("P pozastaviť / pokračovať · N spustiť hneď · - + posunúť vo fronte · Delete zrušiť · X vymazať dokončené · Esc")),
                          classes="hint")
 
     def on_mount(self) -> None:
@@ -1034,6 +1047,25 @@ class TransfersScreen(ModalScreen):
         if job:
             self.app.cancel_job(job)  # type: ignore[attr-defined]
             self.refresh_rows()
+
+    def action_start_now(self) -> None:
+        job = self.selected_job()
+        if job:
+            self.app.start_now(job)  # type: ignore[attr-defined]
+            self.refresh_rows()
+
+    def action_earlier(self) -> None:
+        self._move(-1)
+
+    def action_later(self) -> None:
+        self._move(1)
+
+    def _move(self, delta: int) -> None:
+        job = self.selected_job()
+        if job and self.app.move_in_queue(job, delta):  # type: ignore[attr-defined]
+            self.refresh_rows()
+            table = self.query_one(DataTable)
+            table.move_cursor(row=table.get_row_index(str(job.id)), animate=False)
 
     def action_clear(self) -> None:
         self.app.jobs[:] = [j for j in self.app.jobs if j.active]  # type: ignore[attr-defined]
@@ -2791,31 +2823,79 @@ class Commander(App):
 
     def run_transfer(self, mode: str, sources: list[str], destination: str, contents: bool = False,
                      extra: list[str] | None = None, title: str = "", cleanup: list[str] | None = None) -> None:
-        """Prenos do fronty; ďalší sa spustí, keď predošlý skončí."""
+        """Prenos; keď už iný beží, otázka: spustiť hneď popri ňom, alebo do fronty (prenosy vo fronte idú po jednom)."""
         arguments = ["--headless", mode, destination, *sources]
         if contents:
             arguments.append("--contents")
         arguments += extra or []
         job = Job(mode, sources, destination, arguments, title or f"{mode}: {display_path(destination)}")
         job.cleanup = cleanup or []
-        self.jobs.append(job)
-        if any(j.state == "running" for j in self.jobs):
-            self.notify(T("Prenos je vo fronte – spustí sa po tom, ktorý práve beží (Ctrl+T)."), markup=False)
-        self.pump()
+        if not any(j.active for j in self.jobs):
+            self.jobs.append(job)
+            self.pump()
+            return
+
+        def chosen(how: str | None) -> None:
+            if how is None:
+                self.status(T("Prenos zrušený – nič sa nezmenilo."))
+                return
+            job.queued = how == "queue"
+            job.waits_for = {j.id for j in self.jobs if j.state == "running"} if job.queued else set()
+            self.jobs.append(job)
+            if job.queued:
+                self.notify(T("Prenos je vo fronte – spustí sa, keď skončí to, čo beží teraz (Ctrl+T)."), markup=False)
+            self.pump()
+
+        self.push_screen(Choose(T("Už beží iný prenos – „%s“") % core.safe(job.title),
+                                [("queue", T("Do fronty – počká, kým skončí to, čo beží teraz")),
+                                 ("now", T("Spustiť hneď popri ňom"))]), chosen)
+
+    def _launch(self, job: Job) -> None:
+        job.state = "running"
+        job.text = T("Prenos")
+        self.query_one("#bar", ProgressBar).update(progress=0)
+        self._transfer(job)
 
     def pump(self) -> None:
-        """Spustí ďalší čakajúci prenos a obnoví riadok s priebehom."""
-        if not any(j.state == "running" for j in self.jobs):
-            job = next((j for j in self.jobs if j.state == "queued"), None)
-            if job is not None:
-                job.state = "running"
-                job.text = T("Prenos")
-                self.query_one("#bar", ProgressBar).update(progress=0)
-                self._transfer(job)
+        """Spustí prenosy, ktoré nečakajú vo fronte, a prvý z fronty, keď skončilo všetko, na čo čaká;
+        obnoví riadok s priebehom."""
+        for job in [j for j in self.jobs if j.state == "queued" and not j.queued]:
+            self._launch(job)
+        running = [j for j in self.jobs if j.state == "running"]
+        first = next((j for j in self.jobs if j.state == "queued" and j.queued), None)
+        if first is not None and not any(j.from_queue or j.id in first.waits_for for j in running):
+            first.from_queue = True
+            first.waits_for = set()
+            self._launch(first)
         self.show_progress()
 
+    def start_now(self, job: Job) -> None:
+        """Prenos z fronty sa spustí hneď popri tých, čo bežia."""
+        if job.state == "queued":
+            job.queued = False
+            job.waits_for = set()
+            self.pump()
+
+    def move_in_queue(self, job: Job, delta: int) -> bool:
+        """Posunie čakajúci prenos vo fronte o jedno miesto (-1 skôr, +1 neskôr)."""
+        waiting = [j for j in self.jobs if j.state == "queued" and j.queued]
+        if job not in waiting:
+            return False
+        index = waiting.index(job)
+        if not 0 <= index + delta < len(waiting):
+            return False
+        other = waiting[index + delta]
+        a, b = self.jobs.index(job), self.jobs.index(other)
+        self.jobs[a], self.jobs[b] = other, job
+        # Fronta ide po jednom: obom stačí čakať na to, na čo čakal ktorýkoľvek z nich.
+        union = job.waits_for | other.waits_for
+        job.waits_for, other.waits_for = set(union), set(union)
+        self.pump()
+        return True
+
     def show_progress(self) -> None:
-        job = next((j for j in self.jobs if j.state == "running"), None)
+        running = [j for j in self.jobs if j.state == "running"]
+        job = running[0] if running else None
         panel = self.query_one("#progress")
         if job is None:
             panel.remove_class("running")
@@ -2823,6 +2903,8 @@ class Commander(App):
         panel.add_class("running")
         waiting = sum(1 for j in self.jobs if j.state == "queued")
         text = ("⏸ " if job.paused else "🛡 " if job.result.get("phase") == "verify" else "") + core.safe(job.text)
+        if len(running) > 1:
+            text += "  · " + T("beží: %d") % len(running)
         if waiting:
             text += "  · " + T("vo fronte: %d") % waiting
         self.query_one("#progress-text", Static).update(Text(text, style="bold cyan" if job.result.get("phase") == "verify" else ""))
@@ -2916,7 +2998,7 @@ class Commander(App):
         if job.state == "queued":
             job.state = "cancelled"
             job.text = T("Zrušené.")
-            self.show_progress()
+            self.pump()
         elif job.state == "running":
             job.state = "cancelled"
             job.text = T("Prenos sa ruší…")

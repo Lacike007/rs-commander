@@ -1276,5 +1276,17 @@
  "Overuje sa obsah kontrolnými súčtami…": "Verificando el contenido con sumas de comprobación…",
  " · overené": " · verificado",
  "Po prenose sa zdroj a cieľ porovnávajú kontrolnými súčtami. Pri veľkých súboroch to chvíľu trvá.": "Tras la transferencia, el origen y el destino se comparan con sumas de comprobación. Con archivos grandes tarda un poco.",
- "Zdroj a cieľ sa po prenose zhodujú (overené kontrolnými súčtami).": "El origen y el destino coinciden tras la transferencia (verificado con sumas de comprobación)."
+ "Zdroj a cieľ sa po prenose zhodujú (overené kontrolnými súčtami).": "El origen y el destino coinciden tras la transferencia (verificado con sumas de comprobación).",
+ "Už beží iný prenos": "Ya hay otra transferencia en curso",
+ "„%@“ môže začať hneď popri ňom, alebo počkať vo fronte, kým skončí to, čo beží teraz. Prenosy vo fronte idú po jednom.": "“%@” puede empezar ahora mismo a la vez, o esperar en la cola a que termine lo que se está ejecutando. Las transferencias en cola se ejecutan de una en una.",
+ "Do fronty": "A la cola",
+ "Nabudúce sa nepýtať (dá sa zmeniť v Nastaveniach)": "No volver a preguntar (se puede cambiar en Ajustes)",
+ "Posunúť vo fronte dopredu": "Adelantar en la cola",
+ "Posunúť vo fronte dozadu": "Retrasar en la cola",
+ "Opýtať sa": "Preguntar",
+ "Zaradiť do fronty": "Poner en la cola",
+ "Spustiť hneď popri ňom": "Iniciar ahora a la vez",
+ "Prenos vo fronte počká, kým skončí všetko, čo bežalo, keď ste ho zadali, a prenosy pred ním vo fronte. V okne Prenosy sa dá spustiť hneď alebo posunúť vo fronte.": "Una transferencia en cola espera a que terminen todas las que estaban en curso cuando la añadió y las que van delante en la cola. En la ventana Transferencias puede iniciarla de inmediato o moverla en la cola.",
+ "Keď už beží iný prenos:": "Cuando ya hay otra transferencia en curso:",
+ "Beží viac prenosov naraz: ktorý ukázať vo výpise a v riadku s priebehom": "Hay varias transferencias en curso: cuál mostrar en la salida y en la fila de progreso"
 }

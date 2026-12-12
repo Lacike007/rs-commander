@@ -1276,5 +1276,17 @@
  "Overuje sa obsah kontrolnými súčtami…": "Weryfikowanie zawartości sumami kontrolnymi…",
  " · overené": " · zweryfikowano",
  "Po prenose sa zdroj a cieľ porovnávajú kontrolnými súčtami. Pri veľkých súboroch to chvíľu trvá.": "Po przesłaniu źródło i cel są porównywane sumami kontrolnymi. Przy dużych plikach trwa to chwilę.",
- "Zdroj a cieľ sa po prenose zhodujú (overené kontrolnými súčtami).": "Źródło i cel są zgodne po przesłaniu (zweryfikowano sumami kontrolnymi)."
+ "Zdroj a cieľ sa po prenose zhodujú (overené kontrolnými súčtami).": "Źródło i cel są zgodne po przesłaniu (zweryfikowano sumami kontrolnymi).",
+ "Už beží iný prenos": "Inny transfer już trwa",
+ "„%@“ môže začať hneď popri ňom, alebo počkať vo fronte, kým skončí to, čo beží teraz. Prenosy vo fronte idú po jednom.": "„%@” może ruszyć od razu obok niego albo poczekać w kolejce, aż skończy się to, co trwa teraz. Transfery w kolejce działają po jednym.",
+ "Do fronty": "Do kolejki",
+ "Nabudúce sa nepýtať (dá sa zmeniť v Nastaveniach)": "Nie pytaj następnym razem (można zmienić w Ustawieniach)",
+ "Posunúť vo fronte dopredu": "Przesuń w kolejce do przodu",
+ "Posunúť vo fronte dozadu": "Przesuń w kolejce do tyłu",
+ "Opýtať sa": "Zapytaj",
+ "Zaradiť do fronty": "Dodaj do kolejki",
+ "Spustiť hneď popri ňom": "Uruchom od razu obok niego",
+ "Prenos vo fronte počká, kým skončí všetko, čo bežalo, keď ste ho zadali, a prenosy pred ním vo fronte. V okne Prenosy sa dá spustiť hneď alebo posunúť vo fronte.": "Transfer w kolejce czeka, aż skończy się wszystko, co trwało w chwili jego dodania, oraz transfery przed nim w kolejce. W oknie Transfery można go uruchomić od razu albo przesunąć w kolejce.",
+ "Keď už beží iný prenos:": "Gdy inny transfer już trwa:",
+ "Beží viac prenosov naraz: ktorý ukázať vo výpise a v riadku s priebehom": "Trwa kilka transferów naraz: który pokazać w wynikach i w wierszu postępu"
 }

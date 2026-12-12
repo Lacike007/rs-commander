@@ -211,15 +211,31 @@ async def main() -> int:
             # fronta: dva prenosy, druhý čaká; čakajúci sa dá zrušiť
             (left / "q1.bin").write_bytes(os.urandom(300_000))
             (left / "q2.bin").write_bytes(os.urandom(300_000))
-            app.run_transfer("copy", [str(left / "q1.bin")], str(right), title="q1")
-            app.run_transfer("copy", [str(left / "q2.bin")], str(right), title="q2")
-            app.run_transfer("copy", [str(left / "x3.txt")], str(right), title="q3")
+            app.run_transfer("copy", [str(left / "q1.bin")], str(right), title="q1", extra=["--bw", "0.05"])
+            check(not isinstance(app.screen, rscc_tui.Choose), "prvý prenos sa spustí bez otázky")
+            for title, path in (("q2", "q2.bin"), ("q3", "x3.txt")):
+                app.run_transfer("copy", [str(left / path)], str(right), title=title)
+                await pilot.pause()
+                check(isinstance(app.screen, rscc_tui.Choose), f"{title}: otázka hneď alebo do fronty")
+                app.screen.dismiss("queue")
+                await pilot.pause()
             states = [j.state for j in app.jobs[-3:]]
             check(states[0] == "running" and states[1:] == ["queued", "queued"], "druhý a tretí prenos čakajú vo fronte")
-            app.cancel_job(app.jobs[-1])
+            check(app.move_in_queue(app.jobs[-1], -1) and [j.title for j in app.jobs[-2:]] == ["q3", "q2"]
+                  and app.jobs[-2].state == "queued", "posunutie vo fronte dopredu, stále čaká")
+            app.move_in_queue(app.jobs[-2], 1)
+            (left / "q4.txt").write_text("hneď")
+            app.run_transfer("copy", [str(left / "q4.txt")], str(right), title="q4")
+            await pilot.pause()
+            app.screen.dismiss("now")
+            await pilot.pause()
+            await wait_for(pilot, lambda: (right / "q4.txt").exists() and app.jobs[-1].state == "done", 30)
+            check(app.jobs[-1].state == "done" and app.jobs[-4].state == "running",
+                  "„Spustiť hneď“ beží popri prenose, fronta čaká")
+            app.cancel_job(app.jobs[-2])
             await wait_for(pilot, lambda: not any(j.active for j in app.jobs), 90)
             check((right / "q1.bin").exists() and (right / "q2.bin").exists() and not (right / "x3.txt").exists()
-                  and app.jobs[-1].state == "cancelled", "fronta prebehne po jednom, zrušený sa nespustí")
+                  and app.jobs[-2].state == "cancelled", "fronta prebehne po jednom, zrušený sa nespustí")
             await app.run_action("transfers")
             await pilot.pause(0.6)
             check(isinstance(app.screen, rscc_tui.TransfersScreen) and app.screen.query_one(rscc_tui.DataTable).row_count >= 3,

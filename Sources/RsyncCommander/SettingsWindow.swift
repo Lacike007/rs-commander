@@ -18,7 +18,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let machinePolicyLabel = NSTextField(labelWithString: "")
     private let machinePolicyButton = NSButton(title: L("Zmeniť pre celý Mac…"), target: nil, action: nil)
     private let panesToggle = NSButton(checkboxWithTitle: L("Terminál: samotné rscc otvorí dva panely (inak len príkazy; panely vždy cez rscc ui)"), target: nil, action: nil)
-    private let queueToggle = NSButton(checkboxWithTitle: L("Prenosy spúšťať po jednom (fronta)"), target: nil, action: nil)
+    private let busyPopup = NSPopUpButton()
+    private let busyChoices: [Preferences.WhenBusy] = [.ask, .queue, .now]
     private let folderToggle = NSButton(checkboxWithTitle: L("„Ukázať vo Finderi“ otvárať v Rsync Commanderi"), target: nil, action: nil)
     private let appearances = ["system", "light", "dark"]
     private let themePopup = NSPopUpButton()
@@ -145,10 +146,11 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         toolsButton.action = #selector(toolsTapped)
         toolsButton.bezelStyle = .rounded
 
-        queueToggle.target = self
-        queueToggle.action = #selector(queueToggled)
-        queueToggle.state = Preferences.queueTransfers ? .on : .off
-        queueToggle.toolTip = L("Nový prenos počká, kým dobehne ten, čo práve beží. Čakajúci sa dá spustiť hneď z okna Prenosy.")
+        busyPopup.addItems(withTitles: [L("Opýtať sa"), L("Zaradiť do fronty"), L("Spustiť hneď popri ňom")])
+        busyPopup.selectItem(at: busyChoices.firstIndex(of: Preferences.whenBusy) ?? 0)
+        busyPopup.target = self
+        busyPopup.action = #selector(busyChosen)
+        busyPopup.toolTip = L("Prenos vo fronte počká, kým skončí všetko, čo bežalo, keď ste ho zadali, a prenosy pred ním vo fronte. V okne Prenosy sa dá spustiť hneď alebo posunúť vo fronte.")
 
         for count in Preferences.recentLimitChoices {
             recentPopup.addItem(withTitle: count == 0 ? L("Nezobrazovať") : "\(count)")
@@ -163,6 +165,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         recentClear.controlSize = .small
         recentClear.isEnabled = !Preferences.recentDestinations.isEmpty
         recentClear.toolTip = L("Zabudne všetky naposledy použité ciele.")
+        let busyRow = NSStackView(views: [NSTextField(labelWithString: L("Keď už beží iný prenos:")), busyPopup])
+        busyRow.orientation = .horizontal
+        busyRow.spacing = 8
         let recentRow = NSStackView(views: [NSTextField(labelWithString: L("Naposledy použité ciele:")), recentPopup, recentClear])
         recentRow.orientation = .horizontal
         recentRow.spacing = 8
@@ -179,7 +184,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         version.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
         version.textColor = .secondaryLabelColor
         version.isSelectable = true
-        let column = NSStackView(views: [iconToggle, note, languageRow, appearanceRow, themeRow, customBox, editorRow, recentRow, overwriteToggle, queueToggle, folderToggle, savePasswordsToggle, passwordsPolicyRow(), confirmToggle, updateToggle, panesToggle, toolsButton, version])
+        let column = NSStackView(views: [iconToggle, note, languageRow, appearanceRow, themeRow, customBox, editorRow, recentRow, overwriteToggle, busyRow, folderToggle, savePasswordsToggle, passwordsPolicyRow(), confirmToggle, updateToggle, panesToggle, toolsButton, version])
         column.orientation = .vertical
         column.alignment = .leading
         column.spacing = 10
@@ -463,8 +468,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         Preferences.checkForUpdates = updateToggle.state == .on
     }
 
-    @objc private func queueToggled() {
-        Preferences.queueTransfers = queueToggle.state == .on
+    @objc private func busyChosen() {
+        Preferences.whenBusy = busyChoices[max(0, busyPopup.indexOfSelectedItem)]
     }
 
     @objc private func appearanceChosen() {

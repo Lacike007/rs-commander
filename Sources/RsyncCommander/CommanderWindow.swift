@@ -45,6 +45,9 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
     private let logPane = LogPane()
     private let logToggle = NSButton()
     private var logJobID: UUID?
+    /// Pri viacerých bežiacich prenosoch výber, ktorého výpis a priebeh sa ukazuje.
+    private let jobPicker = NSPopUpButton()
+    private var pickerJobIDs: [UUID] = []
     private var collapsedBottom: NSLayoutConstraint!
     private var logHeight: NSLayoutConstraint!
     private weak var panesView: NSView?
@@ -203,7 +206,14 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         jobButton(pauseButton, L("Pozastaviť"), #selector(pauseTapped), tip: L("Pozastaví alebo znova spustí bežiaci prenos (⌘P)"))
         jobButton(cancelButton, L("Zrušiť prenos"), #selector(cancelTapped), tip: L("Zruší bežiaci prenos (⌘.). Už prenesené súbory ostanú, neskôr sa dá pokračovať."))
 
-        let bottomRow = NSStackView(views: [logToggle, statusLabel, pauseButton, cancelButton, transfersButton])
+        jobPicker.controlSize = .small
+        jobPicker.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        jobPicker.target = self
+        jobPicker.action = #selector(jobPicked)
+        jobPicker.toolTip = L("Beží viac prenosov naraz: ktorý ukázať vo výpise a v riadku s priebehom")
+        jobPicker.isHidden = true
+        jobPicker.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let bottomRow = NSStackView(views: [logToggle, jobPicker, statusLabel, pauseButton, cancelButton, transfersButton])
         bottomRow.orientation = .horizontal
         bottomRow.spacing = 6
 
@@ -509,10 +519,27 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         statusLabel.stringValue = text
     }
 
+    /// Kedy sa naposledy prepísal riadok s priebehom (pri bežiacom prenose najviac raz za sekundu).
+    private var lastStatusUpdate = Date.distantPast
+
     func jobChanged(_ job: RsyncJob) {
         updateJobButtons()
-        statusLabel.stringValue = "\(job.options.shortTitle)   —   \(job.statusText)"
-        statusLabel.textColor = job.isVerifying ? .systemBlue : .secondaryLabelColor
+        // Pri viacerých prenosoch naraz riadok ukazuje stále ten istý (sledovaný vo výpise, inak najstarší
+        // bežiaci) – keby ukazoval ten, ktorý sa ozval naposledy, čas a rýchlosť by preblikávali medzi prenosmi.
+        let all = jobs?() ?? []
+        let running = all.filter { $0.state == .running || $0.state == .paused }
+        let shown = running.first { $0.id == logJobID } ?? running.last ?? job
+        updateJobPicker(running)
+        let progressOnly = job.state == .running
+        if progressOnly && job.id != shown.id { return }
+        if progressOnly && Date().timeIntervalSince(lastStatusUpdate) < 1 { return }
+        lastStatusUpdate = Date()
+        var text = "\(shown.options.shortTitle)   —   \(shown.statusText)"
+        if running.count > 1 { text += "   ·   " + L("Beží prenosov: \(running.count)") }
+        let queued = all.filter { $0.state == .queued }.count
+        if queued > 0 { text += "   ·   " + L("Čaká vo fronte: \(queued)") }
+        statusLabel.stringValue = text
+        statusLabel.textColor = shown.isVerifying ? .systemBlue : .secondaryLabelColor
         if !job.state.isActive {
             left.reload()
             right.reload()
@@ -566,6 +593,30 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
     }
 
     /// Výpis začne sledovať túto úlohu; ak už beží, doplní sa doterajší výstup z logu.
+    /// Výber prenosu sa ukáže len pri viacerých bežiacich; zoznam sa prestavia len pri zmene bežiacich prenosov.
+    private func updateJobPicker(_ running: [RsyncJob]) {
+        let ordered = Array(running.reversed())   // v poradí spustenia
+        let ids = ordered.map(\.id)
+        if ids != pickerJobIDs {
+            pickerJobIDs = ids
+            jobPicker.removeAllItems()
+            for (index, job) in ordered.enumerated() {
+                jobPicker.addItem(withTitle: "\(index + 1). \(job.options.shortTitle)")
+            }
+        }
+        jobPicker.isHidden = ids.count < 2
+        if let id = logJobID, let index = ids.firstIndex(of: id) { jobPicker.selectItem(at: index) }
+    }
+
+    @objc private func jobPicked() {
+        let index = jobPicker.indexOfSelectedItem
+        guard pickerJobIDs.indices.contains(index),
+              let job = (jobs?() ?? []).first(where: { $0.id == pickerJobIDs[index] }) else { return }
+        follow(job)
+        lastStatusUpdate = .distantPast
+        jobChanged(job)
+    }
+
     func follow(_ job: RsyncJob) {
         logJobID = job.id
         logPane.clear()

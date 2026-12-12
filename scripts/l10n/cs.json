@@ -1276,5 +1276,17 @@
  "Overuje sa obsah kontrolnými súčtami…": "Ověřuje se obsah kontrolními součty…",
  " · overené": " · ověřeno",
  "Po prenose sa zdroj a cieľ porovnávajú kontrolnými súčtami. Pri veľkých súboroch to chvíľu trvá.": "Po přenosu se zdroj a cíl porovnávají kontrolními součty. U velkých souborů to chvíli trvá.",
- "Zdroj a cieľ sa po prenose zhodujú (overené kontrolnými súčtami).": "Zdroj a cíl se po přenosu shodují (ověřeno kontrolními součty)."
+ "Zdroj a cieľ sa po prenose zhodujú (overené kontrolnými súčtami).": "Zdroj a cíl se po přenosu shodují (ověřeno kontrolními součty).",
+ "Už beží iný prenos": "Už běží jiný přenos",
+ "„%@“ môže začať hneď popri ňom, alebo počkať vo fronte, kým skončí to, čo beží teraz. Prenosy vo fronte idú po jednom.": "„%@“ může začít hned vedle něj, nebo počkat ve frontě, dokud neskončí to, co běží teď. Přenosy ve frontě běží po jednom.",
+ "Do fronty": "Do fronty",
+ "Nabudúce sa nepýtať (dá sa zmeniť v Nastaveniach)": "Příště se neptat (lze změnit v Nastavení)",
+ "Posunúť vo fronte dopredu": "Posunout ve frontě dopředu",
+ "Posunúť vo fronte dozadu": "Posunout ve frontě dozadu",
+ "Opýtať sa": "Zeptat se",
+ "Zaradiť do fronty": "Zařadit do fronty",
+ "Spustiť hneď popri ňom": "Spustit hned vedle něj",
+ "Prenos vo fronte počká, kým skončí všetko, čo bežalo, keď ste ho zadali, a prenosy pred ním vo fronte. V okne Prenosy sa dá spustiť hneď alebo posunúť vo fronte.": "Přenos ve frontě počká, dokud neskončí vše, co běželo, když jste ho zadali, a přenosy před ním ve frontě. V okně Přenosy ho lze spustit hned nebo posunout ve frontě.",
+ "Keď už beží iný prenos:": "Když už běží jiný přenos:",
+ "Beží viac prenosov naraz: ktorý ukázať vo výpise a v riadku s priebehom": "Běží více přenosů najednou: který ukázat ve výpisu a v řádku s průběhem"
 }

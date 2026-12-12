@@ -353,16 +353,22 @@ enum Preferences {
         set { UserDefaults.standard.set(newValue, forKey: "askBeforeOverwrite") }
     }
 
-    /// Fronta: ďalší prenos počká, kým dobehne ten, čo práve beží.
     /// Raz denne pri štarte zistiť, či nevyšla nová verzia (jedna otázka na GitHub).
     static var checkForUpdates: Bool {
         get { UserDefaults.standard.object(forKey: "checkForUpdates") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "checkForUpdates") }
     }
 
-    static var queueTransfers: Bool {
-        get { UserDefaults.standard.bool(forKey: "queueTransfers") }
-        set { UserDefaults.standard.set(newValue, forKey: "queueTransfers") }
+    /// Čo urobiť s novým prenosom, keď už iný beží: opýtať sa, zaradiť do fronty, alebo spustiť hneď popri ňom.
+    /// Staré nastavenie „Prenosy spúšťať po jednom (fronta)“ (queueTransfers) sa prenesie ako „do fronty“.
+    enum WhenBusy: String { case ask, queue, now }
+
+    static var whenBusy: WhenBusy {
+        get {
+            if let raw = UserDefaults.standard.string(forKey: "whenBusy"), let value = WhenBusy(rawValue: raw) { return value }
+            return UserDefaults.standard.bool(forKey: "queueTransfers") ? .queue : .ask
+        }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "whenBusy") }
     }
 
     /// Vzhľad okien: "system", "light" alebo "dark".

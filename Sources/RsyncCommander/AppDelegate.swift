@@ -70,7 +70,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         }
         // Naplánované prenosy: appka ich spúšťa sama, kým beží.
         let scheduler = TransferScheduler.shared
-        scheduler.start = { [weak self] options in self?.start(options) }
+        // Pri naplánovanom prenose nikto nemusí sedieť pri počítači: bez otázky, „Opýtať sa“ = spustiť hneď.
+        scheduler.start = { [weak self] options in
+            self?.start(options, choice: Preferences.whenBusy == .queue ? .queue : .now)
+        }
         scheduler.notify = { [weak self] title, body in self?.notify(title: title, body: body) }
         scheduler.changed = { [weak self] in
             self?.transfers?.reload()
@@ -368,16 +371,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         return true
     }
 
+    enum StartChoice { case now, queue }
+
+    /// Prenosy vo fronte v poradí, v akom sa spustia.
+    private var queueOrder: [UUID] = []
+    /// Na ktoré prenosy čaká prenos vo fronte: tie, čo bežali, keď ho používateľ zadal.
+    private var queueWaits: [UUID: Set<UUID>] = [:]
+    /// Prenosy spustené z fronty: kým beží jeden z nich, ďalší z fronty čaká (fronta ide po jednom).
+    private var fromQueue: Set<UUID> = []
+
+    /// `choice` nil = podľa nastavenia „Keď už beží iný prenos“ (pri „Opýtať sa“ otázka). Vráti nil, keď
+    /// používateľ prenos zrušil.
     @discardableResult
-    private func start(_ options: JobOptions) -> RsyncJob {
+    private func start(_ options: JobOptions, choice: StartChoice? = nil) -> RsyncJob? {
+        let busy = jobs.contains { $0.state.isActive }
+        var how = StartChoice.now
+        if busy {
+            guard let decided = choice ?? askWhenBusy(options) else {
+                commander?.showStatus(L("Prenos zrušený – nič sa nezmenilo."))
+                return nil
+            }
+            how = decided
+        }
         let job = RsyncJob(options: options, tool: tool)
         job.onUpdate = { [weak self] job in self?.jobUpdated(job) }
         job.onFinish = { [weak self] job in self?.jobFinished(job) }
         job.onOutput = { [weak self] job, text in self?.commander?.jobOutput(job, text) }
-        let busy = jobs.contains { $0.state == .running || $0.state == .paused }
         jobs.insert(job, at: 0)
-        if Preferences.queueTransfers && busy {
+        if how == .queue {
+            queueWaits[job.id] = Set(jobs.filter { $0.state == .running || $0.state == .paused }.map(\.id))
+            queueOrder.append(job.id)
             job.markQueued()
+            startNextQueued()
         } else {
             launch(job)
         }
@@ -389,6 +414,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         return job
     }
 
+    /// Otázka, keď už iný prenos beží: hneď popri ňom, alebo do fronty. Nil = zrušiť.
+    private func askWhenBusy(_ options: JobOptions) -> StartChoice? {
+        switch Preferences.whenBusy {
+        case .queue: return .queue
+        case .now: return .now
+        case .ask: break
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = L("Už beží iný prenos")
+        alert.informativeText = L("„\(options.shortTitle)“ môže začať hneď popri ňom, alebo počkať vo fronte, kým skončí to, čo beží teraz. Prenosy vo fronte idú po jednom.")
+        alert.addButton(withTitle: L("Do fronty"))
+        alert.addButton(withTitle: L("Spustiť hneď"))
+        alert.addButton(withTitle: L("Zrušiť"))
+        alert.showsSuppressionButton = true
+        alert.suppressionButton?.title = L("Nabudúce sa nepýtať (dá sa zmeniť v Nastaveniach)")
+        let choice: StartChoice?
+        switch alert.runKeyed() {
+        case .alertFirstButtonReturn: choice = .queue
+        case .alertSecondButtonReturn: choice = .now
+        default: choice = nil
+        }
+        if let choice, alert.suppressionButton?.state == .on {
+            Preferences.whenBusy = choice == .queue ? .queue : .now
+        }
+        return choice
+    }
+
     private func launch(_ job: RsyncJob) {
         commander?.follow(job)
         job.start()
@@ -397,10 +450,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         }
     }
 
-    /// Keď nič nebeží, spustí najstaršiu úlohu čakajúcu vo fronte.
+    /// Spustí prvý prenos z fronty, keď skončilo všetko, na čo čaká, a nebeží iný prenos z fronty.
     private func startNextQueued() {
-        guard !jobs.contains(where: { $0.state == .running || $0.state == .paused }),
-              let next = jobs.last(where: { $0.state == .queued }) else { return }
+        queueOrder.removeAll { id in !jobs.contains { $0.id == id && $0.state == .queued } }
+        guard let id = queueOrder.first, let next = jobs.first(where: { $0.id == id }) else { return }
+        let waits = queueWaits[id] ?? []
+        let blocked = jobs.contains { ($0.state == .running || $0.state == .paused)
+            && (fromQueue.contains($0.id) || waits.contains($0.id)) }
+        guard !blocked else { return }
+        queueOrder.removeFirst()
+        queueWaits[id] = nil
+        fromQueue.insert(id)
         launch(next)
         updateStatus()
         transfers?.reload()
@@ -408,9 +468,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     @objc private func startNow(_ sender: NSMenuItem) {
         guard let job = sender.representedObject as? RsyncJob, job.state == .queued else { return }
+        queueOrder.removeAll { $0 == job.id }
+        queueWaits[job.id] = nil
         launch(job)
         updateStatus()
         transfers?.reload()
+    }
+
+    /// Posunie prenos vo fronte o jedno miesto (tag -1 = skôr, +1 = neskôr).
+    @objc private func moveInQueue(_ sender: NSMenuItem) {
+        guard let job = sender.representedObject as? RsyncJob, let index = queueOrder.firstIndex(of: job.id) else { return }
+        let target = index + sender.tag
+        guard queueOrder.indices.contains(target) else { return }
+        queueOrder.swapAt(index, target)
+        // Prenos, ktorý sa dostal dopredu, čaká len na to, na čo čakal ten, s ktorým sa vymenil, aj na neho samého
+        // nie: fronta ide po jednom, takže stačí spojiť obe množiny.
+        let union = (queueWaits[job.id] ?? []).union(queueWaits[queueOrder[index]] ?? [])
+        queueWaits[job.id] = union
+        queueWaits[queueOrder[index]] = union
+        transfers?.reload()
+        startNextQueued()
+    }
+
+    /// Poradie čakajúceho prenosu vo fronte (1 = ďalší na rade), nil = nie je vo fronte.
+    func queuePosition(_ job: RsyncJob) -> Int? {
+        queueOrder.firstIndex(of: job.id).map { $0 + 1 }
     }
 
     // MARK: - Stav úloh
@@ -576,6 +658,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let sub = NSMenu()
         if job.state == .queued {
             sub.addItem(item(L("Spustiť hneď"), #selector(startNow(_:)), job))
+            if let index = queueOrder.firstIndex(of: job.id) {
+                if index > 0 {
+                    let earlier = item(L("Posunúť vo fronte dopredu"), #selector(moveInQueue(_:)), job)
+                    earlier.tag = -1
+                    sub.addItem(earlier)
+                }
+                if index < queueOrder.count - 1 {
+                    let later = item(L("Posunúť vo fronte dozadu"), #selector(moveInQueue(_:)), job)
+                    later.tag = 1
+                    sub.addItem(later)
+                }
+            }
             sub.addItem(.separator())
         } else if job.state.isActive {
             sub.addItem(item(job.state == .paused ? L("Pokračovať") : L("Pozastaviť"), #selector(togglePause(_:)), job))

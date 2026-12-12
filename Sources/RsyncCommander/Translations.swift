@@ -2293,6 +2293,20 @@ enum Translations {
             "Allow…",
         "Zakázať…":
             "Forbid…",
+        "Už beží iný prenos": "Another transfer is already running",
+        "„%@“ môže začať hneď popri ňom, alebo počkať vo fronte, kým skončí to, čo beží teraz. Prenosy vo fronte idú po jednom.": "“%@” can start right away alongside it, or wait in the queue until what is running now has finished. Queued transfers run one at a time.",
+        "Do fronty": "Queue",
+        "Nabudúce sa nepýtať (dá sa zmeniť v Nastaveniach)": "Don’t ask next time (can be changed in Settings)",
+        "Posunúť vo fronte dopredu": "Move up in the queue",
+        "Posunúť vo fronte dozadu": "Move down in the queue",
+        "Opýtať sa": "Ask",
+        "Zaradiť do fronty": "Add to the queue",
+        "Spustiť hneď popri ňom": "Start now alongside it",
+        "Prenos vo fronte počká, kým skončí všetko, čo bežalo, keď ste ho zadali, a prenosy pred ním vo fronte. V okne Prenosy sa dá spustiť hneď alebo posunúť vo fronte.": "A queued transfer waits until everything that was running when you added it, and the transfers ahead of it in the queue, have finished. In the Transfers window you can start it right away or move it in the queue.",
+        "Keď už beží iný prenos:": "When another transfer is already running:",
+        "Beží prenosov: %@": "Transfers running: %@",
+        "Čaká vo fronte: %@": "Queued: %@",
+        "Beží viac prenosov naraz: ktorý ukázať vo výpise a v riadku s priebehom": "Several transfers are running: which one to show in the output and in the progress row",
     ]
     static let fr: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nCertains volumes n’ont pas de Corbeille – essayez Supprimer définitivement.",
@@ -3556,6 +3570,20 @@ enum Translations {
             "Autoriser…",
         "Zakázať…":
             "Interdire…",
+        "Už beží iný prenos": "Un autre transfert est déjà en cours",
+        "„%@“ môže začať hneď popri ňom, alebo počkať vo fronte, kým skončí to, čo beží teraz. Prenosy vo fronte idú po jednom.": "« %@ » peut démarrer tout de suite en parallèle, ou attendre dans la file d’attente que ce qui tourne maintenant soit terminé. Les transferts en file d’attente s’exécutent un par un.",
+        "Do fronty": "File d’attente",
+        "Nabudúce sa nepýtať (dá sa zmeniť v Nastaveniach)": "Ne plus demander (modifiable dans les Réglages)",
+        "Posunúť vo fronte dopredu": "Avancer dans la file d’attente",
+        "Posunúť vo fronte dozadu": "Reculer dans la file d’attente",
+        "Opýtať sa": "Demander",
+        "Zaradiť do fronty": "Mettre en file d’attente",
+        "Spustiť hneď popri ňom": "Démarrer tout de suite en parallèle",
+        "Prenos vo fronte počká, kým skončí všetko, čo bežalo, keď ste ho zadali, a prenosy pred ním vo fronte. V okne Prenosy sa dá spustiť hneď alebo posunúť vo fronte.": "Un transfert en file d’attente attend la fin de tout ce qui tournait quand vous l’avez ajouté, et des transferts qui le précèdent dans la file. Dans la fenêtre Transferts, vous pouvez le démarrer tout de suite ou le déplacer dans la file.",
+        "Keď už beží iný prenos:": "Quand un autre transfert est déjà en cours :",
+        "Beží prenosov: %@": "Transferts en cours : %@",
+        "Čaká vo fronte: %@": "En file d’attente : %@",
+        "Beží viac prenosov naraz: ktorý ukázať vo výpise a v riadku s priebehom": "Plusieurs transferts sont en cours : lequel afficher dans la sortie et dans la ligne de progression",
     ]
     static let es: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nAlgunos volúmenes no tienen Papelera; prueba Eliminar permanentemente.",
@@ -4819,6 +4847,20 @@ enum Translations {
             "Permitir…",
         "Zakázať…":
             "Prohibir…",
+        "Už beží iný prenos": "Ya hay otra transferencia en curso",
+        "„%@“ môže začať hneď popri ňom, alebo počkať vo fronte, kým skončí to, čo beží teraz. Prenosy vo fronte idú po jednom.": "“%@” puede empezar ahora mismo a la vez, o esperar en la cola a que termine lo que se está ejecutando. Las transferencias en cola se ejecutan de una en una.",
+        "Do fronty": "A la cola",
+        "Nabudúce sa nepýtať (dá sa zmeniť v Nastaveniach)": "No volver a preguntar (se puede cambiar en Ajustes)",
+        "Posunúť vo fronte dopredu": "Adelantar en la cola",
+        "Posunúť vo fronte dozadu": "Retrasar en la cola",
+        "Opýtať sa": "Preguntar",
+        "Zaradiť do fronty": "Poner en la cola",
+        "Spustiť hneď popri ňom": "Iniciar ahora a la vez",
+        "Prenos vo fronte počká, kým skončí všetko, čo bežalo, keď ste ho zadali, a prenosy pred ním vo fronte. V okne Prenosy sa dá spustiť hneď alebo posunúť vo fronte.": "Una transferencia en cola espera a que terminen todas las que estaban en curso cuando la añadió y las que van delante en la cola. En la ventana Transferencias puede iniciarla de inmediato o moverla en la cola.",
+        "Keď už beží iný prenos:": "Cuando ya hay otra transferencia en curso:",
+        "Beží prenosov: %@": "Transferencias en curso: %@",
+        "Čaká vo fronte: %@": "En cola: %@",
+        "Beží viac prenosov naraz: ktorý ukázať vo výpise a v riadku s priebehom": "Hay varias transferencias en curso: cuál mostrar en la salida y en la fila de progreso",
     ]
     static let cs: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nNěkteré disky Koš nemají – zkuste Smazat natrvalo.",
@@ -6082,6 +6124,20 @@ enum Translations {
             "Povolit…",
         "Zakázať…":
             "Zakázat…",
+        "Už beží iný prenos": "Už běží jiný přenos",
+        "„%@“ môže začať hneď popri ňom, alebo počkať vo fronte, kým skončí to, čo beží teraz. Prenosy vo fronte idú po jednom.": "„%@“ může začít hned vedle něj, nebo počkat ve frontě, dokud neskončí to, co běží teď. Přenosy ve frontě běží po jednom.",
+        "Do fronty": "Do fronty",
+        "Nabudúce sa nepýtať (dá sa zmeniť v Nastaveniach)": "Příště se neptat (lze změnit v Nastavení)",
+        "Posunúť vo fronte dopredu": "Posunout ve frontě dopředu",
+        "Posunúť vo fronte dozadu": "Posunout ve frontě dozadu",
+        "Opýtať sa": "Zeptat se",
+        "Zaradiť do fronty": "Zařadit do fronty",
+        "Spustiť hneď popri ňom": "Spustit hned vedle něj",
+        "Prenos vo fronte počká, kým skončí všetko, čo bežalo, keď ste ho zadali, a prenosy pred ním vo fronte. V okne Prenosy sa dá spustiť hneď alebo posunúť vo fronte.": "Přenos ve frontě počká, dokud neskončí vše, co běželo, když jste ho zadali, a přenosy před ním ve frontě. V okně Přenosy ho lze spustit hned nebo posunout ve frontě.",
+        "Keď už beží iný prenos:": "Když už běží jiný přenos:",
+        "Beží prenosov: %@": "Běží přenosů: %@",
+        "Čaká vo fronte: %@": "Čeká ve frontě: %@",
+        "Beží viac prenosov naraz: ktorý ukázať vo výpise a v riadku s priebehom": "Běží více přenosů najednou: který ukázat ve výpisu a v řádku s průběhem",
     ]
     static let pl: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nNiektóre woluminy nie mają kosza – spróbuj Usuń trwale.",
@@ -7345,6 +7401,20 @@ enum Translations {
             "Zezwól…",
         "Zakázať…":
             "Zabroń…",
+        "Už beží iný prenos": "Inny transfer już trwa",
+        "„%@“ môže začať hneď popri ňom, alebo počkať vo fronte, kým skončí to, čo beží teraz. Prenosy vo fronte idú po jednom.": "„%@” może ruszyć od razu obok niego albo poczekać w kolejce, aż skończy się to, co trwa teraz. Transfery w kolejce działają po jednym.",
+        "Do fronty": "Do kolejki",
+        "Nabudúce sa nepýtať (dá sa zmeniť v Nastaveniach)": "Nie pytaj następnym razem (można zmienić w Ustawieniach)",
+        "Posunúť vo fronte dopredu": "Przesuń w kolejce do przodu",
+        "Posunúť vo fronte dozadu": "Przesuń w kolejce do tyłu",
+        "Opýtať sa": "Zapytaj",
+        "Zaradiť do fronty": "Dodaj do kolejki",
+        "Spustiť hneď popri ňom": "Uruchom od razu obok niego",
+        "Prenos vo fronte počká, kým skončí všetko, čo bežalo, keď ste ho zadali, a prenosy pred ním vo fronte. V okne Prenosy sa dá spustiť hneď alebo posunúť vo fronte.": "Transfer w kolejce czeka, aż skończy się wszystko, co trwało w chwili jego dodania, oraz transfery przed nim w kolejce. W oknie Transfery można go uruchomić od razu albo przesunąć w kolejce.",
+        "Keď už beží iný prenos:": "Gdy inny transfer już trwa:",
+        "Beží prenosov: %@": "Trwające transfery: %@",
+        "Čaká vo fronte: %@": "W kolejce: %@",
+        "Beží viac prenosov naraz: ktorý ukázať vo výpise a v riadku s priebehom": "Trwa kilka transferów naraz: który pokazać w wynikach i w wierszu postępu",
     ]
 
     static func table(_ language: String) -> [String: String] {
