@@ -206,6 +206,45 @@ EN = {
     "Balí sa…": "Compressing…",
     "Archív %s už existuje.": "The archive %s already exists.",
     "Zbalené: %s": "Compressed: %s",
+    "Hromadné premenovanie… (Ctrl+N)": "Rename several… (Ctrl+N)",
+    "Hromadné premenovanie (%d)": "Rename several (%d)",
+    "Hľadať duplikáty…": "Find duplicates…",
+    "Maska:": "Mask:",
+    "Nahradiť:": "Replace:",
+    "[N] = pôvodný názov, [C] = počítadlo": "[N] = original name, [C] = counter",
+    "text, ktorý sa má v názve nahradiť": "text to replace in the name",
+    "čím (prázdne = odstrániť)": "with (empty = remove)",
+    "Regulárny výraz": "Regular expression",
+    "Počítadlo od:": "Counter from:",
+    "Číslic:": "Digits:",
+    "malé písmená": "lower case",
+    "VEĽKÉ PÍSMENÁ": "UPPER CASE",
+    "Teraz": "Now",
+    "Nový názov": "New name",
+    "Premenovať": "Rename",
+    "Neplatný regulárny výraz.": "Invalid regular expression.",
+    "Niektorý nový názov je prázdny alebo obsahuje lomku.": "A new name is empty or contains a slash.",
+    "Dve položky by dostali rovnaký názov.": "Two items would get the same name.",
+    "Položka s názvom %s už v priečinku je.": "An item named %s is already in the folder.",
+    "Premenovanie sa nedokončilo: %s": "Renaming did not finish: %s",
+    "Duplikáty sa hľadajú v priečinku na tomto počítači.": "Duplicates are searched in a folder on this computer.",
+    "Hľadajú sa duplikáty…": "Searching for duplicates…",
+    "Žiadne duplikáty.": "No duplicates.",
+    "Duplikáty v %s: %d skupín, zbytočne %s": "Duplicates in %s: %d groups, %s wasted",
+    "Skupina": "Group",
+    "Súbor": "File",
+    "Medzera označiť · A v každej skupine všetky okrem prvého · Delete zmazať označené · Esc zavrieť":
+        "Space mark · A all but the first in each group · Delete delete marked · Esc close",
+    "V niektorej skupine sú označené všetky kópie – jedna musí ostať.": "All copies in a group are marked – one has to stay.",
+    "Zmazať označené duplikáty (%d)? Nedá sa to vrátiť.": "Delete the marked duplicates (%d)? This cannot be undone.",
+    "Očíslovať podľa poradia": "Number in order",
+    "Pridať text pred názov": "Add text before the name",
+    "Pridať text za názov": "Add text after the name",
+    "Odstrániť alebo nahradiť časť názvu": "Remove or replace part of the name",
+    "Podčiarkovníky a bodky na medzery": "Underscores and dots to spaces",
+    "Nechať z názvu len číslo": "Keep only the number",
+    "Doplniť nulu pred jednociferné číslo": "Pad single digits with a zero",
+    "Všetko malými písmenami": "All lower case",
     "Prenosy ešte bežia alebo čakajú (%d). Ukončiť a zrušiť ich?": "Transfers are still running or waiting (%d). Quit and cancel them?",
 }
 
@@ -230,6 +269,7 @@ HELP_SK = """Rsync Commander v termináli – dva panely
   Enter na archíve  otvorí zip/tar/7z ako priečinok (len na čítanie; F5 skopíruje von)
   Ctrl+D         po porovnaní (F9) označí rozdiely – potom F5
   Ctrl+O         príkazový riadok v priečinku (na serveri cez ssh), exit sa vráti
+  Ctrl+N         hromadné premenovanie s príkladmi a ukážkou
   Esc a číslica  namiesto F1–F10 (Esc 5 = F5), keď terminál F-klávesy neposiela
 
 Kopíruje a presúva sa do priečinka v druhom paneli; obsah sa po prenose overí kontrolnými súčtami.
@@ -256,6 +296,7 @@ HELP_EN = """Rsync Commander in the terminal – two panes
   Enter on archive  opens zip/tar/7z as a folder (read-only; F5 copies out)
   Ctrl+D         after comparing (F9) selects the differences – then F5
   Ctrl+O         command line in the folder (over ssh on a server), exit returns
+  Ctrl+N         rename several items with examples and a preview
   Esc and a digit  instead of F1–F10 (Esc 5 = F5) when the terminal does not send F keys
 
 Copy and move go to the folder in the other pane; the contents are verified with checksums afterwards.
@@ -808,6 +849,332 @@ class TransfersScreen(ModalScreen):
         self.dismiss(None)
 
 
+# MARK: - Hromadné premenovanie (rovnaké pravidlo ako okno appky: rename_rule v rsync_commander.py) ----
+
+def rename_rule(names: list[str], mask: str, find: str, replace: str, regex: bool,
+                counter_start: int, digits: int, letter_case: int) -> list[str] | None:
+    """Nové názvy podľa masky ([N] pôvodný názov bez prípony, [C] počítadlo), nahradenia a veľkosti písmen.
+    Pri neplatnom regulárnom výraze None."""
+    import re
+    pattern = None
+    template = replace
+    if regex and find:
+        try:
+            pattern = re.compile(find)
+        except re.error:
+            return None
+        template = re.sub(r"\$(\d+)", r"\\g<\1>", replace.replace("\\", "\\\\"))
+    results = []
+    for index, name in enumerate(names):
+        stem_part, dot, ext = name.rpartition(".")
+        hidden = dot == "." and stem_part == ""
+        if not dot or hidden or not ext:
+            base, ext = name, ""
+        else:
+            base = stem_part
+        padded = str(counter_start + index).rjust(max(0, digits), "0")
+        stem = (mask or "[N]").replace("[N]", base).replace("[C]", padded)
+        if find:
+            if regex:
+                try:
+                    stem = pattern.sub(template, stem)
+                except (re.error, IndexError):
+                    return None
+            else:
+                stem = stem.replace(find, replace)
+        result = stem if hidden or not ext else f"{stem}.{ext}"
+        if letter_case == 1:
+            result = result.lower()
+        elif letter_case == 2:
+            result = result.upper()
+        results.append(result)
+    return results
+
+
+RENAME_PRESETS = (
+    ("Očíslovať podľa poradia", "IMG_4821.jpg → Dovolenka 01.jpg", {"mask": "Názov [C]"}),
+    ("Pridať text pred názov", "správa.pdf → 2026 správa.pdf", {"mask": "Text [N]"}),
+    ("Pridať text za názov", "správa.pdf → správa kópia.pdf", {"mask": "[N] text"}),
+    ("Odstrániť alebo nahradiť časť názvu", "IMG_4821.jpg → Foto 4821.jpg", {"find": "IMG_", "replace": "Foto "}),
+    ("Podčiarkovníky a bodky na medzery", "Moj.novy_subor.txt → Moj novy subor.txt", {"find": "[._]+", "replace": " ", "regex": True}),
+    ("Nechať z názvu len číslo", "scan_0042_final.pdf → 0042.pdf", {"find": "^.*?(\\d+).*$", "replace": "$1", "regex": True}),
+    ("Doplniť nulu pred jednociferné číslo", "kapitola 3.txt → kapitola 03.txt", {"find": "(?<!\\d)(\\d)(?!\\d)", "replace": "0$1", "regex": True}),
+    ("Všetko malými písmenami", "FOTKA.JPG → fotka.jpg", {"letterCase": 1}),
+)
+
+
+def user_rename_presets() -> list[dict]:
+    """Vlastné príklady z okna appky (rename-presets.json; na Linuxe v ~/.config/rsync-commander)."""
+    if core.ON_MAC or core.ON_WINDOWS:
+        path = core.data_dir() / "rename-presets.json"
+    else:
+        path = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "rsync-commander" / "rename-presets.json"
+    try:
+        items = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [i for i in items if isinstance(i, dict) and isinstance(i.get("title"), str)] if isinstance(items, list) else []
+
+
+class RenameScreen(ModalScreen):
+    """Ctrl+N: hromadné premenovanie s maskou, nahradením, počítadlom a veľkosťou písmen; ukážka starý → nový."""
+    DEFAULT_CSS = """
+    RenameScreen { align: center middle; }
+    RenameScreen > Vertical { width: 96%; height: 90%; border: thick $primary; background: $surface; padding: 0 1; }
+    RenameScreen .title { text-style: bold; height: 1; margin: 1 0 0 0; }
+    RenameScreen .row { height: auto; }
+    RenameScreen .row Input { width: 1fr; }
+    RenameScreen .lbl { width: 14; padding-top: 1; }
+    RenameScreen DataTable { height: 1fr; margin-top: 1; }
+    RenameScreen .buttons { height: auto; align-horizontal: right; }
+    RenameScreen Button { margin-left: 1; }
+    RenameScreen Checkbox { border: none; }
+    """
+    BINDINGS = [Binding("escape", "cancel", show=False)]
+
+    def __init__(self, names: list[str], taken: set[str]):
+        super().__init__()
+        self.names, self.taken = names, taken
+        self.results: list[str] | None = None
+        self.presets = [(T(t), T(e), v) for t, e, v in RENAME_PRESETS] + [
+            (p["title"], str(p.get("example", "")), p) for p in user_rename_presets()]
+
+    def compose(self) -> ComposeResult:
+        with Vertical():
+            yield Static(Text(T("Hromadné premenovanie (%d)") % len(self.names)), classes="title")
+            yield OptionList(*[Option(Text.assemble(t, ("  " + e, "dim")), id=str(i)) for i, (t, e, _v) in enumerate(self.presets)],
+                             id="presets")
+            with Horizontal(classes="row"):
+                yield Static(Text(T("Maska:")), classes="lbl")
+                yield Input("[N]", id="mask", placeholder=T("[N] = pôvodný názov, [C] = počítadlo"))
+            with Horizontal(classes="row"):
+                yield Static(Text(T("Nahradiť:")), classes="lbl")
+                yield Input(id="find", placeholder=T("text, ktorý sa má v názve nahradiť"))
+                yield Input(id="replace", placeholder=T("čím (prázdne = odstrániť)"))
+            with Horizontal(classes="row"):
+                yield Checkbox(T("Regulárny výraz"), id="regex")
+                yield Static(Text(T("Počítadlo od:")), classes="lbl")
+                yield Input("1", id="start")
+                yield Static(Text(T("Číslic:")), classes="lbl")
+                yield Input("2", id="digits")
+                yield Checkbox(T("malé písmená"), id="lower")
+                yield Checkbox(T("VEĽKÉ PÍSMENÁ"), id="upper")
+            table = DataTable(cursor_type="row", id="preview")
+            table.add_column(T("Teraz"), key="old")
+            table.add_column(T("Nový názov"), key="new")
+            yield table
+            yield Static(Text(""), id="problem")
+            with Horizontal(classes="buttons"):
+                yield Button(T("Zrušiť"), id="no")
+                yield Button(T("Premenovať"), id="yes", variant="primary")
+
+    def on_mount(self) -> None:
+        self.query_one("#presets", OptionList).styles.height = min(len(self.presets) + 2, 8)
+        self.update_preview()
+        self.query_one("#mask", Input).focus()
+
+    def values(self) -> list[str] | None:
+        def number(widget_id: str, default: int) -> int:
+            try:
+                return int(self.query_one(widget_id, Input).value.strip())
+            except ValueError:
+                return default
+        case = 2 if self.query_one("#upper", Checkbox).value else 1 if self.query_one("#lower", Checkbox).value else 0
+        return rename_rule(self.names, self.query_one("#mask", Input).value, self.query_one("#find", Input).value,
+                           self.query_one("#replace", Input).value, self.query_one("#regex", Checkbox).value,
+                           number("#start", 1), number("#digits", 2), case)
+
+    def problem(self, results: list[str] | None) -> str:
+        if results is None:
+            return T("Neplatný regulárny výraz.")
+        if any(not r or "/" in r or (core.ON_WINDOWS and "\\" in r) or r in (".", "..") for r in results):
+            return T("Niektorý nový názov je prázdny alebo obsahuje lomku.")
+        if len({r.casefold() for r in results}) != len(results):
+            return T("Dve položky by dostali rovnaký názov.")
+        clash = next((r for r, old in zip(results, self.names) if r.casefold() in self.taken and r.casefold() != old.casefold()
+                      and r.casefold() not in {n.casefold() for n in self.names}), None)
+        if clash:
+            return T("Položka s názvom %s už v priečinku je.") % clash
+        return ""
+
+    def update_preview(self) -> None:
+        results = self.values()
+        table = self.query_one("#preview", DataTable)
+        table.clear()
+        for index, old in enumerate(self.names):
+            new = results[index] if results else ""
+            table.add_row(shown(old), Text(core.safe(new), style="bold" if new != old else "dim"))
+        problem = self.problem(results)
+        self.query_one("#problem", Static).update(Text(problem, style="bold red"))
+        self.query_one("#yes", Button).disabled = bool(problem) or results == self.names
+
+    def on_input_changed(self, _event: Input.Changed) -> None:
+        self.update_preview()
+
+    def on_checkbox_changed(self, event: Checkbox.Changed) -> None:
+        if event.value and event.checkbox.id in ("lower", "upper"):
+            other = "#upper" if event.checkbox.id == "lower" else "#lower"
+            self.query_one(other, Checkbox).value = False
+        self.update_preview()
+
+    def on_option_list_option_selected(self, event: OptionList.OptionSelected) -> None:
+        values = self.presets[int(event.option.id)][2]
+        self.query_one("#mask", Input).value = str(values.get("mask", "[N]"))
+        self.query_one("#find", Input).value = str(values.get("find", ""))
+        self.query_one("#replace", Input).value = str(values.get("replace", ""))
+        self.query_one("#regex", Checkbox).value = bool(values.get("regex", False))
+        self.query_one("#start", Input).value = str(values.get("counterStart", "1"))
+        self.query_one("#digits", Input).value = str(values.get("digits", "2"))
+        case = values.get("letterCase", 0)
+        self.query_one("#lower", Checkbox).value = case == 1
+        self.query_one("#upper", Checkbox).value = case == 2
+        self.query_one("#mask", Input).focus()
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "yes":
+            results = self.values()
+            if results and not self.problem(results):
+                self.dismiss(results)
+        else:
+            self.dismiss(None)
+
+    def action_cancel(self) -> None:
+        self.dismiss(None)
+
+
+class DuplicatesScreen(ModalScreen):
+    """Duplikáty (rovnaký obsah podľa SHA-256) v priečinku a podpriečinkoch. Medzera označí, A označí v každej
+    skupine všetky okrem prvého, Delete zmaže označené (po potvrdení)."""
+    DEFAULT_CSS = """
+    DuplicatesScreen { align: center middle; }
+    DuplicatesScreen > Vertical { width: 96%; height: 90%; border: thick $primary; background: $surface; padding: 0 1; }
+    DuplicatesScreen .title { text-style: bold; height: 1; margin: 1 0; }
+    DuplicatesScreen DataTable { height: 1fr; }
+    DuplicatesScreen .hint { height: 1; color: $text-muted; }
+    """
+    BINDINGS = [Binding("escape", "close", show=False), Binding("space", "toggle", show=False),
+                Binding("a", "auto", show=False), Binding("delete,f8", "delete", show=False)]
+
+    def __init__(self, base: str, groups: list[list[tuple[str, int]]]):
+        super().__init__()
+        self.base, self.groups = base, groups
+        self.marked: set[str] = set()
+
+    def compose(self) -> ComposeResult:
+        with Vertical():
+            wasted = sum(size * (len(group) - 1) for group in self.groups for size in [group[0][1]])
+            yield Static(Text(T("Duplikáty v %s: %d skupín, zbytočne %s") % (core.safe(display_path(self.base)), len(self.groups),
+                                                                         human(wasted))), classes="title")
+            table = DataTable(cursor_type="row")
+            table.add_column(T("Skupina"), key="group", width=8)
+            table.add_column(T("Súbor"), key="path")
+            table.add_column(Text(T("Veľkosť"), justify="right"), key="size", width=10)
+            yield table
+            yield Static(Text(T("Medzera označiť · A v každej skupine všetky okrem prvého · Delete zmazať označené · Esc zavrieť")),
+                         classes="hint")
+
+    def on_mount(self) -> None:
+        self.refresh_rows()
+        self.query_one(DataTable).focus()
+
+    def refresh_rows(self) -> None:
+        table = self.query_one(DataTable)
+        row = table.cursor_row
+        table.clear()
+        for number, group in enumerate(self.groups, 1):
+            for path, size in group:
+                style = "bold red" if path in self.marked else ""
+                relative = os.path.relpath(path, self.base)
+                table.add_row(Text(str(number), style=style), Text(("✗ " if path in self.marked else "  ") + core.safe(relative), style=style),
+                              Text(human(size), justify="right", style=style), key=path)
+        if table.row_count:
+            table.move_cursor(row=min(row, table.row_count - 1), animate=False)
+
+    def current(self) -> str | None:
+        table = self.query_one(DataTable)
+        if not table.row_count:
+            return None
+        return table.coordinate_to_cell_key((table.cursor_row, 0)).row_key.value
+
+    def action_toggle(self) -> None:
+        path = self.current()
+        if path:
+            self.marked ^= {path}
+            self.refresh_rows()
+            self.query_one(DataTable).action_cursor_down()
+
+    def action_auto(self) -> None:
+        self.marked = {path for group in self.groups for path, _size in group[1:]}
+        self.refresh_rows()
+
+    def action_delete(self) -> None:
+        if not self.marked:
+            return
+        # V žiadnej skupine nesmú zmiznúť všetky kópie.
+        if any(all(path in self.marked for path, _ in group) for group in self.groups):
+            self.app.notify(T("V niektorej skupine sú označené všetky kópie – jedna musí ostať."), severity="error", markup=False)
+            return
+
+        def confirmed(yes) -> None:
+            if not yes:
+                return
+            failed = []
+            for path in sorted(self.marked):
+                try:
+                    os.remove(path)
+                except OSError as problem:
+                    failed.append(f"{path}: {problem}")
+            self.groups = [[item for item in group if item[0] not in self.marked or any(item[0] in f for f in failed)]
+                           for group in self.groups]
+            self.groups = [group for group in self.groups if len(group) > 1]
+            self.marked.clear()
+            self.refresh_rows()
+            if failed:
+                self.app.notify(core.safe("\n".join(failed[:5])), severity="error", markup=False)
+        self.app.push_screen(Confirm(T("Zmazať"), T("Zmazať označené duplikáty (%d)? Nedá sa to vrátiť.") % len(self.marked),
+                                     T("Zmazať"), danger=True), confirmed)
+
+    def action_close(self) -> None:
+        self.dismiss(None)
+
+
+def find_duplicates(base: str, hidden: bool) -> list[list[tuple[str, int]]]:
+    """Súbory s rovnakým obsahom: najprv rovnaká veľkosť, potom SHA-256 (prázdne súbory a odkazy sa preskočia)."""
+    import hashlib
+    by_size: dict[int, list[str]] = {}
+    for folder, dirs, files in os.walk(base):
+        if not hidden:
+            dirs[:] = [d for d in dirs if not d.startswith(".")]
+        for name in files:
+            if not hidden and name.startswith("."):
+                continue
+            path = os.path.join(folder, name)
+            try:
+                if os.path.islink(path):
+                    continue
+                size = os.path.getsize(path)
+            except OSError:
+                continue
+            if size > 0:
+                by_size.setdefault(size, []).append(path)
+    groups = []
+    for size, paths in by_size.items():
+        if len(paths) < 2:
+            continue
+        by_hash: dict[str, list[str]] = {}
+        for path in paths:
+            try:
+                digest = hashlib.sha256()
+                with open(path, "rb") as handle:
+                    for block in iter(lambda: handle.read(1 << 20), b""):
+                        digest.update(block)
+                by_hash.setdefault(digest.hexdigest(), []).append(path)
+            except OSError:
+                continue
+        groups += [[(p, size) for p in sorted(same)] for same in by_hash.values() if len(same) > 1]
+    return sorted(groups, key=lambda g: -g[0][1] * (len(g) - 1))
+
+
 class Viewer(ModalScreen):
     """F3: obsah súboru len na čítanie (prvý 1 MB); binárny súbor ako hex."""
     DEFAULT_CSS = """
@@ -1281,6 +1648,7 @@ class Commander(App):
         Binding("ctrl+space,ctrl+@", "dir_size", show=False),
         Binding("ctrl+d", "select_differences", show=False),
         Binding("ctrl+o", "shell", show=False),
+        Binding("ctrl+n", "multi_rename", show=False),
     ]
 
     def __init__(self, left: str, right: str):
@@ -1532,6 +1900,7 @@ class Commander(App):
                    ("compare", T("Porovnať panely")), ("select_differences", T("Označiť rozdiely (Ctrl+D)")),
                    ("saved_jobs", T("Uložené úlohy…")), ("unpack", T("Rozbaliť do druhého panela")),
                    ("pack", T("Zbaliť do ZIP…")), ("shell", T("Príkazový riadok tu (Ctrl+O)")),
+                   ("multi_rename", T("Hromadné premenovanie… (Ctrl+N)")), ("duplicates", T("Hľadať duplikáty…")),
                    ("dir_size", T("Veľkosť priečinkov")),
                    ("checksums", T("Kontrolné súčty…")), ("sort_menu", T("Triediť…")), ("filter", T("Filter…")),
                    ("same", T("Rovnaký priečinok v druhom paneli")),
@@ -1873,6 +2242,82 @@ class Commander(App):
             return
         pane.selected = {name for name, kind in pane.marks.items() if kind in ("only", "newer")}
         pane.populate(keep=True)
+
+    # --- hromadné premenovanie a duplikáty ---
+    def action_multi_rename(self) -> None:
+        pane = self.active
+        if self.read_only(pane):
+            return
+        names = [e["name"] for e in pane.chosen()]
+        if not names:
+            self.notify(T("Nič nie je vybraté."), severity="warning", markup=False)
+            return
+        taken = {e["name"].casefold() for e in pane.all_entries}
+
+        def done(results) -> None:
+            if results:
+                pairs = [(old, new) for old, new in zip(names, results) if old != new]
+                pane.selected.clear()
+                self._rename_many(pane, pairs)
+        self.push_screen(RenameScreen(names, taken), done)
+
+    @work(thread=True)
+    def _rename_many(self, pane: Pane, pairs: list[tuple[str, str]]) -> None:
+        """Premenovanie po krokoch; keď nový názov patrí inej položke (výmena), ide sa cez dočasné názvy a po chybe
+        sa dočasné názvy vrátia. Nič sa neprepíše."""
+        olds = {old.casefold() for old, _ in pairs}
+        token = tokens.token_hex(4)
+        if any(new.casefold() in olds and new.casefold() != old.casefold() for old, new in pairs):
+            steps = [(old, f".rsc-rename-{token}-{i}") for i, (old, _) in enumerate(pairs)]
+            steps += [(f".rsc-rename-{token}-{i}", new) for i, (_, new) in enumerate(pairs)]
+        else:
+            steps = list(pairs)
+        error = ""
+        if is_remote(pane.path):
+            host, inner = split_remote(pane.path)
+            quote = lambda name: remote_arg(posixpath.join(inner, name) if inner else name)  # noqa: E731
+            body = " ".join(f"if [ -e {quote(b)} ] || [ -L {quote(b)} ]; then echo exists >&2; exit 17; fi; "
+                            f"mv -- {quote(a)} {quote(b)} || exit 1;" for a, b in steps)
+            code, output = run_ssh(host, "sh -c " + shlex.quote(body), self.ssh_env)
+            if code != 0:
+                error = output or f"exit {code}"
+        else:
+            done: list[tuple[str, str]] = []
+            try:
+                for old, new in steps:
+                    source, target = join(pane.path, old), join(pane.path, new)
+                    if os.path.lexists(target) and old.casefold() != new.casefold():
+                        raise FileExistsError(17, os.strerror(17), new)
+                    os.rename(source, target)
+                    done.append((old, new))
+            except OSError as problem:
+                error = str(problem)
+                for old, new in reversed(done):   # vrátiť, čo sa už premenovalo
+                    try:
+                        os.rename(join(pane.path, new), join(pane.path, old))
+                    except OSError:
+                        pass
+        if error:
+            self.call_from_thread(self.notify, core.safe(T("Premenovanie sa nedokončilo: %s") % error), severity="error",
+                                  markup=False)
+        self.call_from_thread(pane.load, None, pairs[0][1] if pairs and not error else None)
+
+    def action_duplicates(self) -> None:
+        pane = self.active
+        if pane.archive or is_remote(pane.path):
+            self.notify(T("Duplikáty sa hľadajú v priečinku na tomto počítači."), severity="warning", markup=False)
+            return
+        self.status(T("Hľadajú sa duplikáty…"))
+        self._duplicates(pane.path)
+
+    @work(thread=True)
+    def _duplicates(self, base: str) -> None:
+        groups = find_duplicates(base, self.show_hidden)
+        self.call_from_thread(self.status, "")
+        if not groups:
+            self.call_from_thread(self.notify, T("Žiadne duplikáty."), markup=False)
+            return
+        self.call_from_thread(self.push_screen, DuplicatesScreen(base, groups), lambda _r: self.action_refresh())
 
     # --- shell a uložené úlohy ---
     def action_shell(self) -> None:

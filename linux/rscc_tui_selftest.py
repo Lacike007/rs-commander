@@ -322,6 +322,62 @@ async def main() -> int:
             check((right / "job-src" / "j.txt").exists(), "uložená úloha sa spustí z panelov")
             rscc.Settings.value = original_value
 
+            # hromadné premenovanie: výmena názvov cez dočasné, kolízia sa nepustí, príklad z ponuky
+            rn = left / "ren"
+            rn.mkdir()
+            (rn / "a.txt").write_text("A", encoding="utf-8")
+            (rn / "b.txt").write_text("B", encoding="utf-8")
+            (rn / "c.txt").write_text("C", encoding="utf-8")
+            lp.load(str(rn))
+            await wait_for(pilot, lambda: not lp.loading and "c.txt" in names(lp))
+            lp.selected = {"a.txt", "b.txt"}
+            await app.run_action("multi_rename")
+            await pilot.pause()
+            screen = app.screen
+            check(isinstance(screen, rscc_tui.RenameScreen), "Ctrl+N otvorí hromadné premenovanie")
+            screen.query_one("#mask", rscc_tui.Input).value = "c"
+            await pilot.pause()
+            check(screen.query_one("#yes", rscc_tui.Button).disabled, "premenovanie: dve položky na rovnaký názov sa nepustí")
+            # Výmena a ↔ b sa maskou zadať nedá – výsledok dialógu podstrčíme priamo, overuje sa poradie krokov.
+            screen.dismiss(["b.txt", "a.txt"])
+            await wait_for(pilot, lambda: not lp.loading and (rn / "a.txt").read_text(encoding="utf-8") == "B", 15)
+            check((rn / "a.txt").read_text(encoding="utf-8") == "B" and (rn / "b.txt").read_text(encoding="utf-8") == "A"
+                  and not list(rn.glob(".rsc-rename-*")), "premenovanie: výmena názvov cez dočasné")
+            lp.selected = {"c.txt"}
+            await app.run_action("multi_rename")
+            await pilot.pause()
+            app.screen.query_one("#presets", rscc_tui.OptionList).highlighted = 0
+            app.screen.query_one("#presets", rscc_tui.OptionList).action_select()
+            await pilot.pause()
+            check(app.screen.query_one("#mask", rscc_tui.Input).value == "Názov [C]", "premenovanie: príklad vyplní masku")
+            app.screen.query_one("#yes", rscc_tui.Button).press()
+            await wait_for(pilot, lambda: (rn / "Názov 01.txt").exists(), 15)
+            check((rn / "Názov 01.txt").read_text(encoding="utf-8") == "C", "premenovanie: očíslovať podľa poradia")
+
+            # duplikáty: nájde rovnaký obsah, A označí všetky okrem prvého, Delete zmaže, jedna kópia ostane
+            dup = left / "dup"
+            (dup / "x").mkdir(parents=True)
+            payload = os.urandom(5000)
+            for path in (dup / "1.bin", dup / "x" / "2.bin", dup / "3.bin"):
+                path.write_bytes(payload)
+            (dup / "iny.bin").write_bytes(os.urandom(5000))
+            groups = rscc_tui.find_duplicates(str(dup), False)
+            check(len(groups) == 1 and len(groups[0]) == 3, f"duplikáty: jedna skupina s tromi kópiami {groups}")
+            lp.load(str(dup))
+            await wait_for(pilot, lambda: not lp.loading)
+            await app.run_action("duplicates")
+            await wait_for(pilot, lambda: isinstance(app.screen, rscc_tui.DuplicatesScreen), 15)
+            await pilot.press("a")
+            await pilot.press("delete")
+            await pilot.pause()
+            app.screen.query_one("#yes", rscc_tui.Button).press()
+            await pilot.pause(0.3)
+            left_over = [p for p in (dup / "1.bin", dup / "x" / "2.bin", dup / "3.bin") if p.exists()]
+            check(len(left_over) == 1 and (dup / "iny.bin").exists(), f"duplikáty: zmazané, jedna kópia ostala {left_over}")
+            await pilot.press("escape")
+            lp.load(str(left))
+            await wait_for(pilot, lambda: not lp.loading)
+
             # téma
             before = app.theme
             await app.run_action("theme")
