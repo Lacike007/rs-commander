@@ -626,9 +626,12 @@ class Pane(Vertical):
     def populate(self, keep: bool = False, focus_name: str | None = None) -> None:
         table = self.table
         current = self.current_name() if keep else None
-        width = max(10, table.size.width - 9 - 16 - 6)
-        table.columns[next(iter(table.columns))].width = width
-        table.columns[next(iter(table.columns))].auto_width = False
+        # Šírka ešte nemusí byť známa (prvé naplnenie pred rozložením okna): vtedy sa nič neskracuje,
+        # skutočnú šírku dorovná on_resize.
+        width = max(10, table.size.width - 9 - 16 - 6) if table.size.width else 10_000
+        if table.size.width:
+            table.columns[next(iter(table.columns))].width = width
+            table.columns[next(iter(table.columns))].auto_width = False
         table.clear()
         colors = self.app_.colors
         if parent(self.path) != self.path:
