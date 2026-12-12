@@ -60,7 +60,7 @@ async def main() -> int:
     right.mkdir()
     (left / "Photos" / "a.jpg").write_bytes(os.urandom(200_000))
     (left / "notes.txt").write_text("hello\n", encoding="utf-8")
-    (left / "[bold red]x[link=https:]y").write_text("markup\n", encoding="utf-8")
+    (left / "[bold red]x[link=x]y").write_text("markup\n", encoding="utf-8")
     try:
         app = rscc_tui.Commander(str(left), str(right))
         app.settings_file = lambda: work / "rscc-tui.json"  # type: ignore[method-assign]
@@ -68,7 +68,7 @@ async def main() -> int:
             lp, rp = app.query_one("#left", rscc_tui.Pane), app.query_one("#right", rscc_tui.Pane)
             await wait_for(pilot, lambda: not lp.loading and not rp.loading)
             check(names(lp)[:1] == [".."] and "Photos" in names(lp) and "notes.txt" in names(lp), "ľavý panel vypísaný")
-            check(cell_text(lp, "[bold red]x[link=https:]y") == "[bold red]x[link=https:]y", "názov s markupom sa zobrazí doslova")
+            check(cell_text(lp, "[bold red]x[link=x]y") == "[bold red]x[link=x]y", "názov s markupom sa zobrazí doslova")
             check(app.active is lp, "aktívny je ľavý panel")
             await pilot.press("tab")
             check(app.active is rp, "Tab prepne panel")

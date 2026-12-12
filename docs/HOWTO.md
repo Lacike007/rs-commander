@@ -823,7 +823,8 @@ app. Use it on a server without a desktop, in a script, or in a scheduled backup
   `./install.sh --cli` on a machine without a desktop. With the app installed, `rscc` is already there.
 - **macOS:** in the app **Help → Terminal version…** links `rscc` into your PATH. It needs Python 3, which
   macOS does not ship: `brew install python`, or `xcode-select --install` (Command Line Tools).
-- **Windows:** the installer puts `rscc` on PATH; it works in PowerShell and in Windows Terminal.
+- **Windows:** the installer puts `rscc` on PATH (open a new terminal window after installing – windows that were
+  already open do not see it); it works in PowerShell and in Windows Terminal.
 
 **Two panes like mc:** `rscc ui` (or `rscc ui ~/Documents +backup`). Tab switches the pane, Insert or Shift+↑/↓ selects, F5 copies and F6
 moves to the other pane (verified with checksums), F7 new folder, F8 delete, F9 menu (mirror, verify, compare,

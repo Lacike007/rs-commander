@@ -805,7 +805,8 @@ Funguje aj dlhší názov `rsync-commander-cli`.
   `./install.sh --cli` na počítači bez pracovnej plochy. Ak je nainštalovaná appka, `rscc` tam už je.
 - **macOS:** v appke **Pomocník → Terminálová verzia…** pripojí `rscc` do vášho PATH. Potrebuje Python 3,
   ktorý macOS nemá: `brew install python`, alebo `xcode-select --install` (Command Line Tools).
-- **Windows:** inštalátor pridá `rscc` do PATH; funguje v PowerShelli aj vo Windows Terminal.
+- **Windows:** inštalátor pridá `rscc` do PATH (po inštalácii otvorte nové okno terminálu – okná otvorené predtým
+  ho nevidia); funguje v PowerShelli aj vo Windows Terminal.
 
 **Dva panely ako v mc:** `rscc ui` (alebo `rscc ui ~/Dokumenty +zaloha`). Tab prepne panel, Insert alebo Shift+↑/↓ označuje, F5 kopíruje a F6
 presúva do druhého panela (s overením kontrolnými súčtami), F7 nový priečinok, F8 zmazať, F9 ponuka (zrkadlenie,
