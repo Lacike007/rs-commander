@@ -137,6 +137,88 @@ final class TransferRow: NSView {
     @objc private func stopTapped() { onStop?() }
 }
 
+/// Riadok naplánovaného prenosu: „⏰ Naplánované na 12:00“ s tlačidlami Spustiť teraz, Zmeniť čas, Zrušiť.
+final class ScheduledRow: NSView {
+    private let title = NSTextField(labelWithString: "")
+    private let status = NSTextField(labelWithString: "")
+    private let runNow = NSButton()
+    private let edit = NSButton()
+    private let remove = NSButton()
+
+    var onRun: (() -> Void)?
+    var onEdit: (() -> Void)?
+    var onRemove: (() -> Void)?
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        title.font = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .medium)
+        title.lineBreakMode = .byTruncatingMiddle
+        title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        title.setContentHuggingPriority(.init(1), for: .horizontal)
+        status.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        status.textColor = .secondaryLabelColor
+        status.lineBreakMode = .byTruncatingTail
+        status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        func configure(_ button: NSButton, _ symbol: String, _ tip: String, _ action: Selector) {
+            button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: tip)
+            button.isBordered = false
+            button.toolTip = tip
+            button.target = self
+            button.action = action
+        }
+        configure(runNow, "play.circle", L("Spustiť teraz"), #selector(runTapped))
+        configure(edit, "clock", L("Zmeniť čas"), #selector(editTapped))
+        configure(remove, "xmark.circle.fill", L("Zrušiť naplánovanie"), #selector(removeTapped))
+        let top = NSStackView(views: [title, runNow, edit, remove])
+        top.orientation = .horizontal
+        top.spacing = 8
+        let separator = NSBox()
+        separator.boxType = .separator
+        let column = NSStackView(views: [top, status, separator])
+        column.orientation = .vertical
+        column.alignment = .leading
+        column.spacing = 5
+        column.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(column)
+        NSLayoutConstraint.activate([
+            column.topAnchor.constraint(equalTo: topAnchor, constant: 8),
+            column.bottomAnchor.constraint(equalTo: bottomAnchor),
+            column.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+            column.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+            top.widthAnchor.constraint(equalTo: column.widthAnchor),
+            status.widthAnchor.constraint(equalTo: column.widthAnchor),
+            separator.widthAnchor.constraint(equalTo: column.widthAnchor),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func update(_ item: ScheduledTransfer, running: Bool) {
+        title.stringValue = "⏰ " + item.name
+        title.toolTip = SavedJobs.summary(item.options)
+        var parts: [String] = []
+        if running {
+            parts.append(L("Práve beží"))
+        } else if let when = item.nextRun {
+            parts.append(item.attempt > 0 ? L("Ďalší pokus \(TransferSchedule.describe(when))")
+                                          : L("Naplánované na \(TransferSchedule.describe(when))"))
+        } else {
+            parts.append(L("Už sa nespustí"))
+        }
+        if item.schedule.kind != .once { parts.append(item.schedule.summary) }
+        if let result = item.lastResult, !result.isEmpty {
+            parts.append((item.lastSucceeded == true ? "✓ " : "✗ ") + result)
+        }
+        status.stringValue = parts.joined(separator: " · ")
+        status.textColor = item.lastSucceeded == false ? .systemRed : .secondaryLabelColor
+        runNow.isEnabled = !running
+    }
+
+    @objc private func runTapped() { onRun?() }
+    @objc private func editTapped() { onEdit?() }
+    @objc private func removeTapped() { onRemove?() }
+}
+
 /// Malé okno so zoznamom prenosov – náhrada za ikonu v menu lište, keď je vypnutá.
 final class TransfersWindowController: NSObject, NSWindowDelegate {
     let window: NSWindow
@@ -147,6 +229,7 @@ final class TransfersWindowController: NSObject, NSWindowDelegate {
     var jobs: () -> [RsyncJob] = { [] }
     var menuFor: (RsyncJob) -> NSMenu = { _ in NSMenu() }
     var onRemove: (RsyncJob) -> Void = { _ in }
+    var onEditSchedule: (ScheduledTransfer) -> Void = { _ in }
     var onClose: (() -> Void)?
 
     override init() {
@@ -221,7 +304,33 @@ final class TransfersWindowController: NSObject, NSWindowDelegate {
         }
         rows.removeAll()
         let list = jobs()
-        empty.isHidden = !list.isEmpty
+        // Naplánované prenosy navrchu (aj jednorazové, ktoré už prebehli – s výsledkom, kým ich používateľ neodoberie).
+        let scheduler = TransferScheduler.shared
+        let scheduled = scheduler.items.sorted { ($0.nextRun ?? .distantFuture) < ($1.nextRun ?? .distantFuture) }
+        empty.isHidden = !list.isEmpty || !scheduled.isEmpty
+        for item in scheduled {
+            let row = ScheduledRow()
+            let id = item.id
+            row.onRun = { scheduler.run(id) }
+            row.onEdit = { [weak self] in
+                guard let current = scheduler.items.first(where: { $0.id == id }) else { return }
+                self?.onEditSchedule(current)
+            }
+            row.onRemove = { [weak self] in
+                let alert = NSAlert()
+                alert.messageText = L("Zrušiť naplánovaný prenos „\(item.name)“?")
+                alert.informativeText = SavedJobs.summary(item.options)
+                alert.addButton(withTitle: L("Zrušiť naplánovanie"))
+                alert.addButton(withTitle: L("Nechať"))
+                guard let window = self?.window else { return }
+                alert.beginSheetModal(for: window) { response in
+                    if response == .alertFirstButtonReturn { scheduler.remove(id) }
+                }
+            }
+            row.update(item, running: scheduler.isRunning(id))
+            stack.addArrangedSubview(row)
+            row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+        }
         for job in list {
             let row = TransferRow()
             row.onPause = { [weak job] in job?.togglePause() }

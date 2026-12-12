@@ -8,7 +8,7 @@ enum WindowCommand: Int {
     case filter, folderSizes, compare, saveJob, manageJobs
     case back, forward, newTab, nextTab, previousTab
     case multiRename, search, terminal, toggleHidden
-    case pauseJob, cancelJob
+    case pauseJob, cancelJob, scheduleJob
     case connect, preview, checksums, askAI, aiAgent, diffFiles, duplicates, tftp, serialConsole, attributes, spaceUsage
 }
 
@@ -44,6 +44,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
     private var discovery: Discovery?
     private var compare: CompareController?
     private var jobsEditor: SavedJobsEditor?
+    private var scheduleEditor: ScheduleEditor?
     private var renamer: MultiRenameController?
     private var searcher: SearchController?
     private var checksummer: ChecksumController?
@@ -625,6 +626,7 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         case .terminal: openTerminalHere()
         case .saveJob: saveJobDialog()
         case .manageJobs: manageJobs()
+        case .scheduleJob: scheduleDialog()
         }
     }
 
@@ -1098,10 +1100,53 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
         }
     }
 
+    /// Úlohy → Naplánovať prenos…: označené položky (alebo obsah priečinka) do druhého panela v zvolený čas.
+    private func scheduleDialog() {
+        if refusesArchive(active, passive) { return }
+        let source = active
+        let target = passive
+        guard !source.path.isEmpty, !target.path.isEmpty else { return }
+        if source.isRemote && target.isRemote {
+            warn(L("Medzi dvoma servermi sa prenášať nedá"), L("rsync vie prenášať len medzi týmto Macom a serverom. V jednom z panelov otvorte lokálny priečinok."))
+            return
+        }
+        if source.isRemote && RemoteLocation(source.path) == nil {
+            warn(L("Zdroj musí byť lokálny priečinok"), L("Vzdialené umiestnenie sa dá použiť iba ako cieľ. Prepnite sa do panela s lokálnymi súbormi."))
+            return
+        }
+        var options = draft.options
+        let selection = source.selectedPaths
+        options.mode = .copy
+        options.sources = selection.isEmpty ? [source.path] : selection
+        options.contentsOnly = selection.isEmpty
+        options.destination = target.path
+        options.filesFromPath = nil
+        options.skipListPath = nil
+        if let problem = RsyncCommand.remoteProblem(in: options.sources + [options.destination]) {
+            warn(problem.title, problem.message)
+            return
+        }
+        schedule(options, name: Preferences.shortName(source.path) + " → " + Preferences.shortName(target.path))
+    }
+
+    private func schedule(_ options: JobOptions, name: String) {
+        let editor = ScheduleEditor()
+        scheduleEditor = editor
+        editor.present(options: options, name: name, on: window) { [weak self] item in
+            TransferScheduler.shared.add(item)
+            if let when = item.nextRun {
+                self?.statusLabel.stringValue = L("Naplánované: „\(item.name)“ \(TransferSchedule.describe(when)) – vidno ho v okne Prenosy.")
+            }
+        }
+    }
+
     private func manageJobs() {
         let editor = SavedJobsEditor()
         editor.onRun = { [weak self] job in
             DispatchQueue.main.async { self?.runSaved(job) }
+        }
+        editor.onSchedule = { [weak self] job in
+            DispatchQueue.main.async { self?.schedule(job.options, name: job.name) }
         }
         jobsEditor = editor
         editor.begin(on: window)

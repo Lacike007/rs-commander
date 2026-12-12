@@ -320,6 +320,46 @@ if let flag = CommandLine.arguments.firstIndex(of: "--list"), flag + 1 < Command
     RunLoop.main.run()
 }
 
+// Test výpočtu času naplánovaných prenosov: --schedule-selftest
+if CommandLine.arguments.contains("--schedule-selftest") {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "Europe/Bratislava")!
+    func at(_ y: Int, _ m: Int, _ d: Int, _ h: Int, _ min: Int) -> Date {
+        calendar.date(from: DateComponents(year: y, month: m, day: d, hour: h, minute: min))!
+    }
+    var failed = 0
+    func check(_ got: Date?, _ want: Date?, _ what: String) {
+        let ok = got == want
+        if !ok { failed += 1 }
+        print(ok ? "ok  " : "FAIL", what, got.map { "\($0)" } ?? "nil")
+    }
+    let now = at(2026, 12, 12, 15, 0)   // sobota
+    check(TransferSchedule(kind: .once, date: at(2026, 12, 12, 16, 0)).next(after: now, calendar: calendar),
+          at(2026, 12, 12, 16, 0), "jednorazovo v budúcnosti")
+    check(TransferSchedule(kind: .once, date: at(2026, 12, 12, 14, 0)).next(after: now, calendar: calendar),
+          nil, "jednorazovo, čas prešiel")
+    check(TransferSchedule(kind: .daily, date: at(2020, 1, 1, 12, 0)).next(after: now, calendar: calendar),
+          at(2026, 12, 13, 12, 0), "každý deň o 12:00 – dnes už prešlo, zajtra")
+    check(TransferSchedule(kind: .daily, date: at(2020, 1, 1, 23, 30)).next(after: now, calendar: calendar),
+          at(2026, 12, 12, 23, 30), "každý deň o 23:30 – ešte dnes")
+    check(TransferSchedule(kind: .weekdays, date: at(2020, 1, 1, 7, 30), weekdays: [2, 4]).next(after: now, calendar: calendar),
+          at(2026, 12, 14, 7, 30), "Po a St o 7:30 – zo soboty na pondelok")
+    check(TransferSchedule(kind: .weekdays, date: at(2020, 1, 1, 16, 0), weekdays: [7]).next(after: now, calendar: calendar),
+          at(2026, 12, 12, 16, 0), "sobota o 16:00 – ešte dnes")
+    check(TransferSchedule(kind: .weekdays, date: at(2020, 1, 1, 14, 0), weekdays: [7]).next(after: now, calendar: calendar),
+          at(2026, 12, 19, 14, 0), "sobota o 14:00 – o týždeň")
+    check(TransferSchedule(kind: .weekdays, date: at(2020, 1, 1, 14, 0), weekdays: []).next(after: now, calendar: calendar),
+          nil, "žiadny deň")
+    check(TransferSchedule(kind: .interval, date: at(2026, 12, 12, 10, 0), hours: 6).next(after: now, calendar: calendar),
+          at(2026, 12, 12, 16, 0), "každých 6 h od 10:00")
+    check(TransferSchedule(kind: .interval, date: at(2026, 12, 12, 18, 0), hours: 6).next(after: now, calendar: calendar),
+          at(2026, 12, 12, 18, 0), "každých 6 h, prvé spustenie v budúcnosti")
+    check(TransferSchedule(kind: .daily, date: at(2020, 1, 1, 2, 30)).next(after: at(2027, 3, 27, 12, 0), calendar: calendar),
+          at(2027, 3, 28, 3, 0), "o 2:30 v noc zmeny času (2:30 neexistuje → 3:00, raz za deň)")
+    print(ScheduledTransfers.isConnectionFailure(255) && !ScheduledTransfers.isConnectionFailure(23) ? "ok   kódy spojenia" : "FAIL kódy spojenia")
+    exit(failed == 0 ? 0 : 1)
+}
+
 // Test pravidiel hromadného premenovania a masky hľadania: --tools-selftest
 if CommandLine.arguments.contains("--tools-selftest") {
     let names = ["IMG_001.JPG", "IMG_002.JPG", "poznámky.txt", ".zshrc", "priečinok"]

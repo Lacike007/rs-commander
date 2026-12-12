@@ -6,6 +6,7 @@ import UserNotifications
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation, NSWindowDelegate, UNUserNotificationCenterDelegate {
     private var statusItem: NSStatusItem?
+    private var scheduleEditor: ScheduleEditor?
     private var transfers: TransfersWindowController?
     private var settings: SettingsWindowController?
     private let menu = NSMenu()
@@ -67,6 +68,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             Dependencies.checkAtFirstLaunch()
             UpdateCheck.checkAtLaunch()
         }
+        // Naplánované prenosy: appka ich spúšťa sama, kým beží.
+        let scheduler = TransferScheduler.shared
+        scheduler.start = { [weak self] options in self?.start(options) }
+        scheduler.notify = { [weak self] title, body in self?.notify(title: title, body: body) }
+        scheduler.changed = { [weak self] in
+            self?.transfers?.reload()
+            self?.updateStatus()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { scheduler.begin() }
     }
 
     // MARK: - Ikona v menu lište, Dock
@@ -115,10 +125,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             controller.menuFor = { [weak self] job in self?.submenu(for: job) ?? NSMenu() }
             controller.onRemove = { [weak self] job in self?.remove(job) }
             controller.onClose = { [weak self] in self?.refreshPolicy() }
+            controller.onEditSchedule = { [weak self] item in self?.editSchedule(item) }
             transfers = controller
         }
         if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
         transfers?.show(activate: activate)
+    }
+
+    /// „Zmeniť čas“ v okne prenosov.
+    private func editSchedule(_ item: ScheduledTransfer) {
+        let editor = ScheduleEditor()
+        scheduleEditor = editor
+        editor.present(options: item.options, name: item.name, existing: item, on: transfers?.window) { updated in
+            TransferScheduler.shared.replace(updated)
+        }
     }
 
     @objc private func showSettings() {
@@ -180,6 +200,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let active = jobs.filter { $0.state.isActive }
+        let scheduled = TransferScheduler.shared.pending
+        if active.isEmpty, let next = scheduled.first, let when = next.nextRun {
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            alert.messageText = scheduled.count == 1 ? L("Je naplánovaný prenos") : L("Naplánované prenosy (\(scheduled.count))")
+            alert.informativeText = L("Kým je appka vypnutá, naplánované prenosy sa nespustia. Najbližší: „\(next.name)“ \(TransferSchedule.describe(when)). Po ďalšom spustení sa appka na zmeškané opýta.")
+            alert.addButton(withTitle: L("Ukončiť"))
+            alert.addButton(withTitle: L("Nechať bežať"))
+            return alert.runKeyed() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
+        }
         guard !active.isEmpty else { return .terminateNow }
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
@@ -338,7 +368,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         return true
     }
 
-    private func start(_ options: JobOptions) {
+    @discardableResult
+    private func start(_ options: JobOptions) -> RsyncJob {
         let job = RsyncJob(options: options, tool: tool)
         job.onUpdate = { [weak self] job in self?.jobUpdated(job) }
         job.onFinish = { [weak self] job in self?.jobFinished(job) }
@@ -355,6 +386,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         transfers?.reload()
         // Bez ikony v lište je okno prenosov jediné miesto, kde vidno priebeh po zatvorení panelov.
         if !Preferences.showMenuBarIcon { showTransfers(activate: false) }
+        return job
     }
 
     private func launch(_ job: RsyncJob) {
@@ -399,6 +431,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         // Ďalší prenos z fronty sa spustí skôr, než sa ukáže okno s výsledkom: inak by fronta stála,
         // kým okno niekto nezavrie (napr. celú noc).
         startNextQueued()
+        // Naplánovaný prenos vybaví plánovač (oznámenie, opakovanie po chybe spojenia) – bez okien, ktoré by
+        // čakali na niekoho pri počítači.
+        if TransferScheduler.shared.jobFinished(job) {
+            flash(job.state == .succeeded ? "✓" : "✗")
+            transfers?.reload()
+            return
+        }
         switch job.state {
         case .succeeded:
             if job.options.mode == .verify {
@@ -445,6 +484,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             text = "\(active.count)×\(avg)"
         } else if let flashText {
             text = flashText
+        } else if let next = TransferScheduler.shared.next?.nextRun {
+            // Hodiny pri ikone: niečo je naplánované (a kedy).
+            text = "⏰ " + TransferSchedule.timeFormatter.string(from: next)
         }
         button.title = text.isEmpty ? "" : " " + text
         button.toolTip = active.first.map { "\($0.options.shortTitle)\n\($0.statusText)\n\($0.currentFile)" } ?? "Rsync Commander"
@@ -474,6 +516,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
         menu.addItem(item(L("Otvoriť okno s panelmi…"), #selector(openWindowFromMenu)))
         menu.addItem(item(L("Prenosy…"), #selector(showTransfers as () -> Void)))
+        let scheduled = TransferScheduler.shared.pending
+        if let next = scheduled.first, let when = next.nextRun {
+            menu.addItem(item(L("⏰ Naplánované (\(scheduled.count)) – najbližší \(TransferSchedule.describe(when))…"),
+                              #selector(showTransfers as () -> Void)))
+        }
         let saved = SavedJobs.all
         if !saved.isEmpty {
             let entry = NSMenuItem(title: L("Uložené úlohy"), action: nil, keyEquivalent: "")
@@ -816,6 +863,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         jobsMenu.removeAllItems()
         jobsMenu.addItem(command(L("Uložiť ako úlohu…"), .saveJob, "s"))
         jobsMenu.addItem(command(L("Spravovať úlohy…"), .manageJobs))
+        jobsMenu.addItem(command(L("Naplánovať prenos…"), .scheduleJob))
+        let scheduledItem = NSMenuItem(title: L("Naplánované prenosy…"), action: #selector(showTransfers as () -> Void), keyEquivalent: "")
+        scheduledItem.target = self
+        jobsMenu.addItem(scheduledItem)
         jobsMenu.addItem(.separator())
         jobsMenu.addItem(command(L("Pozastaviť alebo pokračovať v prenose"), .pauseJob, "p"))
         jobsMenu.addItem(command(L("Zrušiť prenos"), .cancelJob, "."))

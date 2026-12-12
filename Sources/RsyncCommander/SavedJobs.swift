@@ -38,12 +38,14 @@ final class SavedJobsEditor: NSObject, NSTableViewDataSource, NSTableViewDelegat
     private let panel: NSWindow
     private let table = NSTableView()
     private let runButton = NSButton()
+    private let scheduleButton = NSButton()
     private let renameButton = NSButton()
     private let removeButton = NSButton()
     private var jobs: [SavedJob] = []
     private weak var parent: NSWindow?
 
     var onRun: ((SavedJob) -> Void)?
+    var onSchedule: ((SavedJob) -> Void)?
 
     override init() {
         panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 380),
@@ -74,6 +76,7 @@ final class SavedJobsEditor: NSObject, NSTableViewDataSource, NSTableViewDelegat
             button.action = action
         }
         configure(runButton, L("Spustiť"), #selector(runTapped))
+        configure(scheduleButton, L("Naplánovať…"), #selector(scheduleTapped))
         configure(renameButton, L("Premenovať…"), #selector(renameTapped))
         configure(removeButton, L("Odobrať"), #selector(removeTapped))
         let done = NSButton(title: L("Hotovo"), target: self, action: #selector(doneTapped))
@@ -81,7 +84,7 @@ final class SavedJobsEditor: NSObject, NSTableViewDataSource, NSTableViewDelegat
         done.keyEquivalent = "\r"
         let spacer = NSView()
         spacer.setContentHuggingPriority(.init(1), for: .horizontal)
-        let bottom = NSStackView(views: [runButton, renameButton, removeButton, spacer, done])
+        let bottom = NSStackView(views: [runButton, scheduleButton, renameButton, removeButton, spacer, done])
         bottom.orientation = .horizontal
         bottom.spacing = 8
 
@@ -128,6 +131,7 @@ final class SavedJobsEditor: NSObject, NSTableViewDataSource, NSTableViewDelegat
     private func updateButtons() {
         let has = selected != nil
         runButton.isEnabled = has
+        scheduleButton.isEnabled = has
         renameButton.isEnabled = has
         removeButton.isEnabled = has
     }
@@ -136,6 +140,12 @@ final class SavedJobsEditor: NSObject, NSTableViewDataSource, NSTableViewDelegat
         guard let job = selected else { return }
         parent?.endSheet(panel)
         onRun?(job)
+    }
+
+    @objc private func scheduleTapped() {
+        guard let job = selected else { return }
+        parent?.endSheet(panel)
+        onSchedule?(job)
     }
 
     @objc private func renameTapped() {
