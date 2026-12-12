@@ -54,6 +54,8 @@ four more languages. [Release notes](https://github.com/Lacike007/rsync-commande
 | **Tools menu** | **Folder comparison** – choose the direction for each file |
 | ![What takes up space](docs/screenshots/en/space.png) | ![Find duplicates](docs/screenshots/en/duplicates.png) |
 | **What takes up space** | **Find duplicates** by content |
+| ![rscc ui – two panes in the terminal](docs/screenshots/en/terminal-panes.png) | ![rscc commands in the terminal](docs/screenshots/en/terminal-commands.png) |
+| **`rscc ui`** – two panes in the terminal, also over ssh | **`rscc`** in scripts and cron – copy and verify with checksums |
 
 ![Serial console](docs/screenshots/en/serial.png)
 

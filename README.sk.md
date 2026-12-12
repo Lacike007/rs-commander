@@ -53,6 +53,8 @@ zmena **dátumu a atribútov**, **AI** (otázky k súborom, AI agent v priečink
 | **Ponuka Nástroje** | **Porovnanie priečinkov** – smer pri každom súbore |
 | ![Čo zaberá miesto](docs/screenshots/sk/space.png) | ![Hľadanie duplicít](docs/screenshots/sk/duplicates.png) |
 | **Čo zaberá miesto** | **Hľadanie duplicít** podľa obsahu |
+| ![rscc ui – dva panely v termináli](docs/screenshots/sk/terminal-panes.png) | ![príkazy rscc v termináli](docs/screenshots/sk/terminal-commands.png) |
+| **`rscc ui`** – dva panely v termináli, aj cez ssh | **`rscc`** v skriptoch a v crone – kopírovanie a overenie kontrolnými súčtami |
 
 ![Sériová konzola](docs/screenshots/sk/serial.png)
 
