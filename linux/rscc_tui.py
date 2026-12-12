@@ -304,13 +304,127 @@ Copy and move go to the folder in the other pane; the contents are verified with
 Mouse: click selects a row, double click opens, click on the bar at the bottom runs the function."""
 
 
+HELP_FR = """Rsync Commander dans le terminal – deux panneaux
+
+  Tab                changer de panneau        Enter             ouvrir le dossier
+  Backspace          dossier parent            Insert, Espace    sélectionner / désélectionner
+  Shift+↑ ↓          continuer à sélectionner  Shift+clic        sélectionner une plage
+  +  -  *            tout sélectionner, rien, inverser la sélection
+  F2                 favoris                   Shift+F6          renommer
+  F3                 afficher le fichier       F4                modifier ($EDITOR)
+  F5                 copier                    F6                déplacer
+  F7                 nouveau dossier           F8 / Delete       supprimer
+  F9                 menu (miroir, vérification, comparaison, thème…)
+  F10, Ctrl+Q        quitter                   Ctrl+R            actualiser
+  Ctrl+U             permuter les panneaux     Ctrl+H            fichiers masqués
+  Ctrl+G             aller au chemin (aussi server:/chemin, +favori)
+  lettres            recherche rapide – le curseur saute au nom (Esc annule)
+  Ctrl+F3 F4 F5 F6   trier par nom, extension, date, taille (encore = inverse)
+  Ctrl+F             filtre (p. ex. *.jpg)     Ctrl+Espace       taille des dossiers
+  Ctrl+T             transferts : file d’attente, pause (P), annuler (Delete)
+  Enter sur archive  ouvre zip/tar/7z comme un dossier (lecture seule ; F5 copie vers l’extérieur)
+  Ctrl+D             après la comparaison (F9) sélectionne les différences – puis F5
+  Ctrl+O             ligne de commande dans le dossier (via ssh sur un serveur), exit revient
+  Ctrl+N             renommer par lot avec exemples et aperçu
+  Esc et un chiffre  au lieu de F1–F10 (Esc 5 = F5) si le terminal n’envoie pas les touches F
+
+La copie et le déplacement vont vers le dossier de l’autre panneau ; le contenu est ensuite vérifié par sommes de contrôle.
+Souris : un clic sélectionne une ligne, un double clic ouvre, un clic sur la barre du bas lance la fonction."""
+
+HELP_ES = """Rsync Commander en el terminal – dos paneles
+
+  Tab                cambiar de panel       Enter             abrir carpeta
+  Backspace          subir un nivel         Insert, Espacio   seleccionar / deseleccionar
+  Shift+↑ ↓          seguir seleccionando   Shift+clic        seleccionar un rango
+  +  -  *            seleccionar todo, nada, invertir la selección
+  F2                 favoritos              Shift+F6          renombrar
+  F3                 ver archivo            F4                editar ($EDITOR)
+  F5                 copiar                 F6                mover
+  F7                 nueva carpeta          F8 / Delete       eliminar
+  F9                 menú (reflejar, verificar, comparar, tema…)
+  F10, Ctrl+Q        salir                  Ctrl+R            actualizar
+  Ctrl+U             intercambiar paneles   Ctrl+H            archivos ocultos
+  Ctrl+G             ir a una ruta (también server:/ruta, +favorito)
+  letras             búsqueda rápida: el cursor salta al nombre (Esc cancela)
+  Ctrl+F3 F4 F5 F6   ordenar por nombre, extensión, fecha, tamaño (otra vez = al revés)
+  Ctrl+F             filtro (p. ej. *.jpg)  Ctrl+Espacio      tamaño de carpetas
+  Ctrl+T             transferencias: cola, pausar (P), cancelar (Delete)
+  Enter en archivo   abre zip/tar/7z como carpeta (solo lectura; F5 copia al exterior)
+  Ctrl+D             tras comparar (F9) selecciona las diferencias; después F5
+  Ctrl+O             línea de comandos en la carpeta (por ssh en un servidor), exit vuelve
+  Ctrl+N             renombrado por lotes con ejemplos y vista previa
+  Esc y un dígito    en lugar de F1–F10 (Esc 5 = F5) si el terminal no envía las teclas F
+
+Copiar y mover van a la carpeta del otro panel; después se verifica el contenido con sumas de comprobación.
+Ratón: un clic selecciona una fila, doble clic abre, un clic en la barra inferior ejecuta la función."""
+
+HELP_CS = """Rsync Commander v terminálu – dva panely
+
+  Tab                přepnout panel             Enter             otevřít složku
+  Backspace          o úroveň výš               Insert, Mezerník  vybrat / zrušit výběr
+  Shift+↑ ↓          označovat dál nahoru/dolů  Shift+klik        označit rozsah
+  +  -  *            vybrat vše, nic, obrátit výběr
+  F2                 oblíbené                   Shift+F6          přejmenovat
+  F3                 zobrazit soubor            F4                upravit ($EDITOR)
+  F5                 kopírovat                  F6                přesunout
+  F7                 nová složka                F8 / Delete       smazat
+  F9                 nabídka (zrcadlení, ověření, porovnání, motiv…)
+  F10, Ctrl+Q        konec                      Ctrl+R            obnovit
+  Ctrl+U             vyměnit panely             Ctrl+H            skryté soubory
+  Ctrl+G             přejít na cestu (i server:/cesta, +oblíbená)
+  písmena            rychlé hledání – kurzor skočí na jméno (Esc zruší)
+  Ctrl+F3 F4 F5 F6   řadit podle jména, přípony, data, velikosti (znovu = obráceně)
+  Ctrl+F             filtr (např. *.jpg)        Ctrl+Mezerník     velikost složek
+  Ctrl+T             přenosy: fronta, pozastavit (P), zrušit (Delete)
+  Enter na archivu   otevře zip/tar/7z jako složku (jen pro čtení; F5 zkopíruje ven)
+  Ctrl+D             po porovnání (F9) označí rozdíly – potom F5
+  Ctrl+O             příkazový řádek ve složce (na serveru přes ssh), exit se vrátí
+  Ctrl+N             hromadné přejmenování s příklady a náhledem
+  Esc a číslice      místo F1–F10 (Esc 5 = F5), když terminál F-klávesy neposílá
+
+Kopíruje a přesouvá se do složky v druhém panelu; obsah se po přenosu ověří kontrolními součty.
+Myší: klik vybere řádek, dvojklik otevře, klik na lištu dole spustí funkci."""
+
+HELP_PL = """Rsync Commander w terminalu – dwa panele
+
+  Tab                przełącz panel              Enter             otwórz folder
+  Backspace          poziom wyżej                Insert, Spacja    zaznacz / odznacz
+  Shift+↑ ↓          zaznaczaj dalej w górę/dół  Shift+klik        zaznacz zakres
+  +  -  *            zaznacz wszystko, nic, odwróć zaznaczenie
+  F2                 ulubione                    Shift+F6          zmień nazwę
+  F3                 pokaż plik                  F4                edytuj ($EDITOR)
+  F5                 kopiuj                      F6                przenieś
+  F7                 nowy folder                 F8 / Delete       usuń
+  F9                 menu (lustro, weryfikacja, porównanie, motyw…)
+  F10, Ctrl+Q        koniec                      Ctrl+R            odśwież
+  Ctrl+U             zamień panele               Ctrl+H            ukryte pliki
+  Ctrl+G             przejdź do ścieżki (także server:/ścieżka, +ulubiona)
+  litery             szybkie szukanie – kursor skacze do nazwy (Esc anuluje)
+  Ctrl+F3 F4 F5 F6   sortuj według nazwy, rozszerzenia, daty, rozmiaru (ponownie = odwrotnie)
+  Ctrl+F             filtr (np. *.jpg)           Ctrl+Spacja       rozmiar folderów
+  Ctrl+T             transfery: kolejka, wstrzymaj (P), anuluj (Delete)
+  Enter na archiwum  otwiera zip/tar/7z jak folder (tylko do odczytu; F5 kopiuje na zewnątrz)
+  Ctrl+D             po porównaniu (F9) zaznacza różnice – potem F5
+  Ctrl+O             wiersz poleceń w folderze (na serwerze przez ssh), exit wraca
+  Ctrl+N             zmiana nazw grupowo z przykładami i podglądem
+  Esc i cyfra        zamiast F1–F10 (Esc 5 = F5), gdy terminal nie wysyła klawiszy F
+
+Kopiowanie i przenoszenie idzie do folderu w drugim panelu; zawartość jest potem weryfikowana sumami kontrolnymi.
+Mysz: klik zaznacza wiersz, dwuklik otwiera, klik na pasek na dole uruchamia funkcję."""
+
+
 def T(text: str) -> str:
     if core.LANG_CODE == "sk":
         return text
     if core.LANG_CODE != "en":
-        translated = core._OTHER.get(text)
-        if translated:
-            return translated
+        # Preklady fr/es/cs/pl zdieľa l10n.json s oknom appky: kľúče majú %@ namiesto %s/%d (ako T() v okne).
+        template = core._OTHER.get(core.re.sub(r"%[sd]", "%@", text))
+        if template and not core.re.search(r"%\d\$@", template):
+            specifiers = core.re.findall(r"%[sd]", text)
+            if not specifiers:
+                return template
+            chosen = iter(specifiers)
+            return core.re.sub(r"%@", lambda _m: next(chosen, "%s"), template.replace("%", "%%").replace("%%@", "%@"))
     return EN.get(text, text)
 
 
@@ -1245,7 +1359,7 @@ class Viewer(ModalScreen):
 
 class HelpScreen(Viewer):
     def __init__(self):
-        text = HELP_SK if core.LANG_CODE == "sk" else HELP_EN
+        text = {"sk": HELP_SK, "fr": HELP_FR, "es": HELP_ES, "cs": HELP_CS, "pl": HELP_PL}.get(core.LANG_CODE, HELP_EN)
         super().__init__(T("Pomocník"), text.encode("utf-8"), False)
 
 

@@ -163,9 +163,14 @@ def T(text: str) -> str:
     if LANG_CODE == "sk":
         return text
     if LANG_CODE != "en":
-        translated = _OTHER.get(text)
-        if translated:
-            return translated
+        # Preklady fr/es/cs/pl zdieľa l10n.json s oknom appky: kľúče majú %@ namiesto %s/%d (ako T() v okne).
+        template = _OTHER.get(re.sub(r"%[sd]", "%@", text))
+        if template and not re.search(r"%\d\$@", template):
+            specifiers = re.findall(r"%[sd]", text)
+            if not specifiers:
+                return template
+            chosen = iter(specifiers)
+            return re.sub(r"%@", lambda _m: next(chosen, "%s"), template.replace("%", "%%").replace("%%@", "%@"))
     return EN.get(text, text)
 
 
@@ -1369,14 +1374,290 @@ rscc ui --default     plain rscc opens the two panes from now on (not in scripts
                       the first plain rscc in a terminal asks once)
 rscc ui --no-default  plain rscc prints the overview of commands again""",
     },
+    "fr": {
+        "main": """rscc {version} – Rsync Commander dans le terminal
+
+Utilisation :
+  rscc copy   SOURCE… DEST   copier ; vérifie le contenu par sommes de contrôle après le transfert
+  rscc move   SOURCE… DEST   déplacer ; la source n’est supprimée qu’après une vérification réussie
+  rscc mirror SOURCE DEST    miroir : la destination devient une copie exacte (le surplus est supprimé)
+  rscc verify SOURCE DEST    comparer seulement par sommes de contrôle, ne modifie rien
+  rscc compare A B           différences entre deux dossiers
+  rscc ls [CHEMIN…]          lister un dossier (aussi server:/chemin)
+  rscc sum FICHIER…          sommes de contrôle (--sha256, --md5, --sha1, --sha512, --crc32, --check FICHIER)
+  rscc fav                   favoris de l’app
+  rscc ui [GAUCHE [DROIT]]   deux panneaux comme dans mc (F5 copier, F6 déplacer, F10 quitter)
+
+Chemins :
+  /chemin/local  ~/Photos  C:\\Data      fichiers de cet ordinateur
+  server:/chemin  user@server:/chemin  un serveur via ssh (port et clé viennent de l’app)
+  +nom  +nom/sous-dossier              un favori par son nom (liste : rscc fav)
+  SOURCE avec une barre finale (Photos/) transfère le contenu du dossier, pas le dossier
+
+La copie se fait DANS la destination : rscc copy ~/Photos +zaloha  →  zaloha/Photos
+
+Codes de retour : 0 terminé, 1 erreur, 2 différences trouvées, 3 mauvaise utilisation, 4 serveur
+inaccessible ou authentification échouée, 130 interrompu.
+Aide d’une commande : rscc COMMANDE --help · manuel : man rscc""",
+        "transfer": """rscc {mode} {sources} DEST [options]
+{what}
+
+Options :
+  -n, --dry-run        essai : montre ce qui se passerait, ne modifie rien
+      --no-verify      sans vérification par sommes de contrôle après le transfert
+      --contents       transférer le contenu du dossier (comme une barre finale sur la source)
+      --bw MB          limite de vitesse en Mo/s (p. ex. --bw 10)
+      --exclude MOTIF  ignorer les fichiers selon un motif (répétable), p. ex. --exclude '*.tmp'
+  -u, --update         écraser dans la destination seulement les fichiers plus anciens
+      --skip-existing  laisser tels quels les fichiers déjà présents dans la destination
+  -c, --checksum       comparer les fichiers par contenu, pas par taille et date
+  -z, --compress       compresser pendant le transfert (réseau lent)
+      --via-ssh        serveur sans rsync : transfert via ssh et tar (sans vérification)
+      --rsync-args 'A' paramètres supplémentaires pour rsync
+  -y, --yes            sans question (miroir dans un script ou cron)
+  -q, --quiet          n’afficher que les erreurs
+      --json           progression en lignes JSON (pour les scripts)""",
+        "copy": "Copie SOURCE dans le dossier DEST. Les fichiers modifiés sont transférés à nouveau, les identiques ignorés.",
+        "move": "Déplace SOURCE dans le dossier DEST. La source n’est supprimée qu’après le transfert et une vérification réussie.",
+        "mirror": "DEST/nom-de-la-source devient une copie exacte de SOURCE : tout surplus y est supprimé. Demande confirmation (--yes dans un script).",
+        "verify": "Compare SOURCE avec DEST/nom-de-la-source par sommes de contrôle. Ne modifie rien ; renvoie le code 2 en cas de différences.",
+        "ls": """rscc ls [CHEMIN…] [-a] [--json]
+Liste un dossier de cet ordinateur ou d’un serveur (server:/chemin, +favori).
+  -a, --all   y compris les fichiers masqués      --json   sortie JSON""",
+        "compare": """rscc compare A B [-c] [--exclude MOTIF] [--json]
+Compare deux dossiers (aussi sur un serveur) et liste ce qui n’est que d’un côté ou plus récent.
+  -c, --checksum   comparer aussi le contenu des fichiers de même taille
+Code 0 = identiques, 2 = différences trouvées.""",
+        "sum": """rscc sum FICHIER… [--sha256 | --md5 | --sha1 | --sha512 | --crc32]
+rscc sum --check SHA256SUMS
+Affiche les sommes de contrôle (SHA-256 par défaut) au format sha256sum, ou vérifie des fichiers
+d’après un fichier de sommes (format sha256sum ou BSD). Renvoie le code 2 en cas de différence.""",
+        "fav": """rscc fav [--json]
+Dossiers et serveurs favoris de l’app Rsync Commander. Utilisables dans les commandes avec +nom.""",
+        "ui": """rscc ui [GAUCHE [DROIT]]
+Deux panneaux comme dans mc. Sans chemins, les dossiers de la dernière fois s’ouvrent.
+Chemins : local, server:/chemin, +nom.
+Tab panneau, Enter ouvrir, F5 copier, F6 déplacer, F7 nouveau dossier, F8 supprimer, F9 menu,
+F10 quitter, F1 toutes les touches. Si le terminal n’envoie pas les touches F : Esc et un chiffre (Esc 5 = F5).
+rscc ui --default     rscc seul ouvre désormais les deux panneaux (pas dans les scripts ni cron ;
+                      le premier rscc seul dans un terminal pose la question une fois)
+rscc ui --no-default  rscc seul affiche de nouveau la liste des commandes""",
+    },
+    "es": {
+        "main": """rscc {version} – Rsync Commander en el terminal
+
+Uso:
+  rscc copy   ORIGEN… DESTINO   copiar; verifica el contenido con sumas de comprobación tras la transferencia
+  rscc move   ORIGEN… DESTINO   mover; el origen se elimina solo tras una verificación correcta
+  rscc mirror ORIGEN DESTINO    reflejar: el destino pasa a ser una copia exacta (lo que sobra se elimina)
+  rscc verify ORIGEN DESTINO    solo comparar con sumas de comprobación, no cambia nada
+  rscc compare A B              diferencias entre dos carpetas
+  rscc ls [RUTA…]               listar una carpeta (también server:/ruta)
+  rscc sum ARCHIVO…             sumas de comprobación (--sha256, --md5, --sha1, --sha512, --crc32, --check ARCHIVO)
+  rscc fav                      favoritos de la app
+  rscc ui [IZQUIERDO [DERECHO]] dos paneles como en mc (F5 copiar, F6 mover, F10 salir)
+
+Rutas:
+  /ruta/local  ~/Fotos  C:\\Data         archivos de este equipo
+  server:/ruta  user@server:/ruta      un servidor por ssh (el puerto y la clave vienen de la app)
+  +nombre  +nombre/subcarpeta          un favorito por nombre (lista: rscc fav)
+  ORIGEN con barra final (Fotos/)      se transfiere el contenido de la carpeta, no la carpeta
+
+Se copia DENTRO del destino: rscc copy ~/Fotos +zaloha  →  zaloha/Fotos
+
+Códigos de salida: 0 hecho, 1 error, 2 se encontraron diferencias, 3 uso incorrecto, 4 servidor
+inaccesible o fallo de inicio de sesión, 130 interrumpido.
+Ayuda de un comando: rscc COMANDO --help · manual: man rscc""",
+        "transfer": """rscc {mode} {sources} DESTINO [opciones]
+{what}
+
+Opciones:
+  -n, --dry-run        en seco: muestra lo que pasaría, no cambia nada
+      --no-verify      sin verificación con sumas de comprobación tras la transferencia
+      --contents       transferir el contenido de la carpeta (como una barra final en el origen)
+      --bw MB          límite de velocidad en MB/s (p. ej. --bw 10)
+      --exclude PATRÓN omitir los archivos que coincidan con el patrón (repetible), p. ej. --exclude '*.tmp'
+  -u, --update         sobrescribir en el destino solo los archivos más antiguos
+      --skip-existing  dejar tal cual los archivos que ya están en el destino
+  -c, --checksum       comparar los archivos por contenido, no por tamaño y fecha
+  -z, --compress       comprimir durante la transferencia (red lenta)
+      --via-ssh        servidor sin rsync: transferencia por ssh y tar (sin verificación)
+      --rsync-args 'A' parámetros adicionales para rsync
+  -y, --yes            sin preguntar (reflejar en un script o cron)
+  -q, --quiet          mostrar solo los errores
+      --json           progreso en líneas JSON (para scripts)""",
+        "copy": "Copia ORIGEN en la carpeta DESTINO. Los archivos modificados se transfieren de nuevo; los idénticos se omiten.",
+        "move": "Mueve ORIGEN a la carpeta DESTINO. El origen se elimina solo tras la transferencia y una verificación correcta.",
+        "mirror": "DESTINO/nombre-del-origen pasa a ser una copia exacta de ORIGEN: lo que sobre allí se elimina. Pide confirmación (--yes en scripts).",
+        "verify": "Compara ORIGEN con DESTINO/nombre-del-origen mediante sumas de comprobación. No cambia nada; devuelve el código 2 si hay diferencias.",
+        "ls": """rscc ls [RUTA…] [-a] [--json]
+Lista una carpeta de este equipo o de un servidor (server:/ruta, +favorito).
+  -a, --all   incluir archivos ocultos      --json   salida JSON""",
+        "compare": """rscc compare A B [-c] [--exclude PATRÓN] [--json]
+Compara dos carpetas (también en un servidor) y lista lo que solo está en un lado o es más reciente.
+  -c, --checksum   comparar también el contenido de los archivos del mismo tamaño
+Código 0 = coinciden, 2 = se encontraron diferencias.""",
+        "sum": """rscc sum ARCHIVO… [--sha256 | --md5 | --sha1 | --sha512 | --crc32]
+rscc sum --check SHA256SUMS
+Muestra las sumas de comprobación (por defecto SHA-256) en formato sha256sum, o verifica archivos
+según un archivo de sumas (formato sha256sum o BSD). Si algo no coincide, devuelve el código 2.""",
+        "fav": """rscc fav [--json]
+Carpetas y servidores favoritos de la app Rsync Commander. En los comandos se usan como +nombre.""",
+        "ui": """rscc ui [IZQUIERDO [DERECHO]]
+Dos paneles como en mc. Sin rutas se abren las carpetas de la vez anterior. Rutas: locales, server:/ruta, +nombre.
+Tab panel, Enter abrir, F5 copiar, F6 mover, F7 nueva carpeta, F8 eliminar, F9 menú,
+F10 salir, F1 todas las teclas. Si el terminal no envía las teclas F: Esc y un dígito (Esc 5 = F5).
+rscc ui --default     rscc solo abre a partir de ahora los dos paneles (no en scripts ni en cron;
+                      el primer rscc solo en un terminal lo pregunta una vez)
+rscc ui --no-default  rscc solo vuelve a mostrar el resumen de comandos""",
+    },
+    "cs": {
+        "main": """rscc {version} – Rsync Commander v terminálu
+
+Použití:
+  rscc copy   ZDROJ… CÍL     kopírovat; po přenosu ověří obsah kontrolními součty
+  rscc move   ZDROJ… CÍL     přesunout; zdroj se smaže až po úspěšném ověření
+  rscc mirror ZDROJ CÍL      zrcadlit: cíl bude přesnou kopií (co ve zdroji není, se v cíli smaže)
+  rscc verify ZDROJ CÍL      jen porovnat kontrolními součty, nic nemění
+  rscc compare A B           rozdíly mezi dvěma složkami
+  rscc ls [CESTA…]           výpis složky (i server:/cesta)
+  rscc sum SOUBOR…           kontrolní součty (--sha256, --md5, --sha1, --sha512, --crc32, --check SOUBOR)
+  rscc fav                   oblíbené položky z aplikace
+  rscc ui [LEVÝ [PRAVÝ]]     dva panely jako v mc (F5 kopírovat, F6 přesunout, F10 konec)
+
+Cesty:
+  /místní/cesta  ~/Foto  C:\\Data        soubory na tomto počítači
+  server:/cesta  user@server:/cesta    server přes ssh (port a klíč se berou z aplikace)
+  +jméno  +jméno/podsložka             oblíbená položka podle jména (seznam: rscc fav)
+  ZDROJ s lomítkem na konci (Foto/)    přenese se obsah složky, ne složka
+
+Kopíruje se DO cíle: rscc copy ~/Foto +zaloha  →  zaloha/Foto
+
+Návratové kódy: 0 hotovo, 1 chyba, 2 nalezeny rozdíly, 3 špatné použití, 4 server nedostupný
+nebo přihlášení selhalo, 130 přerušeno.
+Nápověda k příkazu: rscc PŘÍKAZ --help · návod: man rscc""",
+        "transfer": """rscc {mode} {sources} CÍL [volby]
+{what}
+
+Volby:
+  -n, --dry-run        nanečisto: ukáže, co by se stalo, nic nemění
+      --no-verify      bez ověření kontrolními součty po přenosu
+      --contents       přenést obsah složky (jako lomítko na konci zdroje)
+      --bw MB          limit rychlosti v MB/s (např. --bw 10)
+      --exclude VZOR   vynechat soubory podle vzoru (lze opakovat), např. --exclude '*.tmp'
+  -u, --update         v cíli přepsat jen starší soubory
+      --skip-existing  soubory, které v cíli už jsou, nechat být
+  -c, --checksum       porovnávat soubory podle obsahu, ne podle velikosti a času
+  -z, --compress       komprimovat při přenosu (pomalá síť)
+      --via-ssh        server bez rsyncu: přenos přes ssh a tar (bez ověření)
+      --rsync-args 'A' další parametry pro rsync
+  -y, --yes            bez dotazu (zrcadlení ve skriptu nebo v cronu)
+  -q, --quiet          vypsat jen chyby
+      --json           průběh po řádcích v JSON (pro skripty)""",
+        "copy": "Zkopíruje ZDROJ do složky CÍL. Změněné soubory se přenesou znovu, stejné se přeskočí.",
+        "move": "Přesune ZDROJ do složky CÍL. Zdroj se smaže až po přenosu a úspěšném ověření.",
+        "mirror": "CÍL/jméno-zdroje bude přesnou kopií ZDROJE: co tam navíc je, se smaže. Ptá se na potvrzení (ve skriptu --yes).",
+        "verify": "Porovná ZDROJ s CÍL/jméno-zdroje kontrolními součty. Nic nemění; při rozdílech vrátí kód 2.",
+        "ls": """rscc ls [CESTA…] [-a] [--json]
+Vypíše složku na tomto počítači nebo na serveru (server:/cesta, +oblíbená).
+  -a, --all   i skryté soubory      --json   výstup v JSON""",
+        "compare": """rscc compare A B [-c] [--exclude VZOR] [--json]
+Porovná dvě složky (i na serveru) a vypíše, co je jen na jedné straně nebo novější.
+  -c, --checksum   porovnat i obsah stejně velkých souborů
+Kód 0 = shodují se, 2 = nalezeny rozdíly.""",
+        "sum": """rscc sum SOUBOR… [--sha256 | --md5 | --sha1 | --sha512 | --crc32]
+rscc sum --check SHA256SUMS
+Vypíše kontrolní součty (výchozí je SHA-256) ve formátu sha256sum, nebo ověří soubory podle
+souboru se součty (formát sha256sum i BSD). Při neshodě vrátí kód 2.""",
+        "fav": """rscc fav [--json]
+Oblíbené složky a servery z aplikace Rsync Commander. V příkazech je lze použít jako +jméno.""",
+        "ui": """rscc ui [LEVÝ [PRAVÝ]]
+Dva panely jako v mc. Bez cest se otevřou složky z minula. Cesty: místní, server:/cesta, +jméno.
+Tab panel, Enter otevřít, F5 kopírovat, F6 přesunout, F7 nová složka, F8 smazat, F9 nabídka,
+F10 konec, F1 všechny klávesy. Když terminál F-klávesy neposílá: Esc a číslice (Esc 5 = F5).
+rscc ui --default     samotné rscc od nynějška otevře dva panely (ve skriptech a v cronu ne;
+                      první samotné rscc v terminálu se na to jednou zeptá)
+rscc ui --no-default  samotné rscc znovu vypíše přehled příkazů""",
+    },
+    "pl": {
+        "main": """rscc {version} – Rsync Commander w terminalu
+
+Użycie:
+  rscc copy   ŹRÓDŁO… CEL    kopiuj; po transferze weryfikuje zawartość sumami kontrolnymi
+  rscc move   ŹRÓDŁO… CEL    przenieś; źródło jest usuwane dopiero po udanej weryfikacji
+  rscc mirror ŹRÓDŁO CEL     lustro: cel stanie się dokładną kopią (czego nie ma w źródle, to w celu się usuwa)
+  rscc verify ŹRÓDŁO CEL     tylko porównaj sumami kontrolnymi, niczego nie zmienia
+  rscc compare A B           różnice między dwoma folderami
+  rscc ls [ŚCIEŻKA…]         lista folderu (także server:/ścieżka)
+  rscc sum PLIK…             sumy kontrolne (--sha256, --md5, --sha1, --sha512, --crc32, --check PLIK)
+  rscc fav                   ulubione z aplikacji
+  rscc ui [LEWY [PRAWY]]     dwa panele jak w mc (F5 kopiuj, F6 przenieś, F10 koniec)
+
+Ścieżki:
+  /lokalna/ścieżka  ~/Zdjęcia  C:\\Data   pliki na tym komputerze
+  server:/ścieżka  user@server:/ścieżka  serwer przez ssh (port i klucz pochodzą z aplikacji)
+  +nazwa  +nazwa/podfolder               ulubiona pozycja według nazwy (lista: rscc fav)
+  ŹRÓDŁO z ukośnikiem na końcu (Zdjęcia/)  przesyłana jest zawartość folderu, nie folder
+
+Kopiuje się DO celu: rscc copy ~/Zdjęcia +zaloha  →  zaloha/Zdjęcia
+
+Kody wyjścia: 0 gotowe, 1 błąd, 2 znaleziono różnice, 3 błędne użycie, 4 serwer niedostępny
+lub logowanie nie powiodło się, 130 przerwano.
+Pomoc do polecenia: rscc POLECENIE --help · instrukcja: man rscc""",
+        "transfer": """rscc {mode} {sources} CEL [opcje]
+{what}
+
+Opcje:
+  -n, --dry-run        próba: pokazuje, co by się stało, niczego nie zmienia
+      --no-verify      bez weryfikacji sumami kontrolnymi po transferze
+      --contents       prześlij zawartość folderu (jak ukośnik na końcu źródła)
+      --bw MB          limit prędkości w MB/s (np. --bw 10)
+      --exclude WZORZEC pomiń pliki pasujące do wzorca (można powtarzać), np. --exclude '*.tmp'
+  -u, --update         w celu nadpisz tylko starsze pliki
+      --skip-existing  pliki, które już są w celu, zostaw w spokoju
+  -c, --checksum       porównuj pliki według zawartości, nie według rozmiaru i czasu
+  -z, --compress       kompresuj podczas transferu (wolna sieć)
+      --via-ssh        serwer bez rsync: transfer przez ssh i tar (bez weryfikacji)
+      --rsync-args 'A' dodatkowe parametry dla rsync
+  -y, --yes            bez pytania (lustro w skrypcie lub cronie)
+  -q, --quiet          wypisz tylko błędy
+      --json           postęp w wierszach JSON (dla skryptów)""",
+        "copy": "Kopiuje ŹRÓDŁO do folderu CEL. Zmienione pliki są przesyłane ponownie, takie same są pomijane.",
+        "move": "Przenosi ŹRÓDŁO do folderu CEL. Źródło jest usuwane dopiero po transferze i udanej weryfikacji.",
+        "mirror": "CEL/nazwa-źródła stanie się dokładną kopią ŹRÓDŁA: wszystko, co tam jest nadmiarowe, zostanie usunięte. Pyta o potwierdzenie (w skrypcie --yes).",
+        "verify": "Porównuje ŹRÓDŁO z CEL/nazwa-źródła sumami kontrolnymi. Niczego nie zmienia; przy różnicach zwraca kod 2.",
+        "ls": """rscc ls [ŚCIEŻKA…] [-a] [--json]
+Wypisuje folder na tym komputerze lub na serwerze (server:/ścieżka, +ulubiona).
+  -a, --all   także ukryte pliki      --json   wyjście JSON""",
+        "compare": """rscc compare A B [-c] [--exclude WZORZEC] [--json]
+Porównuje dwa foldery (także na serwerze) i wypisuje, co jest tylko po jednej stronie lub nowsze.
+  -c, --checksum   porównaj także zawartość plików o tym samym rozmiarze
+Kod 0 = są zgodne, 2 = znaleziono różnice.""",
+        "sum": """rscc sum PLIK… [--sha256 | --md5 | --sha1 | --sha512 | --crc32]
+rscc sum --check SHA256SUMS
+Wypisuje sumy kontrolne (domyślnie SHA-256) w formacie sha256sum albo weryfikuje pliki według
+pliku z sumami (format sha256sum i BSD). Przy niezgodności zwraca kod 2.""",
+        "fav": """rscc fav [--json]
+Ulubione foldery i serwery z aplikacji Rsync Commander. W poleceniach można ich używać jako +nazwa.""",
+        "ui": """rscc ui [LEWY [PRAWY]]
+Dwa panele jak w mc. Bez ścieżek otwierają się foldery z ostatniego razu. Ścieżki: lokalne, server:/ścieżka, +nazwa.
+Tab panel, Enter otwórz, F5 kopiuj, F6 przenieś, F7 nowy folder, F8 usuń, F9 menu,
+F10 koniec, F1 wszystkie klawisze. Gdy terminal nie wysyła klawiszy F: Esc i cyfra (Esc 5 = F5).
+rscc ui --default     samo rscc odtąd otwiera dwa panele (nie w skryptach ani w cronie;
+                      pierwsze samo rscc w terminalu zapyta o to raz)
+rscc ui --no-default  samo rscc znów wypisuje przegląd poleceń""",
+    },
 }
 
 
+SOURCE_WORD = {"sk": "ZDROJ", "en": "SOURCE", "fr": "SOURCE", "es": "ORIGEN", "cs": "ZDROJ", "pl": "ŹRÓDŁO"}
+
+
 def help_text(topic: str = "main") -> str:
-    table = HELP["sk"] if LANG_CODE == "sk" else HELP["en"]
+    table = HELP.get(LANG_CODE, HELP["en"])
     if topic in ("copy", "move", "mirror", "verify"):
         many = topic in ("copy", "move")
-        sources = ("ZDROJ…" if many else "ZDROJ") if table is HELP["sk"] else ("SOURCE…" if many else "SOURCE")
+        sources = SOURCE_WORD.get(LANG_CODE, "SOURCE") + ("…" if many else "")
         return table["transfer"].format(mode=topic, what=table[topic], sources=sources)
     return table.get(topic, table["main"]).format(version=VERSION)
 
