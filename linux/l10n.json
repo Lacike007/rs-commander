@@ -1073,7 +1073,8 @@
 "Št": "Je",
 "Pi": "Ve",
 "So": "Sa",
-"Ne": "Di"
+"Ne": "Di",
+"Systém nedovolil zabrániť uspaniu – počítač môže zaspať skôr, než sa naplánovaný prenos spustí.": "Le système n’a pas permis d’empêcher la mise en veille – l’ordinateur peut s’endormir avant le transfert planifié."
 },
 "es": {
 "\n\nZdroj sa zmaže hneď po úspešnom prenose.": "\n\nEl origen se elimina justo después de una transferencia correcta.",
@@ -2149,7 +2150,8 @@
 "Št": "Ju",
 "Pi": "Vi",
 "So": "Sá",
-"Ne": "Do"
+"Ne": "Do",
+"Systém nedovolil zabrániť uspaniu – počítač môže zaspať skôr, než sa naplánovaný prenos spustí.": "El sistema no permitió evitar la suspensión: el equipo puede suspenderse antes de que empiece la transferencia programada."
 },
 "cs": {
 "\n\nZdroj sa zmaže hneď po úspešnom prenose.": "\n\nZdroj se smaže ihned po úspěšném přenosu.",
@@ -3225,7 +3227,8 @@
 "Št": "Čt",
 "Pi": "Pá",
 "So": "So",
-"Ne": "Ne"
+"Ne": "Ne",
+"Systém nedovolil zabrániť uspaniu – počítač môže zaspať skôr, než sa naplánovaný prenos spustí.": "Systém nedovolil zabránit uspání – počítač může usnout dřív, než se naplánovaný přenos spustí."
 },
 "pl": {
 "\n\nZdroj sa zmaže hneď po úspešnom prenose.": "\n\nŹródło zostanie usunięte zaraz po udanym transferze.",
@@ -4301,6 +4304,7 @@
 "Št": "Cz",
 "Pi": "Pt",
 "So": "So",
-"Ne": "Nd"
+"Ne": "Nd",
+"Systém nedovolil zabrániť uspaniu – počítač môže zaspať skôr, než sa naplánovaný prenos spustí.": "System nie pozwolił zapobiec uśpieniu – komputer może zasnąć, zanim zaplanowany transfer się rozpocznie."
 }
 }

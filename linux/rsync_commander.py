@@ -205,6 +205,7 @@ LANG_CODE = language_code(os.environ.get("RSYNCCOMMANDER_LANG") or os.environ.ge
 SLOVAK = LANG_CODE == "sk"
 
 EN = {
+    "Systém nedovolil zabrániť uspaniu – počítač môže zaspať skôr, než sa naplánovaný prenos spustí.": "The system did not allow preventing sleep – the computer may go to sleep before the scheduled transfer starts.",
     "Názov": "Name", "Veľkosť": "Size", "Zmenené": "Modified",
     "Porovnať…": "Compare…", "Vybrať priečinok…": "Choose a folder…", "Vybrať…": "Choose…",
     "Filtrovať názvy v tomto priečinku": "Filter names in this folder",
@@ -6932,6 +6933,8 @@ class SleepGuard:
     def __init__(self) -> None:
         self.process: subprocess.Popen | None = None
         self.held = False
+        # Systém zámok odmietol (napr. polkit mimo grafickej relácie) – plánovač to povie v stavovom riadku.
+        self.failed = False
 
     def hold(self, wanted: bool) -> None:
         if wanted == self.held:
@@ -6951,8 +6954,11 @@ class SleepGuard:
                     ["systemd-inhibit", "--what=idle:sleep", "--who=Rsync Commander", "--mode=block",
                      "--why=" + T("Naplánovaný prenos"), "sleep", "infinity"],
                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                time.sleep(0.3)
+                if self.process.poll() is not None:   # „Access denied“ – zámok nedostal
+                    self.process, self.failed = None, True
             except OSError:
-                self.process = None
+                self.process, self.failed = None, True
         elif not wanted and self.process is not None:
             self.process.terminate()
             try:
@@ -7037,6 +7043,9 @@ class Scheduler(QObject):
 
     def refresh(self) -> None:
         self.guard.hold(bool(self.pending) or bool(self.running))
+        if self.guard.failed and self.guard.held and not getattr(self, "warned_sleep", False):
+            self.warned_sleep = True
+            self.window_.status(T("Systém nedovolil zabrániť uspaniu – počítač môže zaspať skôr, než sa naplánovaný prenos spustí."))
         self.changed.emit()
         tray = getattr(self.window_, "tray", None)
         if tray is not None:
