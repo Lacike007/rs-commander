@@ -2211,6 +2211,24 @@ blocked_env = rc.engine_environment()
 check(blocked_env.value("RSCC_SAVED_PASSWORDS") == "off" and "askpass" in blocked_env.value("SSH_ASKPASS"),
       "heslá: pri zákaze vlastný dialóg bez ukladania")
 del os.environ["RSCC_SAVED_PASSWORDS"]
+rc.Prefs.set("saveServerPasswords", False)
+check(not rc.saved_passwords_allowed(), "heslá: osobné vypnutie v Nastaveniach")
+rc.Prefs.set("saveServerPasswords", True)
+check(rc.saved_passwords_allowed() == rc.machine_passwords_allowed(), "heslá: osobné zapnutie")
+if not WIN:   # mazanie hesiel k serverom na podstrčenom výstupe secret-tool (skutočná peňaženka sa nedotkne)
+    calls = []
+    def fake_run(arguments, text=None):
+        calls.append(arguments)
+        if arguments[0] == "search" and arguments[3] == rc.Secrets.SERVICE:
+            return 0, "[/1]\nattribute.account = me@srv\n[/2]\nattribute.account = ai-api:claude\n[/3]\nattribute.account = x@y\n"
+        return (1, "") if arguments[0] == "search" else (0, "")
+    real_run, rc.Secrets._run = rc.Secrets._run, fake_run
+    check(rc.Secrets.server_accounts() == ["me@srv", "x@y"], "heslá: zoznam hesiel k serverom bez API kľúčov k AI")
+    calls.clear()
+    rc.Secrets.delete_server_passwords()
+    cleared = [c[4] for c in calls if c[0] == "clear"]
+    check(sorted(set(cleared)) == ["me@srv", "x@y"] and "ai-api:claude" not in cleared, "heslá: mazanie nechá API kľúče k AI")
+    rc.Secrets._run = real_run
 
 # Jedna bežiaca appka
 if WIN:

@@ -205,6 +205,15 @@ if not rscc.ON_WINDOWS and not rscc.ON_MAC:
     display = {k: os.environ.pop(k) for k in ("DISPLAY", "WAYLAND_DISPLAY") if k in os.environ}
     check("heslá: bez plochy (server) sa peňaženka nepoužije", rscc.Secrets.blocked() == "desktop")
     os.environ.update(display)
+rscc.Settings._cache = {"saveServerPasswords": "false"}   # vypnuté v Nastaveniach okna (Qt INI)
+check("heslá: osobné vypnutie v Nastaveniach okna", rscc.Secrets.blocked() == "user")
+rscc.Settings._cache = {"saveServerPasswords": False}     # macOS (bool)
+check("heslá: osobné vypnutie (macOS)", rscc.Secrets.blocked() == "user")
+rscc.Settings._cache = None
+if not rscc.is_admin():   # ako správca by test zapísal skutočný súbor – vtedy sa preskočí
+    r = run("policy", "saved-passwords", "off")
+    check("rscc policy bez správcu odmietne", r.returncode == 1 and "sudo" in r.stderr, r.stdout + r.stderr)
+check("rscc policy zle zadané = kód 3", run("policy", "saved-passwords", "možno").returncode == 3)
 os.environ.update(saved_env)
 
 print("Všetko prešlo." if not failed else f"Zlyhalo: {failed}")

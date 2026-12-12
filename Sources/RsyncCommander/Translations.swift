@@ -2261,6 +2261,38 @@ enum Translations {
             "only ../name",
         "Appka beží z obrazu disku alebo z dočasného miesta. Presuňte ju najprv do priečinka Aplikácie a potom príkaz pridajte znova.":
             "The app is running from a disk image or a temporary location. Move it to the Applications folder first, then add the command again.",
+        "Ukladať heslá k serverom do Kľúčenky":
+            "Save server passwords in the Keychain",
+        "Zmeniť pre celý Mac…":
+            "Change for the Whole Mac…",
+        "Vypnuté: heslo k serveru sa nikdy neuloží ani nepoužije z Kľúčenky – appka sa pýta zakaždým. Vypnúť si to môže každý sám; zapnúť len vtedy, keď to správca Macu nezakázal.":
+            "Off: a server password is never saved or used from the Keychain – the app asks every time. Anyone can turn this off for themselves; it can be turned on only if the administrator of the Mac has not forbidden it.",
+        "Pre všetkých používateľov tohto Macu: povolené":
+            "For all users of this Mac: allowed",
+        "Pre všetkých používateľov tohto Macu: zakázané správcom":
+            "For all users of this Mac: forbidden by the administrator",
+        "Zmazať aj uložené heslá k serverom?":
+            "Also delete saved server passwords?",
+        "Zmažú sa len heslá k serverom vo vašej Kľúčenke (API kľúče k AI ostanú). Ostatní používatelia tohto Macu majú vlastné Kľúčenky – svoje uložené heslá si musí každý zmazať sám. Nech ich zmažete alebo nie, kým je ukladanie vypnuté, appka ich nepoužije.":
+            "Only the server passwords in your Keychain will be deleted (API keys for AI stay). Other users of this Mac have their own Keychains – each of them has to delete their saved passwords themselves. Whether you delete them or not, the app will not use them while saving is off.",
+        "Zmazať moje uložené heslá":
+            "Delete My Saved Passwords",
+        "Zmazané heslá k serverom: %@":
+            "Server passwords deleted: %@",
+        "Povoliť uložené heslá na tomto Macu?":
+            "Allow saved passwords on this Mac?",
+        "Zakázať uložené heslá pre všetkých používateľov tohto Macu?":
+            "Forbid saved passwords for all users of this Mac?",
+        "Používatelia si potom môžu heslá k serverom ukladať do svojich Kľúčeniek (každý si to môže sám vypnúť).":
+            "Users can then save server passwords in their own Keychains (each of them can turn it off for themselves).",
+        "Žiadny používateľ tohto Macu si heslo k serveru neuloží ani nepoužije z Kľúčenky – appka sa bude pýtať zakaždým. Zrušiť to môže len správca.":
+            "No user of this Mac will save a server password or use one from the Keychain – the app will ask every time. Only an administrator can undo this.",
+        "macOS sa opýta na heslo správcu. Nastavenie sa zapíše do %@.":
+            "macOS will ask for an administrator password. The setting is written to %@.",
+        "Povoliť…":
+            "Allow…",
+        "Zakázať…":
+            "Forbid…",
     ]
     static let fr: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nCertains volumes n’ont pas de Corbeille – essayez Supprimer définitivement.",
@@ -3492,6 +3524,38 @@ enum Translations {
             "uniquement ../nom",
         "Appka beží z obrazu disku alebo z dočasného miesta. Presuňte ju najprv do priečinka Aplikácie a potom príkaz pridajte znova.":
             "L’app s’exécute depuis une image disque ou un emplacement temporaire. Déplacez-la d’abord dans le dossier Applications, puis ajoutez de nouveau la commande.",
+        "Ukladať heslá k serverom do Kľúčenky":
+            "Enregistrer les mots de passe des serveurs dans le Trousseau",
+        "Zmeniť pre celý Mac…":
+            "Modifier pour tout le Mac…",
+        "Vypnuté: heslo k serveru sa nikdy neuloží ani nepoužije z Kľúčenky – appka sa pýta zakaždým. Vypnúť si to môže každý sám; zapnúť len vtedy, keď to správca Macu nezakázal.":
+            "Désactivé : un mot de passe de serveur n’est jamais enregistré ni utilisé depuis le Trousseau – l’app le demande à chaque fois. Chacun peut le désactiver pour soi ; l’activer n’est possible que si l’administrateur du Mac ne l’a pas interdit.",
+        "Pre všetkých používateľov tohto Macu: povolené":
+            "Pour tous les utilisateurs de ce Mac : autorisé",
+        "Pre všetkých používateľov tohto Macu: zakázané správcom":
+            "Pour tous les utilisateurs de ce Mac : interdit par l’administrateur",
+        "Zmazať aj uložené heslá k serverom?":
+            "Supprimer aussi les mots de passe de serveur enregistrés ?",
+        "Zmažú sa len heslá k serverom vo vašej Kľúčenke (API kľúče k AI ostanú). Ostatní používatelia tohto Macu majú vlastné Kľúčenky – svoje uložené heslá si musí každý zmazať sám. Nech ich zmažete alebo nie, kým je ukladanie vypnuté, appka ich nepoužije.":
+            "Seuls les mots de passe de serveur de votre Trousseau seront supprimés (les clés API de l’IA restent). Les autres utilisateurs de ce Mac ont leur propre Trousseau – chacun doit supprimer lui-même ses mots de passe enregistrés. Que vous les supprimiez ou non, l’app ne les utilise pas tant que l’enregistrement est désactivé.",
+        "Zmazať moje uložené heslá":
+            "Supprimer mes mots de passe enregistrés",
+        "Zmazané heslá k serverom: %@":
+            "Mots de passe de serveur supprimés : %@",
+        "Povoliť uložené heslá na tomto Macu?":
+            "Autoriser les mots de passe enregistrés sur ce Mac ?",
+        "Zakázať uložené heslá pre všetkých používateľov tohto Macu?":
+            "Interdire les mots de passe enregistrés pour tous les utilisateurs de ce Mac ?",
+        "Používatelia si potom môžu heslá k serverom ukladať do svojich Kľúčeniek (každý si to môže sám vypnúť).":
+            "Les utilisateurs pourront alors enregistrer les mots de passe de serveur dans leur propre Trousseau (chacun peut le désactiver pour soi).",
+        "Žiadny používateľ tohto Macu si heslo k serveru neuloží ani nepoužije z Kľúčenky – appka sa bude pýtať zakaždým. Zrušiť to môže len správca.":
+            "Aucun utilisateur de ce Mac n’enregistrera ni n’utilisera de mot de passe de serveur depuis le Trousseau – l’app le demandera à chaque fois. Seul un administrateur peut annuler cela.",
+        "macOS sa opýta na heslo správcu. Nastavenie sa zapíše do %@.":
+            "macOS demandera le mot de passe d’un administrateur. Le réglage est écrit dans %@.",
+        "Povoliť…":
+            "Autoriser…",
+        "Zakázať…":
+            "Interdire…",
     ]
     static let es: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nAlgunos volúmenes no tienen Papelera; prueba Eliminar permanentemente.",
@@ -4723,6 +4787,38 @@ enum Translations {
             "solo ../nombre",
         "Appka beží z obrazu disku alebo z dočasného miesta. Presuňte ju najprv do priečinka Aplikácie a potom príkaz pridajte znova.":
             "La app se ejecuta desde una imagen de disco o una ubicación temporal. Muévala primero a la carpeta Aplicaciones y vuelva a añadir el comando.",
+        "Ukladať heslá k serverom do Kľúčenky":
+            "Guardar las contraseñas de servidores en el Llavero",
+        "Zmeniť pre celý Mac…":
+            "Cambiar para todo el Mac…",
+        "Vypnuté: heslo k serveru sa nikdy neuloží ani nepoužije z Kľúčenky – appka sa pýta zakaždým. Vypnúť si to môže každý sám; zapnúť len vtedy, keď to správca Macu nezakázal.":
+            "Desactivado: la contraseña de un servidor nunca se guarda ni se usa desde el Llavero: la app la pide cada vez. Cada usuario puede desactivarlo por sí mismo; solo se puede activar si el administrador del Mac no lo ha prohibido.",
+        "Pre všetkých používateľov tohto Macu: povolené":
+            "Para todos los usuarios de este Mac: permitido",
+        "Pre všetkých používateľov tohto Macu: zakázané správcom":
+            "Para todos los usuarios de este Mac: prohibido por el administrador",
+        "Zmazať aj uložené heslá k serverom?":
+            "¿Eliminar también las contraseñas de servidor guardadas?",
+        "Zmažú sa len heslá k serverom vo vašej Kľúčenke (API kľúče k AI ostanú). Ostatní používatelia tohto Macu majú vlastné Kľúčenky – svoje uložené heslá si musí každý zmazať sám. Nech ich zmažete alebo nie, kým je ukladanie vypnuté, appka ich nepoužije.":
+            "Solo se eliminarán las contraseñas de servidor de su Llavero (las claves API de la IA se conservan). Los demás usuarios de este Mac tienen su propio Llavero: cada uno debe eliminar él mismo sus contraseñas guardadas. Las elimine o no, la app no las usará mientras el guardado esté desactivado.",
+        "Zmazať moje uložené heslá":
+            "Eliminar mis contraseñas guardadas",
+        "Zmazané heslá k serverom: %@":
+            "Contraseñas de servidor eliminadas: %@",
+        "Povoliť uložené heslá na tomto Macu?":
+            "¿Permitir las contraseñas guardadas en este Mac?",
+        "Zakázať uložené heslá pre všetkých používateľov tohto Macu?":
+            "¿Prohibir las contraseñas guardadas para todos los usuarios de este Mac?",
+        "Používatelia si potom môžu heslá k serverom ukladať do svojich Kľúčeniek (každý si to môže sám vypnúť).":
+            "Los usuarios podrán entonces guardar las contraseñas de servidor en sus propios Llaveros (cada uno puede desactivarlo por sí mismo).",
+        "Žiadny používateľ tohto Macu si heslo k serveru neuloží ani nepoužije z Kľúčenky – appka sa bude pýtať zakaždým. Zrušiť to môže len správca.":
+            "Ningún usuario de este Mac guardará una contraseña de servidor ni la usará desde el Llavero: la app la pedirá cada vez. Solo un administrador puede revertirlo.",
+        "macOS sa opýta na heslo správcu. Nastavenie sa zapíše do %@.":
+            "macOS pedirá la contraseña de un administrador. El ajuste se escribe en %@.",
+        "Povoliť…":
+            "Permitir…",
+        "Zakázať…":
+            "Prohibir…",
     ]
     static let cs: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nNěkteré disky Koš nemají – zkuste Smazat natrvalo.",
@@ -5954,6 +6050,38 @@ enum Translations {
             "jen ../jméno",
         "Appka beží z obrazu disku alebo z dočasného miesta. Presuňte ju najprv do priečinka Aplikácie a potom príkaz pridajte znova.":
             "Aplikace běží z obrazu disku nebo z dočasného umístění. Nejprve ji přesuňte do složky Aplikace a pak příkaz přidejte znovu.",
+        "Ukladať heslá k serverom do Kľúčenky":
+            "Ukládat hesla k serverům do Klíčenky",
+        "Zmeniť pre celý Mac…":
+            "Změnit pro celý Mac…",
+        "Vypnuté: heslo k serveru sa nikdy neuloží ani nepoužije z Kľúčenky – appka sa pýta zakaždým. Vypnúť si to môže každý sám; zapnúť len vtedy, keď to správca Macu nezakázal.":
+            "Vypnuto: heslo k serveru se nikdy neuloží ani nepoužije z Klíčenky – aplikace se ptá pokaždé. Vypnout si to může každý sám; zapnout jen tehdy, když to správce Macu nezakázal.",
+        "Pre všetkých používateľov tohto Macu: povolené":
+            "Pro všechny uživatele tohoto Macu: povoleno",
+        "Pre všetkých používateľov tohto Macu: zakázané správcom":
+            "Pro všechny uživatele tohoto Macu: zakázáno správcem",
+        "Zmazať aj uložené heslá k serverom?":
+            "Smazat i uložená hesla k serverům?",
+        "Zmažú sa len heslá k serverom vo vašej Kľúčenke (API kľúče k AI ostanú). Ostatní používatelia tohto Macu majú vlastné Kľúčenky – svoje uložené heslá si musí každý zmazať sám. Nech ich zmažete alebo nie, kým je ukladanie vypnuté, appka ich nepoužije.":
+            "Smažou se jen hesla k serverům ve vaší Klíčence (API klíče k AI zůstanou). Ostatní uživatelé tohoto Macu mají vlastní Klíčenky – každý si svá uložená hesla musí smazat sám. Ať je smažete, nebo ne, dokud je ukládání vypnuté, aplikace je nepoužije.",
+        "Zmazať moje uložené heslá":
+            "Smazat má uložená hesla",
+        "Zmazané heslá k serverom: %@":
+            "Smazaná hesla k serverům: %@",
+        "Povoliť uložené heslá na tomto Macu?":
+            "Povolit uložená hesla na tomto Macu?",
+        "Zakázať uložené heslá pre všetkých používateľov tohto Macu?":
+            "Zakázat uložená hesla pro všechny uživatele tohoto Macu?",
+        "Používatelia si potom môžu heslá k serverom ukladať do svojich Kľúčeniek (každý si to môže sám vypnúť).":
+            "Uživatelé si pak mohou hesla k serverům ukládat do svých Klíčenek (každý si to může sám vypnout).",
+        "Žiadny používateľ tohto Macu si heslo k serveru neuloží ani nepoužije z Kľúčenky – appka sa bude pýtať zakaždým. Zrušiť to môže len správca.":
+            "Žádný uživatel tohoto Macu si heslo k serveru neuloží ani nepoužije z Klíčenky – aplikace se bude ptát pokaždé. Zrušit to může jen správce.",
+        "macOS sa opýta na heslo správcu. Nastavenie sa zapíše do %@.":
+            "macOS se zeptá na heslo správce. Nastavení se zapíše do %@.",
+        "Povoliť…":
+            "Povolit…",
+        "Zakázať…":
+            "Zakázat…",
     ]
     static let pl: [String: String] = [
         "\n\nNa niektorých diskoch Kôš nie je – skúste Zmazať natrvalo.": "\n\nNiektóre woluminy nie mają kosza – spróbuj Usuń trwale.",
@@ -7185,6 +7313,38 @@ enum Translations {
             "tylko ../nazwa",
         "Appka beží z obrazu disku alebo z dočasného miesta. Presuňte ju najprv do priečinka Aplikácie a potom príkaz pridajte znova.":
             "Aplikacja działa z obrazu dysku lub z tymczasowej lokalizacji. Najpierw przenieś ją do folderu Aplikacje, a potem dodaj polecenie ponownie.",
+        "Ukladať heslá k serverom do Kľúčenky":
+            "Zapisuj hasła do serwerów w Pęku kluczy",
+        "Zmeniť pre celý Mac…":
+            "Zmień dla całego Maca…",
+        "Vypnuté: heslo k serveru sa nikdy neuloží ani nepoužije z Kľúčenky – appka sa pýta zakaždým. Vypnúť si to môže každý sám; zapnúť len vtedy, keď to správca Macu nezakázal.":
+            "Wyłączone: hasło do serwera nigdy nie jest zapisywane ani używane z Pęku kluczy – aplikacja pyta za każdym razem. Każdy może to wyłączyć sam; włączyć można tylko wtedy, gdy administrator Maca tego nie zabronił.",
+        "Pre všetkých používateľov tohto Macu: povolené":
+            "Dla wszystkich użytkowników tego Maca: dozwolone",
+        "Pre všetkých používateľov tohto Macu: zakázané správcom":
+            "Dla wszystkich użytkowników tego Maca: zabronione przez administratora",
+        "Zmazať aj uložené heslá k serverom?":
+            "Usunąć także zapisane hasła do serwerów?",
+        "Zmažú sa len heslá k serverom vo vašej Kľúčenke (API kľúče k AI ostanú). Ostatní používatelia tohto Macu majú vlastné Kľúčenky – svoje uložené heslá si musí každý zmazať sám. Nech ich zmažete alebo nie, kým je ukladanie vypnuté, appka ich nepoužije.":
+            "Zostaną usunięte tylko hasła do serwerów w Twoim Pęku kluczy (klucze API do AI pozostaną). Pozostali użytkownicy tego Maca mają własne Pęki kluczy – każdy musi usunąć swoje zapisane hasła sam. Niezależnie od tego, czy je usuniesz, dopóki zapisywanie jest wyłączone, aplikacja ich nie użyje.",
+        "Zmazať moje uložené heslá":
+            "Usuń moje zapisane hasła",
+        "Zmazané heslá k serverom: %@":
+            "Usunięte hasła do serwerów: %@",
+        "Povoliť uložené heslá na tomto Macu?":
+            "Zezwolić na zapisane hasła na tym Macu?",
+        "Zakázať uložené heslá pre všetkých používateľov tohto Macu?":
+            "Zabronić zapisanych haseł wszystkim użytkownikom tego Maca?",
+        "Používatelia si potom môžu heslá k serverom ukladať do svojich Kľúčeniek (každý si to môže sám vypnúť).":
+            "Użytkownicy będą mogli zapisywać hasła do serwerów w swoich Pękach kluczy (każdy może to sam wyłączyć).",
+        "Žiadny používateľ tohto Macu si heslo k serveru neuloží ani nepoužije z Kľúčenky – appka sa bude pýtať zakaždým. Zrušiť to môže len správca.":
+            "Żaden użytkownik tego Maca nie zapisze ani nie użyje hasła do serwera z Pęku kluczy – aplikacja będzie pytać za każdym razem. Cofnąć to może tylko administrator.",
+        "macOS sa opýta na heslo správcu. Nastavenie sa zapíše do %@.":
+            "macOS poprosi o hasło administratora. Ustawienie zostanie zapisane w %@.",
+        "Povoliť…":
+            "Zezwól…",
+        "Zakázať…":
+            "Zabroń…",
     ]
 
     static func table(_ language: String) -> [String: String] {

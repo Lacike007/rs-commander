@@ -896,7 +896,8 @@ rscc sum report.pdf                          # SHA-256; --check SHA256SUMS verif
   desktop:** over ssh and on a server without a desktop a password is neither read nor saved – it is asked every
   time and forgotten right away. An administrator can forbid saved passwords for the whole computer with the line
   `saved-passwords = off` in `/etc/rsync-commander/policy.conf` (Windows: `C:\ProgramData\Rsync Commander\policy.conf`),
-  a single user with `RSCC_SAVED_PASSWORDS=off`. This applies to rscc and to the app window. Servers and cron
+  a single user with `RSCC_SAVED_PASSWORDS=off` or by turning it off in the window's Settings. On a server without the
+  window: `sudo rscc policy saved-passwords off` (state: `rscc policy`). This applies to rscc and to the app window. Servers and cron
   should use a key file (ssh key), not a password.
 
 **Exit codes** – the script decides by them: `0` done, `1` error, `2` verification or comparison found

@@ -878,7 +878,8 @@ rscc sum správa.pdf                          # SHA-256; --check SHA256SUMS over
   cez ssh a na serveri bez plochy sa heslo nečíta ani neukladá – opýta sa zakaždým a hneď sa zabudne.
   Správca môže uložené heslá zakázať pre celý počítač riadkom `saved-passwords = off` v
   `/etc/rsync-commander/policy.conf` (Windows: `C:\ProgramData\Rsync Commander\policy.conf`), jeden
-  používateľ premennou `RSCC_SAVED_PASSWORDS=off`. Platí to pre rscc aj pre okno appky. Na servery a do cronu
+  používateľ premennou `RSCC_SAVED_PASSWORDS=off` alebo vypnutím v Nastaveniach okna. Na serveri bez okna:
+  `sudo rscc policy saved-passwords off` (zistiť stav: `rscc policy`). Platí to pre rscc aj pre okno appky. Na servery a do cronu
   patrí súbor s kľúčom (ssh kľúč), nie heslo.
 
 **Návratové kódy** – podľa nich sa skript rozhoduje: `0` hotovo, `1` chyba, `2` overenie alebo porovnanie

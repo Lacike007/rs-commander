@@ -1173,6 +1173,40 @@ EN = {
     "Pi": "Fr",
     "So": "Sa",
     "Ne": "Su",
+    "Nastavenie sa nepodarilo zmeniť":
+        "The setting could not be changed",
+    "Používatelia si potom môžu heslá k serverom ukladať do svojich peňaženiek (každý si to môže sám vypnúť).":
+        "Users can then save server passwords in their own wallets (each of them can turn it off for themselves).",
+    "Povoliť uložené heslá na tomto počítači?":
+        "Allow saved passwords on this computer?",
+    "Povoliť…":
+        "Allow…",
+    "Pre všetkých používateľov tohto počítača: povolené":
+        "For all users of this computer: allowed",
+    "Pre všetkých používateľov tohto počítača: zakázané správcom":
+        "For all users of this computer: forbidden by the administrator",
+    "Systém sa opýta na heslo správcu. Nastavenie sa zapíše do %s.":
+        "The system will ask for an administrator password. The setting is written to %s.",
+    "Ukladať heslá k serverom do peňaženky systému":
+        "Save server passwords in the system wallet",
+    "Vypnuté: heslo k serveru sa nikdy neuloží ani nepoužije z peňaženky – appka sa pýta zakaždým. Vypnúť si to môže každý sám; zapnúť len vtedy, keď to správca počítača nezakázal.":
+        "Off: a server password is never saved or used from the wallet – the app asks every time. Anyone can turn this off for themselves; it can be turned on only if the administrator of the computer has not forbidden it.",
+    "Zakázať uložené heslá pre všetkých používateľov tohto počítača?":
+        "Forbid saved passwords for all users of this computer?",
+    "Zakázať…":
+        "Forbid…",
+    "Zmazané heslá k serverom: %d":
+        "Server passwords deleted: %d",
+    "Zmazať aj uložené heslá k serverom?":
+        "Also delete saved server passwords?",
+    "Zmazať moje uložené heslá":
+        "Delete My Saved Passwords",
+    "Zmažú sa len heslá k serverom vo vašej peňaženke (API kľúče k AI ostanú). Ostatní používatelia tohto počítača majú vlastné peňaženky – svoje uložené heslá si musí každý zmazať sám. Nech ich zmažete alebo nie, kým je ukladanie vypnuté, appka ich nepoužije.":
+        "Only the server passwords in your wallet will be deleted (API keys for AI stay). Other users of this computer have their own wallets – each of them has to delete their saved passwords themselves. Whether you delete them or not, the app will not use them while saving is off.",
+    "Zmeniť pre celý počítač…":
+        "Change for the Whole Computer…",
+    "Žiadny používateľ tohto počítača si heslo k serveru neuloží ani nepoužije z peňaženky – appka sa bude pýtať zakaždým. Zrušiť to môže len správca.":
+        "No user of this computer will save a server password or use one from the wallet – the app will ask every time. Only an administrator can undo this.",
 }
 
 
@@ -2644,7 +2678,8 @@ class ConvertDialog(QDialog):
 
 class Prefs:
     """Voľby z okna Nastavenia (tie isté kľúče ako na macOS)."""
-    DEFAULTS = {"askBeforeOverwrite": True, "queueTransfers": False, "checkForUpdates": True, "showMenuBarIcon": True}
+    DEFAULTS = {"askBeforeOverwrite": True, "queueTransfers": False, "checkForUpdates": True, "showMenuBarIcon": True,
+                "saveServerPasswords": True}
 
     @staticmethod
     def flag(key: str) -> bool:
@@ -2918,29 +2953,100 @@ class WindowsCredentials:
         except (OSError, AttributeError):
             return False
 
+    @staticmethod
+    def accounts() -> list[str]:
+        """Účty všetkých položiek „Rsync Commander: …“ tohto používateľa."""
+        try:
+            ctypes, advapi, CREDENTIAL = WindowsCredentials._api()
+            from ctypes import wintypes
+            advapi.CredEnumerateW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD),
+                                              ctypes.POINTER(ctypes.POINTER(ctypes.POINTER(CREDENTIAL)))]
+            advapi.CredEnumerateW.restype = wintypes.BOOL
+            count = wintypes.DWORD()
+            found = ctypes.POINTER(ctypes.POINTER(CREDENTIAL))()
+            if not advapi.CredEnumerateW("Rsync Commander: *", 0, ctypes.byref(count), ctypes.byref(found)):
+                return []
+            try:
+                prefix = WindowsCredentials._target("")
+                return [found[i].contents.TargetName[len(prefix):] for i in range(count.value)
+                        if found[i].contents.TargetName and found[i].contents.TargetName.startswith(prefix)]
+            finally:
+                advapi.CredFree(found)
+        except (OSError, AttributeError):
+            return []
 
-def saved_passwords_allowed() -> bool:
-    """Správca môže uložené heslá k serverom zakázať pre celý počítač: riadok „saved-passwords = off“
-    v /etc/rsync-commander/policy.conf (vo Windowse %ProgramData%\\Rsync Commander\\policy.conf); jeden používateľ
-    premennou RSCC_SAVED_PASSWORDS=off. Potom sa heslo nečíta ani neukladá (rovnako ako rscc a jadro)."""
-    off = ("off", "no", "false", "0", "never")
-    if os.environ.get("RSCC_SAVED_PASSWORDS", "").strip().lower() in off:
-        return False
-    path = (Path(os.environ.get("ProgramData") or r"C:\ProgramData") / "Rsync Commander" / "policy.conf") if ON_WINDOWS \
+
+PASSWORD_OFF = ("off", "no", "false", "0", "never")
+
+
+def policy_path() -> Path:
+    return (Path(os.environ.get("ProgramData") or r"C:\ProgramData") / "Rsync Commander" / "policy.conf") if ON_WINDOWS \
         else Path("/etc/rsync-commander/policy.conf")
+
+
+def machine_passwords_allowed() -> bool:
+    """Zákaz správcu pre celý počítač: riadok „saved-passwords = off“ v policy.conf (súbor patrí rootovi/správcovi)."""
     try:
-        lines = path.read_text(encoding="utf-8-sig").splitlines()
+        lines = policy_path().read_text(encoding="utf-8-sig").splitlines()
     except (OSError, ValueError):
         return True
     for line in lines:
         name, sep, value = line.split("#", 1)[0].partition("=")
-        if sep and name.strip().lower() == "saved-passwords" and value.strip().lower() in off:
+        if sep and name.strip().lower() == "saved-passwords" and value.strip().lower() in PASSWORD_OFF:
             return False
     return True
 
 
+def personal_passwords_allowed() -> bool:
+    """Osobné nastavenie „Ukladať heslá k serverom“ – vypnúť si ho môže každý sám, bez správcu."""
+    return Prefs.flag("saveServerPasswords")
+
+
+def saved_passwords_allowed() -> bool:
+    """Uložené heslá k serverom sa použijú, len keď ich nezakázal správca (policy.conf), používateľ (Nastavenia)
+    ani premenná RSCC_SAVED_PASSWORDS=off. Inak sa heslo nečíta ani neukladá (rovnako ako rscc a jadro)."""
+    if os.environ.get("RSCC_SAVED_PASSWORDS", "").strip().lower() in PASSWORD_OFF:
+        return False
+    return personal_passwords_allowed() and machine_passwords_allowed()
+
+
+def set_machine_passwords(allowed: bool) -> str | None:
+    """Zmení zákaz pre celý počítač s právami správcu (Linux pkexec, Windows UAC). Zapisuje sa len pevný text.
+    Vráti None pri úspechu, inak text chyby ("" = používateľ zrušil)."""
+    value = "on" if allowed else "off"
+    if ON_WINDOWS:
+        folder = str(policy_path().parent)
+        # Do ProgramData môžu bežne zapisovať všetci: priečinok dostane práva len pre správcov a SYSTEM (čítať môžu
+        # všetci). SID namiesto mien skupín – fungujú v každom jazyku Windowsu.
+        script = (f"$d='{folder}'; New-Item -ItemType Directory -Force $d | Out-Null; "
+                  f"icacls $d /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null; "
+                  f"Set-Content -Path (Join-Path $d 'policy.conf') -Value '# Rsync Commander','saved-passwords = {value}' -Encoding ASCII")
+        # Príkaz pre povýšený PowerShell ide zakódovaný (-EncodedCommand): žiadne úvodzovky ani $ medzi dvoma shellmi.
+        encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
+        outer = ("$p = Start-Process powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden "
+                 f"-ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','{encoded}'; exit $p.ExitCode")
+        try:
+            done = subprocess.run(["powershell", "-NoProfile", "-Command", outer], capture_output=True, text=True,
+                                  timeout=300, **NO_WINDOW)
+        except (OSError, subprocess.SubprocessError) as error:
+            return str(error)
+        if done.returncode != 0 and "cancel" in (done.stderr or "").lower():
+            return ""
+    else:
+        command = (f"mkdir -p /etc/rsync-commander && printf '# Rsync Commander\\nsaved-passwords = {value}\\n' "
+                   "> /etc/rsync-commander/policy.conf && chmod 644 /etc/rsync-commander/policy.conf")
+        try:
+            done = subprocess.run(["pkexec", "/bin/sh", "-c", command], capture_output=True, text=True, timeout=300)
+        except (OSError, subprocess.SubprocessError) as error:
+            return str(error)
+        if done.returncode in (126, 127) and not done.stderr.strip():
+            return ""   # okno na heslo správcu zrušené
+    return None if machine_passwords_allowed() == allowed else (done.stderr.strip() or f"exit {done.returncode}")
+
+
 class Secrets:
-    """Heslá k serverom v peňaženke systému (KWallet, GNOME Keyring) cez secret-tool. Účet je `user@server`."""
+    """Heslá k serverom v peňaženke systému (KWallet, GNOME Keyring) cez secret-tool. Účet je `user@server`.
+    API kľúče k AI sú v tej istej peňaženke s účtom „ai-api:…“ – mazanie hesiel k serverom ich nechá tak."""
     TOOL = "secret-tool"
     SERVICE = "Rsync Commander"
     # Meno appky vo verziách 2.5 a 2.6: heslo uložené pod ním sa pri prvom použití presunie pod súčasné.
@@ -2986,6 +3092,30 @@ class Secrets:
             return WindowsCredentials.set(account, password)
         return Secrets._run(["store", f"--label=Rsync Commander: {account}", "service", Secrets.SERVICE, "account", account],
                             password)[0] == 0
+
+    @staticmethod
+    def server_accounts() -> list[str]:
+        """Účty uložených hesiel k serverom tohto používateľa (bez API kľúčov k AI)."""
+        if ON_WINDOWS:
+            accounts = WindowsCredentials.accounts()
+        else:
+            accounts = []
+            for service in (Secrets.SERVICE, Secrets.OLD_SERVICE):
+                code, output = Secrets._run(["search", "--all", "service", service])
+                accounts += re.findall(r"^attribute\.account = (.+)$", output, re.M) if code == 0 else []
+        return sorted({a for a in accounts if not a.startswith("ai-api:")})
+
+    @staticmethod
+    def delete_server_passwords() -> int:
+        removed = 0
+        for account in Secrets.server_accounts():
+            if ON_WINDOWS:
+                removed += WindowsCredentials.delete(account)
+            else:
+                for service in (Secrets.SERVICE, Secrets.OLD_SERVICE):
+                    code, _ = Secrets._run(["clear", "service", service, "account", account])
+                    removed += code == 0
+        return removed
 
     @staticmethod
     def delete(account: str) -> bool:
@@ -12570,6 +12700,22 @@ class SettingsDialog(QDialog):
         layout.addWidget(self.overwrite)
         layout.addWidget(self.queue)
         layout.addWidget(self.updates)
+        # Uložené heslá k serverom: osobne si ich vypne každý; pre celý počítač len správca (pkexec / UAC).
+        self.passwords_box = QCheckBox(T("Ukladať heslá k serverom do peňaženky systému"))
+        self.passwords_box.setToolTip(T("Vypnuté: heslo k serveru sa nikdy neuloží ani nepoužije z peňaženky – appka sa pýta zakaždým. Vypnúť si to môže každý sám; zapnúť len vtedy, keď to správca počítača nezakázal."))
+        self.passwords_box.clicked.connect(self._passwords_toggled)
+        self.machine_label = QLabel()
+        self.machine_label.setStyleSheet("color: palette(placeholder-text)")
+        self.machine_button = QPushButton(T("Zmeniť pre celý počítač…"))
+        self.machine_button.setAutoDefault(False)
+        self.machine_button.clicked.connect(self._machine_clicked)
+        machine_row = QHBoxLayout()
+        machine_row.addWidget(self.machine_label)
+        machine_row.addWidget(self.machine_button)
+        machine_row.addStretch(1)
+        layout.addWidget(self.passwords_box)
+        layout.addLayout(machine_row)
+        self._update_passwords()
         # Príkaz rscc v termináli: samotné rscc otvorí dva panely (súbor rscc-tui.json, ten istý ako číta rscc).
         self.panes_box = QCheckBox(T("Terminál: samotné rscc otvorí dva panely (inak len príkazy; panely vždy cez rscc ui)"))
         self.panes_box.setToolTip(T("Platí pre príkaz rscc v Termináli. Zapnuté: samotné rscc otvorí dvojpanelové rozhranie. Vypnuté: vypíše prehľad príkazov. Príkazy ako rscc copy, skripty a cron sa správajú vždy rovnako. To isté nastavíte aj príkazom rscc ui --default / --no-default alebo v paneloch cez F9."))
@@ -12600,6 +12746,49 @@ class SettingsDialog(QDialog):
         outer.setContentsMargins(10, 10, 10, 10)
         outer.addWidget(self.tabs)
         self._load_custom()
+
+    def _update_passwords(self) -> None:
+        machine = machine_passwords_allowed()
+        self.passwords_box.setEnabled(machine)
+        self.passwords_box.setChecked(machine and personal_passwords_allowed())
+        self.machine_label.setText(T("Pre všetkých používateľov tohto počítača: povolené") if machine
+                                   else T("Pre všetkých používateľov tohto počítača: zakázané správcom"))
+
+    def _passwords_toggled(self, on: bool) -> None:
+        Prefs.set("saveServerPasswords", bool(on))
+        self._update_passwords()
+        if not on:
+            self._offer_deleting_passwords()
+
+    def _offer_deleting_passwords(self) -> None:
+        """Po vypnutí: zmazať aj už uložené heslá? Len z peňaženky tohto používateľa."""
+        box = QMessageBox(QMessageBox.Icon.Question, "Rsync Commander", T("Zmazať aj uložené heslá k serverom?"), parent=self)
+        box.setInformativeText(T("Zmažú sa len heslá k serverom vo vašej peňaženke (API kľúče k AI ostanú). Ostatní používatelia tohto počítača majú vlastné peňaženky – svoje uložené heslá si musí každý zmazať sám. Nech ich zmažete alebo nie, kým je ukladanie vypnuté, appka ich nepoužije."))
+        delete = box.addButton(T("Zmazať moje uložené heslá"), QMessageBox.ButtonRole.DestructiveRole)
+        box.addButton(T("Nechať"), QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() is delete:
+            QMessageBox.information(self, "Rsync Commander", T("Zmazané heslá k serverom: %d") % Secrets.delete_server_passwords())
+
+    def _machine_clicked(self) -> None:
+        allow = not machine_passwords_allowed()
+        box = QMessageBox(QMessageBox.Icon.Question, "Rsync Commander",
+                          T("Povoliť uložené heslá na tomto počítači?") if allow
+                          else T("Zakázať uložené heslá pre všetkých používateľov tohto počítača?"), parent=self)
+        box.setInformativeText((T("Používatelia si potom môžu heslá k serverom ukladať do svojich peňaženiek (každý si to môže sám vypnúť).") if allow
+                                else T("Žiadny používateľ tohto počítača si heslo k serveru neuloží ani nepoužije z peňaženky – appka sa bude pýtať zakaždým. Zrušiť to môže len správca."))
+                               + "\n\n" + T("Systém sa opýta na heslo správcu. Nastavenie sa zapíše do %s.") % policy_path())
+        go = box.addButton(T("Povoliť…") if allow else T("Zakázať…"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(QMessageBox.StandardButton.Cancel)
+        box.exec()
+        if box.clickedButton() is not go:
+            return
+        problem = set_machine_passwords(allow)
+        self._update_passwords()
+        if problem:
+            QMessageBox.warning(self, "Rsync Commander", T("Nastavenie sa nepodarilo zmeniť") + "\n\n" + problem)
+        elif problem is None and not allow:
+            self._offer_deleting_passwords()
 
     def _tray_toggled(self, on: bool) -> None:
         Prefs.set("showMenuBarIcon", bool(on))

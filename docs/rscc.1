@@ -115,6 +115,12 @@ used in paths as
 On a server without the window the list is stored where the window finds it if it is installed later.
 Passwords are never stored in favorites. In the panes: F9 \(-> "Add this folder to favorites", Delete in the F2 list.
 .TP
+.B policy \fR[\fBsaved\-passwords on\fR|\fBoff\fR]
+Show or change whether saved server passwords are allowed on this computer. Changing it requires root or an
+administrator (\fBsudo rscc policy saved\-passwords off\fR); it writes
+.IR /etc/rsync-commander/policy.conf .
+Passwords already saved stay in the users' wallets and are not used; each user deletes their own.
+.TP
 .B ui \fR[\fILEFT\fR [\fIRIGHT\fR]]
 Open the two-pane interface (like Midnight Commander). Without paths the folders from the last
 session open. Keys: Tab switches the pane, Enter opens a folder, Backspace goes up, Insert or Space
@@ -264,7 +270,8 @@ computer with the line
 in
 .I /etc/rsync-commander/policy.conf
 (Windows: \fI%ProgramData%\eRsync Commander\epolicy.conf\fR); a single user with
-.BR RSCC_SAVED_PASSWORDS=off .
+.BR RSCC_SAVED_PASSWORDS=off
+or by turning it off in the Settings of the application window.
 The rule also applies to the application window and its engine.
 .SH "EXIT STATUS"
 .TP

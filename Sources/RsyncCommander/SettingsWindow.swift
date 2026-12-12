@@ -14,6 +14,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let confirmToggle = NSButton(checkboxWithTitle: L("Pred použitím uloženého hesla žiadať Touch ID alebo heslo k Macu"), target: nil, action: nil)
     private let updateToggle = NSButton(checkboxWithTitle: L("Raz denne skontrolovať, či vyšla nová verzia"), target: nil, action: nil)
     private let toolsButton = NSButton(title: L("Pomocné nástroje…"), target: nil, action: nil)
+    private let savePasswordsToggle = NSButton(checkboxWithTitle: L("Ukladať heslá k serverom do Kľúčenky"), target: nil, action: nil)
+    private let machinePolicyLabel = NSTextField(labelWithString: "")
+    private let machinePolicyButton = NSButton(title: L("Zmeniť pre celý Mac…"), target: nil, action: nil)
     private let panesToggle = NSButton(checkboxWithTitle: L("Terminál: samotné rscc otvorí dva panely (inak len príkazy; panely vždy cez rscc ui)"), target: nil, action: nil)
     private let queueToggle = NSButton(checkboxWithTitle: L("Prenosy spúšťať po jednom (fronta)"), target: nil, action: nil)
     private let folderToggle = NSButton(checkboxWithTitle: L("„Ukázať vo Finderi“ otvárať v Rsync Commanderi"), target: nil, action: nil)
@@ -117,6 +120,17 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         folderToggle.state = FolderHandler.isDefault ? .on : .off
         folderToggle.toolTip = L("„Ukázať vo Finderi“ v iných aplikáciách (napr. stiahnuté súbory v prehliadači) otvorí priečinok v paneli tejto appky a položku v ňom označí. Vo Finderi samotnom sa priečinky otvárajú ďalej vo Finderi a príkaz open v Termináli ich tiež pošle Finderu – macOS iné nastavenie pre priečinky nedovolí. Vypnutím sa vráti Finder.")
 
+        savePasswordsToggle.target = self
+        savePasswordsToggle.action = #selector(savePasswordsToggled)
+        savePasswordsToggle.toolTip = L("Vypnuté: heslo k serveru sa nikdy neuloží ani nepoužije z Kľúčenky – appka sa pýta zakaždým. Vypnúť si to môže každý sám; zapnúť len vtedy, keď to správca Macu nezakázal.")
+        machinePolicyLabel.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        machinePolicyLabel.textColor = .secondaryLabelColor
+        machinePolicyButton.target = self
+        machinePolicyButton.action = #selector(machinePolicyTapped)
+        machinePolicyButton.bezelStyle = .rounded
+        machinePolicyButton.controlSize = .small
+        updatePasswordControls()
+
         panesToggle.target = self
         panesToggle.action = #selector(panesToggled)
         panesToggle.state = TerminalCommand.panesByDefault ? .on : .off
@@ -165,7 +179,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         version.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
         version.textColor = .secondaryLabelColor
         version.isSelectable = true
-        let column = NSStackView(views: [iconToggle, note, languageRow, appearanceRow, themeRow, customBox, editorRow, recentRow, overwriteToggle, queueToggle, folderToggle, confirmToggle, updateToggle, panesToggle, toolsButton, version])
+        let column = NSStackView(views: [iconToggle, note, languageRow, appearanceRow, themeRow, customBox, editorRow, recentRow, overwriteToggle, queueToggle, folderToggle, savePasswordsToggle, passwordsPolicyRow(), confirmToggle, updateToggle, panesToggle, toolsButton, version])
         column.orientation = .vertical
         column.alignment = .leading
         column.spacing = 10
@@ -346,6 +360,75 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     @objc private func overwriteToggled() {
         Preferences.askBeforeOverwrite = overwriteToggle.state == .on
+    }
+
+    // MARK: Uložené heslá – osobne bez správcu, pre celý Mac len s heslom správcu
+
+    private func passwordsPolicyRow() -> NSView {
+        let row = NSStackView(views: [machinePolicyLabel, machinePolicyButton])
+        row.spacing = 8
+        return row
+    }
+
+    private func updatePasswordControls() {
+        let machine = PasswordPolicy.machineAllowed
+        savePasswordsToggle.isEnabled = machine
+        savePasswordsToggle.state = machine && PasswordPolicy.personalAllowed ? .on : .off
+        machinePolicyLabel.stringValue = machine ? L("Pre všetkých používateľov tohto Macu: povolené")
+                                                 : L("Pre všetkých používateľov tohto Macu: zakázané správcom")
+        confirmToggle.isEnabled = machine && PasswordPolicy.personalAllowed
+    }
+
+    @objc private func savePasswordsToggled() {
+        let on = savePasswordsToggle.state == .on
+        PasswordPolicy.personalAllowed = on
+        updatePasswordControls()
+        if !on { offerDeletingPasswords() }
+    }
+
+    /// Po vypnutí: zmazať aj už uložené heslá? Len z Kľúčenky tohto používateľa.
+    private func offerDeletingPasswords() {
+        let alert = NSAlert()
+        alert.messageText = L("Zmazať aj uložené heslá k serverom?")
+        alert.informativeText = L("Zmažú sa len heslá k serverom vo vašej Kľúčenke (API kľúče k AI ostanú). Ostatní používatelia tohto Macu majú vlastné Kľúčenky – svoje uložené heslá si musí každý zmazať sám. Nech ich zmažete alebo nie, kým je ukladanie vypnuté, appka ich nepoužije.")
+        alert.addButton(withTitle: L("Zmazať moje uložené heslá"))
+        alert.addButton(withTitle: L("Nechať"))
+        guard alert.runKeyed() == .alertFirstButtonReturn else { return }
+        let count = Keychain.deleteServerPasswords()
+        let done = NSAlert()
+        done.messageText = L("Zmazané heslá k serverom: \(count)")
+        done.addButton(withTitle: "OK")
+        _ = done.runKeyed()
+    }
+
+    @objc private func machinePolicyTapped() {
+        let allow = !PasswordPolicy.machineAllowed
+        let alert = NSAlert()
+        alert.messageText = allow ? L("Povoliť uložené heslá na tomto Macu?") : L("Zakázať uložené heslá pre všetkých používateľov tohto Macu?")
+        alert.informativeText = (allow
+            ? L("Používatelia si potom môžu heslá k serverom ukladať do svojich Kľúčeniek (každý si to môže sám vypnúť).")
+            : L("Žiadny používateľ tohto Macu si heslo k serveru neuloží ani nepoužije z Kľúčenky – appka sa bude pýtať zakaždým. Zrušiť to môže len správca."))
+            + "\n\n" + L("macOS sa opýta na heslo správcu. Nastavenie sa zapíše do \(PasswordPolicy.file).")
+        alert.addButton(withTitle: allow ? L("Povoliť…") : L("Zakázať…"))
+        alert.addButton(withTitle: L("Zrušiť"))
+        guard alert.runKeyed() == .alertFirstButtonReturn else { return }
+        // Pevný text (on/off), nič od používateľa – cez okno macOS na heslo správcu.
+        let contents = PasswordPolicy.fileContents(allowed: allow).replacingOccurrences(of: "\n", with: "\\n")
+        let command = "mkdir -p /etc/rsync-commander && printf '\(contents)' > \(PasswordPolicy.file) && chown root:wheel \(PasswordPolicy.file) && chmod 644 \(PasswordPolicy.file)"
+        var error: NSDictionary?
+        NSAppleScript(source: "do shell script \"\(command)\" with administrator privileges")?.executeAndReturnError(&error)
+        updatePasswordControls()
+        if error != nil || PasswordPolicy.machineAllowed != allow {
+            if (error?[NSAppleScript.errorNumber] as? Int) == -128 { return }   // používateľ zrušil
+            let failure = NSAlert()
+            failure.alertStyle = .warning
+            failure.messageText = L("Nastavenie sa nepodarilo zmeniť")
+            failure.informativeText = (error?[NSAppleScript.errorMessage] as? String) ?? ""
+            failure.addButton(withTitle: "OK")
+            _ = failure.runKeyed()
+            return
+        }
+        if !allow { offerDeletingPasswords() }
     }
 
     @objc private func confirmToggled() {

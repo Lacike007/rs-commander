@@ -270,9 +270,14 @@ or cancel each job, change its speed limit, or open a Terminal window with the p
   know; nothing goes to disk or to the terminal. Run as root, `rscc` does not read or write compiled Python files.
 - **Saved passwords on servers:** `rscc` uses the system wallet only at a computer with a desktop. Over ssh and on a
   server without a desktop a password is never read from or saved to a wallet – it is asked each time and forgotten.
-  An administrator can forbid saved passwords for the whole computer (`saved-passwords = off` in
-  `/etc/rsync-commander/policy.conf`, on Windows `C:\ProgramData\Rsync Commander\policy.conf`); this applies to
-  `rscc`, the app window and its engine. Use ssh keys on servers.
+  In **Settings** each user can turn saved passwords off for themselves; **for the whole computer** they can be
+  forbidden or allowed again only with the administrator password (macOS asks in its own window, Linux through
+  polkit, Windows through UAC; on a server `sudo rscc policy saved-passwords off`). This writes
+  `/etc/rsync-commander/policy.conf` (Windows `C:\ProgramData\Rsync Commander\policy.conf`, readable by everyone,
+  writable only by administrators) and applies to `rscc`, the app window and its engine. When turning it off the
+  app offers to delete the passwords already saved – only from your own wallet; other users of the computer have
+  their own wallets and delete theirs themselves (while forbidden they are not used). API keys for AI are not
+  affected. Use ssh keys on servers.
 - **Scheduled backups:** the snapshot cleanup deletes only folders named like the ones the app creates
   (`2026-12-12_1500`) and only those it has recorded itself; the versions folder (`_verzie`) and the snapshot link
   accept only safe relative names, checked again by the engine. Duplicates are deleted only after each file is

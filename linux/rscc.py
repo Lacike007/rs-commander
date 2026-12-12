@@ -145,6 +145,18 @@ EN = {
     "Dvojpanelové rozhranie potrebuje terminál. Príkazy bez rozhrania: rscc --help":
         "The two-pane interface needs a terminal. Commands without the interface: rscc --help",
     "Chyba: %s": "Error: %s",
+    "Uložené heslá k serverom pre celý počítač: %s (%s)": "Saved server passwords for the whole computer: %s (%s)",
+    "povolené": "allowed",
+    "zakázané": "forbidden",
+    "Teraz sa nepoužijú: %s": "Not used now: %s",
+    "vypnuté v Nastaveniach okna": "turned off in the window's Settings",
+    "prihlásenie cez ssh": "logged in over ssh",
+    "bez plochy": "no desktop",
+    "Použitie: rscc policy saved-passwords on|off": "Usage: rscc policy saved-passwords on|off",
+    "Nastavenie pre celý počítač môže zmeniť len správca: sudo rscc policy saved-passwords %s":
+        "Only an administrator can change the setting for the whole computer: sudo rscc policy saved-passwords %s",
+    "Už uložené heslá ostali v peňaženkách používateľov (nepoužijú sa); zmazať si ich musí každý sám.":
+        "Passwords already saved stay in the users' wallets (they are not used); each user has to delete them.",
     "Použitie: rscc fav add CESTA [--name MENO]": "Usage: rscc fav add PATH [--name NAME]",
     "Použitie: rscc fav remove MENO|CESTA": "Usage: rscc fav remove NAME|PATH",
     "Priečinok neexistuje: %s": "The folder does not exist: %s",
@@ -613,6 +625,9 @@ class Secrets:
             return "policy"
         if os.environ.get("RSCC_SAVED_PASSWORDS", "").strip().lower() in OFF_VALUES:
             return "env"
+        personal = Settings.value("saveServerPasswords")   # Nastavenia okna: „Ukladať heslá k serverom“
+        if personal is False or (isinstance(personal, str) and personal.strip().lower() in OFF_VALUES):
+            return "user"
         if os.environ.get("SSH_CONNECTION") or os.environ.get("SSH_CLIENT") or os.environ.get("SSH_TTY"):
             return "ssh"
         if not ON_WINDOWS and not ON_MAC and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
@@ -1420,6 +1435,56 @@ def check_sums(listing: str, forced: str | None, out: Out) -> int:
     return EXIT_OK if matched == checked else EXIT_DIFFERENCES
 
 
+def is_admin() -> bool:
+    if ON_WINDOWS:
+        try:
+            import ctypes
+            return bool(ctypes.windll.shell32.IsUserAnAdmin())
+        except (OSError, AttributeError):
+            return False
+    return hasattr(os, "geteuid") and os.geteuid() == 0
+
+
+def cmd_policy(args: list[str]) -> int:
+    """rscc policy [saved-passwords on|off]: zákaz uložených hesiel pre celý počítač (len root / správca)."""
+    positional, options = parse("policy", args, {"--help", "-h"})
+    if options.get("--help") or options.get("-h"):
+        print(help_text("policy"))
+        return EXIT_OK
+    if not positional:
+        allowed = (policy_value("saved-passwords") or "") not in OFF_VALUES
+        print(T("Uložené heslá k serverom pre celý počítač: %s (%s)")
+              % (T("povolené") if allowed else T("zakázané"), safe(policy_file())))
+        reason = Secrets.blocked()
+        if reason and reason != "policy":
+            print(T("Teraz sa nepoužijú: %s") % {"env": "RSCC_SAVED_PASSWORDS=off", "user": T("vypnuté v Nastaveniach okna"),
+                                                "ssh": T("prihlásenie cez ssh"), "desktop": T("bez plochy")}[reason])
+        return EXIT_OK
+    if len(positional) != 2 or positional[0] != "saved-passwords" or positional[1] not in ("on", "off"):
+        raise UsageError(T("Použitie: rscc policy saved-passwords on|off"))
+    if not is_admin():
+        fail(T("Nastavenie pre celý počítač môže zmeniť len správca: sudo rscc policy saved-passwords %s") % positional[1])
+        return EXIT_FAILED
+    path = policy_file()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"# Rsync Commander\nsaved-passwords = {positional[1]}\n", encoding="ascii")
+        if ON_WINDOWS:
+            # Do ProgramData môžu bežne zapisovať všetci – priečinok len pre správcov a SYSTEM, čítať môžu všetci.
+            subprocess.run(["icacls", str(path.parent), "/inheritance:r", "/grant:r", "*S-1-5-32-544:(OI)(CI)F",
+                            "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-545:(OI)(CI)RX"], capture_output=True, check=True)
+        else:
+            os.chmod(path, 0o644)
+    except (OSError, subprocess.SubprocessError) as problem:
+        fail(str(problem))
+        return EXIT_FAILED
+    print(T("Uložené heslá k serverom pre celý počítač: %s (%s)")
+          % (T("povolené") if positional[1] == "on" else T("zakázané"), safe(path)))
+    if positional[1] == "off":
+        print(T("Už uložené heslá ostali v peňaženkách používateľov (nepoužijú sa); zmazať si ich musí každý sám."))
+    return EXIT_OK
+
+
 def cmd_fav(args: list[str]) -> int:
     positional, options = parse("fav", args, {"--json", "--help", "-h"}, valued=("--name",))
     if options.get("--help") or options.get("-h"):
@@ -1487,6 +1552,7 @@ Použitie:
   rscc sum SÚBOR…            kontrolné súčty (--sha256, --md5, --sha1, --sha512, --crc32, --check SÚBOR)
   rscc fav                   obľúbené položky z appky
   rscc ui [ĽAVÝ [PRAVÝ]]     dva panely ako v mc (F5 kopírovať, F6 presunúť, F10 koniec)
+  rscc policy                uložené heslá pre celý počítač (zmeniť: sudo rscc policy saved-passwords on|off)
 
 Cesty:
   /miestna/cesta  ~/Foto  C:\\Data      súbory na tomto počítači
@@ -1538,6 +1604,13 @@ rscc fav remove MENO|CESTA
 Obľúbené priečinky a servery – ten istý zoznam ako v okne appky. V príkazoch sa dajú použiť ako +meno.
 Na serveri bez okna sa zoznam uloží tam, kde ho okno nájde, keď ho niekto doinštaluje. Heslá sa do obľúbených
 nikdy neukladajú.""",
+        "policy": """rscc policy
+rscc policy saved-passwords on|off
+Uložené heslá k serverom pre celý počítač. Zmeniť môže len root alebo správca (sudo, vo Windowse terminál
+„ako správca“); zapíše sa do /etc/rsync-commander/policy.conf (Windows: %ProgramData%\\Rsync Commander\\policy.conf).
+Zakázané: žiadny používateľ si heslo neuloží ani ho nepoužije z peňaženky – pýta sa zakaždým. Už uložené heslá
+ostanú v peňaženkách používateľov (nepoužijú sa); zmazať si ich musí každý sám. Cez ssh a bez plochy sa peňaženka
+nepoužije nikdy.""",
         "ui": """rscc ui [ĽAVÝ [PRAVÝ]]
 Dva panely ako v mc. Bez ciest sa otvoria priečinky z minula. Cesty: miestne, server:/cesta, +meno.
 Tab panel, Enter otvoriť, F5 kopírovať, F6 presunúť, F7 nový priečinok, F8 zmazať, F9 ponuka,
@@ -1559,6 +1632,7 @@ Usage:
   rscc sum FILE…             checksums (--sha256, --md5, --sha1, --sha512, --crc32, --check FILE)
   rscc fav                   favorites from the app
   rscc ui [LEFT [RIGHT]]     two panes like mc (F5 copy, F6 move, F10 quit)
+  rscc policy                saved passwords for the whole computer (change: sudo rscc policy saved-passwords on|off)
 
 Paths:
   /local/path  ~/Photos  C:\\Data         files on this computer
@@ -1610,6 +1684,13 @@ rscc fav remove NAME|PATH
 Favorite folders and servers – the same list as in the app window. Use them in commands as +name.
 On a server without the window the list is stored where the window finds it if it is installed later.
 Passwords are never stored in favorites.""",
+        "policy": """rscc policy
+rscc policy saved-passwords on|off
+Saved server passwords for the whole computer. Only root or an administrator can change it (sudo, on Windows a
+terminal "as administrator"); it is written to /etc/rsync-commander/policy.conf (Windows: %ProgramData%\\Rsync
+Commander\\policy.conf). Forbidden: no user saves a password or uses one from a wallet – it is asked every time.
+Passwords already saved stay in the users' wallets (not used); each user has to delete them. Over ssh and
+without a desktop the wallet is never used.""",
         "ui": """rscc ui [LEFT [RIGHT]]
 Two panes like mc. Without paths the folders from last time open. Paths: local, server:/path, +name.
 Tab pane, Enter open, F5 copy, F6 move, F7 new folder, F8 delete, F9 menu, F10 quit, F1 all keys.
@@ -1631,6 +1712,7 @@ Utilisation :
   rscc sum FICHIER…          sommes de contrôle (--sha256, --md5, --sha1, --sha512, --crc32, --check FICHIER)
   rscc fav                   favoris de l’app
   rscc ui [GAUCHE [DROIT]]   deux panneaux comme dans mc (F5 copier, F6 déplacer, F10 quitter)
+  rscc policy                mots de passe enregistrés pour tout l’ordinateur (modifier : sudo rscc policy saved-passwords on|off)
 
 Chemins :
   /chemin/local  ~/Photos  C:\\Data      fichiers de cet ordinateur
@@ -1682,6 +1764,14 @@ rscc fav remove NOM|CHEMIN
 Dossiers et serveurs favoris – la même liste que dans la fenêtre de l’app. Dans les commandes, on les utilise avec +nom.
 Sur un serveur sans fenêtre, la liste est enregistrée là où la fenêtre la trouvera si elle est installée plus tard. Les mots
 de passe ne sont jamais enregistrés dans les favoris.""",
+        "policy": """rscc policy
+rscc policy saved-passwords on|off
+Mots de passe de serveur enregistrés pour tout l’ordinateur. Seul root ou un administrateur peut le modifier (sudo, sous
+Windows un terminal « en tant qu’administrateur ») ; c’est écrit dans /etc/rsync-commander/policy.conf (Windows :
+%ProgramData%\\Rsync Commander\\policy.conf). Interdit : aucun utilisateur n’enregistre de mot de passe ni n’en utilise un
+depuis un portefeuille – il est demandé à chaque fois. Les mots de passe déjà enregistrés restent dans les portefeuilles
+des utilisateurs (non utilisés) ; chacun doit les supprimer lui-même. Via ssh et sans bureau, le portefeuille n’est jamais
+utilisé.""",
         "ui": """rscc ui [GAUCHE [DROIT]]
 Deux panneaux comme dans mc. Sans chemins, les dossiers de la dernière fois s’ouvrent.
 Chemins : local, server:/chemin, +nom.
@@ -1704,6 +1794,7 @@ Uso:
   rscc sum ARCHIVO…             sumas de comprobación (--sha256, --md5, --sha1, --sha512, --crc32, --check ARCHIVO)
   rscc fav                      favoritos de la app
   rscc ui [IZQUIERDO [DERECHO]] dos paneles como en mc (F5 copiar, F6 mover, F10 salir)
+  rscc policy                   contraseñas guardadas para todo el equipo (cambiar: sudo rscc policy saved-passwords on|off)
 
 Rutas:
   /ruta/local  ~/Fotos  C:\\Data         archivos de este equipo
@@ -1755,6 +1846,13 @@ rscc fav remove NOMBRE|RUTA
 Carpetas y servidores favoritos – la misma lista que en la ventana de la app. En los comandos se usan como +nombre.
 En un servidor sin ventana la lista se guarda donde la ventana la encuentre si se instala más tarde. Las contraseñas
 nunca se guardan en favoritos.""",
+        "policy": """rscc policy
+rscc policy saved-passwords on|off
+Contraseñas de servidor guardadas para todo el equipo. Solo root o un administrador puede cambiarlo (sudo, en Windows un
+terminal «como administrador»); se escribe en /etc/rsync-commander/policy.conf (Windows: %ProgramData%\\Rsync
+Commander\\policy.conf). Prohibido: ningún usuario guarda una contraseña ni usa una desde un monedero: se pide cada vez.
+Las contraseñas ya guardadas permanecen en los monederos de los usuarios (no se usan); cada uno debe eliminarlas él
+mismo. Por ssh y sin escritorio, el monedero no se usa nunca.""",
         "ui": """rscc ui [IZQUIERDO [DERECHO]]
 Dos paneles como en mc. Sin rutas se abren las carpetas de la vez anterior. Rutas: locales, server:/ruta, +nombre.
 Tab panel, Enter abrir, F5 copiar, F6 mover, F7 nueva carpeta, F8 eliminar, F9 menú,
@@ -1776,6 +1874,7 @@ Použití:
   rscc sum SOUBOR…           kontrolní součty (--sha256, --md5, --sha1, --sha512, --crc32, --check SOUBOR)
   rscc fav                   oblíbené položky z aplikace
   rscc ui [LEVÝ [PRAVÝ]]     dva panely jako v mc (F5 kopírovat, F6 přesunout, F10 konec)
+  rscc policy                uložená hesla pro celý počítač (změna: sudo rscc policy saved-passwords on|off)
 
 Cesty:
   /místní/cesta  ~/Foto  C:\\Data        soubory na tomto počítači
@@ -1827,6 +1926,12 @@ rscc fav remove JMÉNO|CESTA
 Oblíbené složky a servery – stejný seznam jako v okně aplikace. V příkazech je lze použít jako +jméno.
 Na serveru bez okna se seznam uloží tam, kde ho okno najde, až ho někdo doinstaluje. Hesla se do oblíbených
 nikdy neukládají.""",
+        "policy": """rscc policy
+rscc policy saved-passwords on|off
+Uložená hesla k serverům pro celý počítač. Změnit je může jen root nebo správce (sudo, ve Windows terminál „jako
+správce“); zapíše se do /etc/rsync-commander/policy.conf (Windows: %ProgramData%\\Rsync Commander\\policy.conf).
+Zakázáno: žádný uživatel si heslo neuloží ani ho nepoužije z peněženky – ptá se pokaždé. Už uložená hesla zůstanou
+v peněženkách uživatelů (nepoužijí se); smazat si je musí každý sám. Přes ssh a bez plochy se peněženka nepoužije nikdy.""",
         "ui": """rscc ui [LEVÝ [PRAVÝ]]
 Dva panely jako v mc. Bez cest se otevřou složky z minula. Cesty: místní, server:/cesta, +jméno.
 Tab panel, Enter otevřít, F5 kopírovat, F6 přesunout, F7 nová složka, F8 smazat, F9 nabídka,
@@ -1848,6 +1953,7 @@ Użycie:
   rscc sum PLIK…             sumy kontrolne (--sha256, --md5, --sha1, --sha512, --crc32, --check PLIK)
   rscc fav                   ulubione z aplikacji
   rscc ui [LEWY [PRAWY]]     dwa panele jak w mc (F5 kopiuj, F6 przenieś, F10 koniec)
+  rscc policy                zapisane hasła dla całego komputera (zmiana: sudo rscc policy saved-passwords on|off)
 
 Ścieżki:
   /lokalna/ścieżka  ~/Zdjęcia  C:\\Data   pliki na tym komputerze
@@ -1899,6 +2005,13 @@ rscc fav remove NAZWA|ŚCIEŻKA
 Ulubione foldery i serwery – ta sama lista co w oknie aplikacji. W poleceniach można ich używać jako +nazwa.
 Na serwerze bez okna lista zapisuje się tam, gdzie okno ją znajdzie, jeśli ktoś je później doinstaluje. Hasła
 nigdy nie są zapisywane w ulubionych.""",
+        "policy": """rscc policy
+rscc policy saved-passwords on|off
+Zapisane hasła do serwerów dla całego komputera. Zmienić je może tylko root lub administrator (sudo, w Windows terminal
+„jako administrator”); zapisuje się w /etc/rsync-commander/policy.conf (Windows: %ProgramData%\\Rsync Commander\\policy.conf).
+Zabronione: żaden użytkownik nie zapisuje hasła ani nie używa go z portfela – pytanie za każdym razem. Już zapisane
+hasła pozostają w portfelach użytkowników (nie są używane); każdy musi je usunąć sam. Przez ssh i bez pulpitu portfel
+nie jest nigdy używany.""",
         "ui": """rscc ui [LEWY [PRAWY]]
 Dwa panele jak w mc. Bez ścieżek otwierają się foldery z ostatniego razu. Ścieżki: lokalne, server:/ścieżka, +nazwa.
 Tab panel, Enter otwórz, F5 kopiuj, F6 przenieś, F7 nowy folder, F8 usuń, F9 menu,
@@ -1924,7 +2037,7 @@ def help_text(topic: str = "main") -> str:
 
 # MARK: - Spustenie -------------------------------------------------------------------------------
 
-COMMANDS = {"ui": None, "copy": None, "move": None, "mirror": None, "verify": None,
+COMMANDS = {"ui": None, "policy": None, "copy": None, "move": None, "mirror": None, "verify": None,
             "ls": cmd_ls, "compare": cmd_compare, "sum": cmd_sum, "fav": cmd_fav}
 
 
@@ -2063,6 +2176,8 @@ def main(argv: list[str]) -> int:
             return start_interface(rest)
         command, rest = argv[0], argv[1:]
         handler = COMMANDS[command]
+        if command == "policy":
+            return cmd_policy(rest)
         return run_transfer(command, rest) if handler is None else handler(rest)
     except UsageError as error:
         fail(str(error))

@@ -58,13 +58,30 @@ enum PasswordPolicy {
 
     static let offValues: Set<String> = ["off", "no", "false", "0", "never"]
 
+    /// Zákaz správcu pre celý počítač (policy.conf).
+    static var machineAllowed: Bool {
+        guard let text = try? String(contentsOfFile: file, encoding: .utf8) else { return true }
+        return !offValues.contains(value("saved-passwords", in: text) ?? "")
+    }
+
+    /// Osobné nastavenie používateľa („Ukladať heslá k serverom“) – vypnúť si ho môže každý sám, bez správcu.
+    static let personalKey = "saveServerPasswords"
+    static var personalAllowed: Bool {
+        get { UserDefaults.standard.object(forKey: personalKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: personalKey) }
+    }
+
     static var savedPasswordsAllowed: Bool {
         if let env = ProcessInfo.processInfo.environment["RSCC_SAVED_PASSWORDS"],
            offValues.contains(env.trimmingCharacters(in: .whitespaces).lowercased()) {
             return false
         }
-        guard let text = try? String(contentsOfFile: file, encoding: .utf8) else { return true }
-        return !offValues.contains(value("saved-passwords", in: text) ?? "")
+        return personalAllowed && machineAllowed
+    }
+
+    /// Obsah policy.conf pre zmenu správcom (len pevný text, nič od používateľa).
+    static func fileContents(allowed: Bool) -> String {
+        "# Rsync Commander – nastavenie správcu pre celý počítač\nsaved-passwords = \(allowed ? "on" : "off")\n"
     }
 }
 

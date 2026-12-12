@@ -263,8 +263,12 @@ pozastaviť, zrušiť, zmeniť jej limit rýchlosti alebo otvoriť okno Terminá
   na disk ani do terminálu. Spustený ako root `rscc` nečíta ani nezapisuje skompilované súbory Pythonu.
 - **Uložené heslá na serveroch:** `rscc` použije peňaženku systému len pri počítači s plochou. Cez ssh a na serveri
   bez plochy sa heslo z peňaženky nikdy nečíta ani sa do nej neukladá – opýta sa zakaždým a hneď sa zabudne.
-  Správca môže uložené heslá zakázať pre celý počítač (`saved-passwords = off` v `/etc/rsync-commander/policy.conf`,
-  vo Windowse `C:\ProgramData\Rsync Commander\policy.conf`); platí to pre `rscc`, okno appky aj jeho jadro.
+  V **Nastaveniach** si ich môže každý vypnúť pre seba; **pre celý počítač** ich zakázať alebo znova povoliť ide
+  len s heslom správcu (macOS sa opýta vo svojom okne, Linux cez polkit, Windows cez UAC; na serveri
+  `sudo rscc policy saved-passwords off`). Zapíše sa to do `/etc/rsync-commander/policy.conf` (Windows
+  `C:\ProgramData\Rsync Commander\policy.conf`, čítať môžu všetci, meniť len správcovia) a platí to pre `rscc`, okno
+  appky aj jeho jadro. Pri vypnutí appka ponúkne zmazať už uložené heslá – len z vašej peňaženky; ostatní používatelia
+  počítača majú vlastné peňaženky a svoje si zmažú sami (kým je zákaz, nepoužijú sa). API kľúčov k AI sa to netýka.
   Na serveroch používajte ssh kľúče.
 - **Naplánované zálohy:** upratovanie snímok zmaže len priečinky s názvom, aký appka sama vytvára (`2026-12-12_1500`),
   a len tie, ktoré si sama zapísala; priečinok verzií (`_verzie`) a prepojenie so snímkou prijmú len bezpečné

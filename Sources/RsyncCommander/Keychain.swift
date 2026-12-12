@@ -56,6 +56,28 @@ enum Keychain {
         return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 
+    /// Zmaže všetky uložené heslá k serverom z Kľúčenky tohto používateľa (aj pod starým menom appky).
+    /// API kľúče k AI (účet „ai-api:…“) ostanú. Vráti počet zmazaných.
+    @discardableResult
+    static func deleteServerPasswords() -> Int {
+        var removed = 0
+        for name in [service, legacyService] {
+            var request: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+                                          kSecAttrService as String: name,
+                                          kSecMatchLimit as String: kSecMatchLimitAll,
+                                          kSecReturnAttributes as String: true]
+            var found: CFTypeRef?
+            guard SecItemCopyMatching(request as CFDictionary, &found) == errSecSuccess,
+                  let items = found as? [[String: Any]] else { continue }
+            for item in items {
+                guard let account = item[kSecAttrAccount as String] as? String, !account.hasPrefix("ai-api:") else { continue }
+                request = query(account, service: name)
+                if SecItemDelete(request as CFDictionary) == errSecSuccess { removed += 1 }
+            }
+        }
+        return removed
+    }
+
     @discardableResult
     static func delete(_ account: String) -> Bool {
         let new = SecItemDelete(query(account) as CFDictionary) == errSecSuccess
