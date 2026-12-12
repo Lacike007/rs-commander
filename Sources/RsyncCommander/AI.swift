@@ -491,7 +491,7 @@ final class AISettingsPane: NSObject, NSTextFieldDelegate {
     let view = NSStackView()
     private let showToggle = NSButton(checkboxWithTitle: L("Zobrazovať AI v menu po pravom kliku"), target: nil, action: nil)
     private let servicePopup = NSPopUpButton()
-    private let customField = NSTextField()
+    private let customField = NSTextField(string: "")
     private let appToggle = NSButton(checkboxWithTitle: L("Claude otvárať v appke Claude (ak je nainštalovaná)"), target: nil, action: nil)
     private let agentPopup = NSPopUpButton()
     private let terminalPopup = NSPopUpButton()

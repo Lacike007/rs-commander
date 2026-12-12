@@ -205,7 +205,7 @@ final class ChecksumController: NSObject, NSTableViewDataSource, NSTableViewDele
     private let panel: NSWindow
     private let table = NSTableView()
     private let algorithmPopup = NSPopUpButton()
-    private let expectedField = NSTextField()
+    private let expectedField = NSTextField(string: "")
     private let status = NSTextField(labelWithString: "")
     private let spinner = NSProgressIndicator()
     private let copyButton = NSButton()

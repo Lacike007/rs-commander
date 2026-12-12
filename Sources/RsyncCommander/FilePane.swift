@@ -96,7 +96,7 @@ final class FilePane: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSear
     var onSlowLoad: (() -> Void)?
 
     let table = PaneTableView()
-    private let pathField = NSTextField()
+    private let pathField = NSTextField(string: "")
     private let footer = NSTextField(labelWithString: "")
     private let scroll = NSScrollView()
     private let places = NSButton()

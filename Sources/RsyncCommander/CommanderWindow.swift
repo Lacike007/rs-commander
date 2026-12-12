@@ -1460,19 +1460,19 @@ final class CommanderWindowController: NSObject, NSWindowDelegate {
 
         let kind = NSPopUpButton()
         kind.addItems(withTitles: ["SSH / SFTP", L("SMB (Windows, NAS)"), "AFP", "NFS"])
-        let server = NSTextField()
+        let server = NSTextField(string: "")
         server.placeholderString = "server.example.com"
-        let user = NSTextField()
+        let user = NSTextField(string: "")
         user.placeholderString = NSUserName()
-        let port = NSTextField()
+        let port = NSTextField(string: "")
         port.placeholderString = "22"
-        let folder = NSTextField()
+        let folder = NSTextField(string: "")
         folder.placeholderString = L("/var/www  (prázdne = domovský priečinok)")
         let favorite = NSButton(checkboxWithTitle: L("Pridať do obľúbených (len SSH)"), target: nil, action: nil)
         favorite.state = .on
-        let name = NSTextField()
+        let name = NSTextField(string: "")
         name.placeholderString = L("Názov v obľúbených (nepovinné)")
-        let key = NSTextField()
+        let key = NSTextField(string: "")
         key.placeholderString = L("nepovinné – napr. ~/.ssh/id_ed25519")
         keyField = key
         let chooseKey = NSButton(title: L("Vybrať…"), target: self, action: #selector(chooseKeyFile))

@@ -417,7 +417,7 @@ final class TransferScheduler {
 /// Okno „Naplánovať prenos“: kedy (o chvíľu, jednorazovo, každý deň, vybrané dni, každých N hodín) s ukážkou
 /// najbližšieho spustenia a upozornením, že appka musí bežať a počítač nezaspí.
 final class ScheduleEditor: NSObject, NSTextFieldDelegate {
-    private let name = NSTextField()
+    private let name = NSTextField(string: "")
     private let mode = NSPopUpButton()
     private let kind = NSPopUpButton()
     private let minutes = NSTextField(string: "10")

@@ -206,10 +206,10 @@ final class TFTPController: NSObject {
     private let panel: NSWindow
     private let folder: String
     private let file: String?
-    private let hostField = NSTextField()
-    private let portField = NSTextField()
+    private let hostField = NSTextField(string: "")
+    private let portField = NSTextField(string: "")
     private let modePopup = NSPopUpButton()
-    private let nameField = NSTextField()
+    private let nameField = NSTextField(string: "")
     private let progress = NSProgressIndicator()
     private let status = NSTextField(wrappingLabelWithString: "")
     private let goButton = NSButton()

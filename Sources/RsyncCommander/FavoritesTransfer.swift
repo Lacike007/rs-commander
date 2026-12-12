@@ -271,7 +271,7 @@ enum FavoritesTransfer {
     @discardableResult
     static func runExport() -> Bool {
         let withSecrets = hostsWithPassword
-        let password = NSSecureTextField(), again = NSSecureTextField()
+        let password = NSSecureTextField(string: ""), again = NSSecureTextField(string: "")
         password.placeholderString = L("heslo alebo číselný kód")
         again.placeholderString = L("to isté ešte raz")
         let secrets = NSButton(checkboxWithTitle: L("Pribaliť aj heslá k serverom uložené v Kľúčenke (\(withSecrets.count))"), target: nil, action: nil)
@@ -365,7 +365,7 @@ enum FavoritesTransfer {
         var wrong = false
         while payload == nil {
             // Pole v ráme s okrajom 4 body: začína pod textom a rámik okolo neho sa neodreže (ako pri exporte).
-            let field = NSSecureTextField(frame: NSRect(x: 4, y: 4, width: 300, height: 24))
+            let field = { let field = NSSecureTextField(string: ""); field.frame = NSRect(x: 4, y: 4, width: 300, height: 24); return field }()
             field.placeholderString = L("heslo alebo číselný kód")
             let frame = NSView(frame: NSRect(x: 0, y: 0, width: 308, height: 32))
             frame.addSubview(field)

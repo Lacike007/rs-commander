@@ -144,7 +144,7 @@ enum Askpass {
         alert.informativeText = askedRecently ? L("Uložené heslo server neprijal.") + "\n" + prompt : prompt
         // Uloženie do Kľúčenky sa ponúka len pri bežnom hesle k serveru a keď ho správca nezakázal.
         let offerSave = account != nil && PasswordPolicy.savedPasswordsAllowed
-        let field = NSSecureTextField(frame: NSRect(x: 0, y: offerSave ? 28 : 0, width: 300, height: 24))
+        let field = { let field = NSSecureTextField(string: ""); field.frame = NSRect(x: 0, y: offerSave ? 28 : 0, width: 300, height: 24); return field }()
         let save = NSButton(checkboxWithTitle: L("Uložiť do Kľúčenky"), target: nil, action: nil)
         save.frame = NSRect(x: 0, y: 0, width: 300, height: 20)
         let box = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: offerSave ? 54 : 24))

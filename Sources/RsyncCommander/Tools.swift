@@ -48,8 +48,8 @@ final class MultiRenameController: NSObject, NSTableViewDataSource, NSTableViewD
     private let panel: NSWindow
     private let table = NSTableView()
     private let mask = NSTextField(string: "[N]")
-    private let find = NSTextField()
-    private let replace = NSTextField()
+    private let find = NSTextField(string: "")
+    private let replace = NSTextField(string: "")
     private let regex = NSButton(checkboxWithTitle: L("Regulárny výraz"), target: nil, action: nil)
     private let counterStart = NSTextField(string: "1")
     private let digits = NSTextField(string: "2")
@@ -66,7 +66,7 @@ final class MultiRenameController: NSObject, NSTableViewDataSource, NSTableViewD
     private var problems: [String?] = []
     /// Názvy navrhnuté AI podľa obsahu (index → nový názov); pravidlá okna sa použijú na ne.
     private var aiNames: [Int: String] = [:]
-    private let aiHint = NSTextField()
+    private let aiHint = NSTextField(string: "")
     private let aiButton = NSButton()
     private let aiSpinner = NSProgressIndicator()
     private var aiTask: URLSessionDataTask?
